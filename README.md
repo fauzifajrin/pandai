@@ -1,5 +1,86 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="apps/web/public/icon.svg" width="64" height="64" alt="">
 
 # SaaS Fabrikasi
 
-Created in [T3 Code](https://t3.codes).
+Aplikasi multi-tenant untuk bengkel fabrikasi logam: penawaran, proyek, invoice, dan kas dalam satu tempat. PRD: [PRD — SaaS Fabrikasi](https://claude.ai/artifact/KquWDt1JuR7h8Q1jmLbbJp).
+
+## Stack
+
+| Layer | Pilihan |
+| --- | --- |
+| Frontend | Vite + React 19 + TypeScript, TanStack Router + Query, Tailwind 4 + shadcn/ui, PWA |
+| Backend | Hono di Node.js, tipe nyambung ke frontend lewat Hono RPC |
+| Database | PostgreSQL 17 + Row-Level Security, Drizzle ORM |
+| Auth | Better Auth + plugin organization (organization = tenant) |
+| Job | pg-boss (antrian di Postgres) |
+| Tooling | pnpm workspace, Biome, Vitest |
+
+## Struktur
+
+```
+apps/
+  web/        React SPA (halaman, komponen UI, token gaya "Premium bersih")
+  api/        Hono API + worker; di production juga menyajikan build web
+packages/
+  core/       Logika bisnis (hitung uang, aturan dokumen), dipakai API, worker, dan test
+  db/         Schema Drizzle, migrasi, helper tenant (withTenant)
+```
+
+`packages/core` punya dua entry yang aman dipakai di browser: `@fabrikasi/core/schemas` (zod) dan `@fabrikasi/core/money`. Entry utama `@fabrikasi/core` mengimpor database, jadi hanya untuk server.
+
+## Setup lokal
+
+Butuh Node 22.12+, pnpm 11, dan Docker.
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm db:up          # Postgres dev di 127.0.0.1:5435, sekalian bikin role app_user
+pnpm db:migrate
+pnpm dev            # web: http://localhost:5173, API: http://localhost:8787
+```
+
+Buka http://localhost:5173, daftar akun, isi nama usaha, lalu coba menu Pelanggan.
+
+| Perintah | Fungsi |
+| --- | --- |
+| `pnpm dev` | API (tsx watch) + web (Vite), `/api` di-proxy ke API |
+| `pnpm worker` | Jalankan job worker |
+| `pnpm test` | Unit test + test isolasi tenant (butuh Postgres jalan) |
+| `pnpm typecheck` / `pnpm lint` / `pnpm format` | Cek tipe, lint, dan format |
+| `pnpm db:generate` | Buat migrasi dari perubahan schema |
+| `pnpm db:studio` | Drizzle Studio |
+
+## Aturan multi-tenant
+
+Semua tenant berbagi satu database. Isolasi dijaga oleh Postgres, bukan oleh filter di kode:
+
+- API terhubung sebagai `app_user`, role tanpa superuser dan tanpa `BYPASSRLS`. Migrasi dan pg-boss memakai role pemilik (`DATABASE_URL_ADMIN`).
+- Middleware `requireTenant` membuka satu transaksi per request dan men-set `app.tenant_id` dari tenant aktif di session. Kalau handler error, transaksinya di-rollback.
+- Tanpa tenant di-set, query ke tabel bisnis mengembalikan nol baris.
+
+Menambah tabel bisnis baru:
+
+```ts
+export const quotes = pgTable(
+  'quotes',
+  { id: uuid('id').primaryKey().defaultRandom(), tenantId: tenantId(), ...timestamps() },
+  (t) => [index('quotes_tenant_id_idx').on(t.tenantId), tenantIsolation('quotes')],
+)
+```
+
+`tenantId()` otomatis terisi dari transaksi, dan `tenantIsolation()` membuat policy RLS. Grant untuk `app_user` ikut otomatis lewat default privileges. Setiap tabel baru wajib punya test isolasi seperti `packages/db/test/rls.test.ts`.
+
+Di worker, handler yang menyentuh data tenant wajib memakai `withTenant(db, job.data.tenantId, ...)`.
+
+## Deploy
+
+Satu image untuk dua proses:
+
+```bash
+docker build -t fabrikasi .
+docker run --env-file .env -p 8787:8787 fabrikasi                                 # API + web
+docker run --env-file .env fabrikasi node --import tsx src/worker.ts              # worker
+```
+
+Sebelum migrasi pertama di production, buat role `app_user` dengan password kuat (lihat `docker/postgres/init/01-roles.sql`), lalu jalankan `pnpm db:migrate` dengan `DATABASE_URL_ADMIN`.

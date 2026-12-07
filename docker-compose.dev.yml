@@ -1,0 +1,24 @@
+name: saas-fabrikasi
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: fabrikasi-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fabrikasi
+      POSTGRES_PASSWORD: fabrikasi_dev
+      POSTGRES_DB: fabrikasi
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - fabrikasi-pg:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fabrikasi -d fabrikasi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  fabrikasi-pg:

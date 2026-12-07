@@ -1,0 +1,29 @@
+{
+  "name": "saas-fabrikasi",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.3.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @fabrikasi/api --filter @fabrikasi/web dev",
+    "worker": "pnpm --filter @fabrikasi/api worker",
+    "build": "pnpm --filter @fabrikasi/web build",
+    "start": "pnpm --filter @fabrikasi/api start",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "pnpm -r test",
+    "db:up": "docker compose -f docker-compose.dev.yml up -d",
+    "db:down": "docker compose -f docker-compose.dev.yml down",
+    "db:generate": "pnpm --filter @fabrikasi/db generate",
+    "db:migrate": "pnpm --filter @fabrikasi/db migrate",
+    "db:studio": "pnpm --filter @fabrikasi/db studio"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
+  }
+}

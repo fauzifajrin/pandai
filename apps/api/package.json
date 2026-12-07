@@ -1,0 +1,32 @@
+{
+  "name": "@fabrikasi/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "worker": "tsx --env-file-if-exists=../../.env src/worker.ts",
+    "start": "tsx src/index.ts",
+    "start:worker": "tsx src/worker.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fabrikasi/core": "workspace:*",
+    "@fabrikasi/db": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-validator": "^0.9.1",
+    "better-auth": "^1.7.29",
+    "hono": "^4.13.23",
+    "pg-boss": "^12.40.0",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "drizzle-orm": "^0.45.4",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fabrikasi
+          POSTGRES_PASSWORD: fabrikasi_dev
+          POSTGRES_DB: fabrikasi
+        ports: ["5435:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fabrikasi -d fabrikasi"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://app_user:app_user_dev@127.0.0.1:5435/fabrikasi
+      DATABASE_URL_ADMIN: postgres://fabrikasi:fabrikasi_dev@127.0.0.1:5435/fabrikasi
+      BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789
+      BETTER_AUTH_URL: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create runtime role
+        run: psql "$DATABASE_URL_ADMIN" -f docker/postgres/init/01-roles.sql
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm db:migrate
+      # Includes the tenant isolation tests (packages/db, apps/api).
+      - run: pnpm test
+      - run: pnpm build
