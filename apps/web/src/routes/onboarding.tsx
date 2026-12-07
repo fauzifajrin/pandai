@@ -1,0 +1,75 @@
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { type FormEvent, useState } from 'react'
+import { Logo } from '@/components/logo'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { authClient, authErrorMessage } from '@/lib/auth'
+
+export const Route = createFileRoute('/onboarding')({
+  beforeLoad: async () => {
+    const { data } = await authClient.getSession()
+    if (!data) throw redirect({ to: '/login' })
+  },
+  component: OnboardingPage,
+})
+
+/** URL-safe, unique enough to avoid collisions between workshops with the same name. */
+function slugify(name: string) {
+  const base = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+  return `${base || 'usaha'}-${crypto.randomUUID().slice(0, 6)}`
+}
+
+function OnboardingPage() {
+  const navigate = useNavigate()
+  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
+    if (!name) return
+    setPending(true)
+    setError(null)
+    const { error } = await authClient.organization.create({ name, slug: slugify(name) })
+    setPending(false)
+    if (error) return setError(authErrorMessage(error))
+    await navigate({ to: '/' })
+  }
+
+  return (
+    <div className="flex min-h-dvh items-center justify-center px-4 py-12">
+      <div className="w-full max-w-[440px]">
+        <div className="mb-6 flex justify-center">
+          <Logo />
+        </div>
+        <Card className="p-6">
+          <h1 className="text-xl font-semibold tracking-[-0.02em]">Daftarkan usaha Anda</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Nama ini muncul di penawaran, invoice, dan surat jalan. Bisa diubah nanti di pengaturan.
+          </p>
+          <form onSubmit={onSubmit} className="mt-6 grid gap-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor="name">Nama usaha</Label>
+              <Input id="name" name="name" placeholder="CV Logam Prima" autoFocus required />
+            </div>
+            {error ? (
+              <p role="alert" className="text-[13px] text-err">
+                {error}
+              </p>
+            ) : null}
+            <Button type="submit" variant="primary" disabled={pending} className="w-full">
+              {pending ? 'Menyiapkan…' : 'Lanjut'}
+            </Button>
+          </form>
+        </Card>
+      </div>
+    </div>
+  )
+}

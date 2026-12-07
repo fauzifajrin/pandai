@@ -1,0 +1,12 @@
+import type { Tx } from '@fabrikasi/db'
+import type { Session } from './auth'
+
+export type AppEnv = {
+  Variables: {
+    user: Session['user']
+    session: Session['session']
+    tenantId: string
+    /** Transaction scoped to the active tenant; every query in it is filtered by RLS. */
+    tx: Tx
+  }
+}
