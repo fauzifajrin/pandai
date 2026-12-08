@@ -25,6 +25,8 @@ export const permissions = [
   'customers.view',
   'customers.edit',
   'settings.edit',
+  /** The audit log: who changed what and when. */
+  'audit.view',
   'team.manage',
   'billing.manage',
 ] as const
@@ -73,6 +75,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'invoices.view',
     'reports.view',
     'customers.view',
+    'audit.view',
   ],
   member: [
     'costing.view',

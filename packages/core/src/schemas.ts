@@ -724,6 +724,20 @@ export type EstimateData = z.output<typeof estimateInput>
 
 export const estimateListQuery = z.object({ kind: z.enum(jobKinds).optional() })
 
+// ── Audit log ──
+
+export const auditQuery = z.object({
+  entity: z.string().max(60).optional(),
+  entityId: z.string().max(80).optional(),
+  actor: z.string().max(80).optional(),
+  before: z
+    .string()
+    .max(120)
+    .regex(/^[^|]+\|[0-9a-f-]{36}$/)
+    .optional(),
+})
+export type AuditQuery = z.infer<typeof auditQuery>
+
 export const estimateVersionQuery = z.object({ version: z.coerce.number().int().min(1).optional() })
 
 /** Starts a new version from `fromVersion`, or from the latest. */

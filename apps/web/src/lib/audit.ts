@@ -1,0 +1,181 @@
+import { formatRupiah } from '@fabrikasi/core/money'
+import { infiniteQueryOptions } from '@tanstack/react-query'
+import type { InferResponseType } from 'hono/client'
+import { client, ok } from './api'
+import { formatDate } from './quotes'
+
+export type AuditPage = InferResponseType<typeof client.api.audit.$get, 200>
+export type AuditRow = AuditPage['rows'][number]
+
+export const auditQuery = (filter: { entity?: string; actor?: string }) =>
+  infiniteQueryOptions({
+    queryKey: ['audit', filter],
+    queryFn: async ({ pageParam }) =>
+      (
+        await ok(
+          client.api.audit.$get({
+            query: { ...filter, ...(pageParam ? { before: pageParam } : {}) },
+          }),
+        )
+      ).json(),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next,
+  })
+
+/** What a person calls each logged table, and where its records open. */
+type RecordPage =
+  | '/penawaran/$id'
+  | '/estimasi/$id'
+  | '/proyek/$id'
+  | '/invoice/$id'
+  | '/surat-jalan/$id'
+  | '/bast/$id'
+
+export const auditEntities: Record<string, { label: string; to?: RecordPage }> = {
+  quotes: { label: 'Penawaran', to: '/penawaran/$id' },
+  estimates: { label: 'Estimasi', to: '/estimasi/$id' },
+  projects: { label: 'Proyek', to: '/proyek/$id' },
+  project_terms: { label: 'Termin proyek' },
+  invoices: { label: 'Invoice', to: '/invoice/$id' },
+  invoice_payments: { label: 'Pembayaran' },
+  cash_transactions: { label: 'Transaksi kas' },
+  cash_accounts: { label: 'Akun kas' },
+  cash_categories: { label: 'Kategori kas' },
+  delivery_orders: { label: 'Surat jalan', to: '/surat-jalan/$id' },
+  basts: { label: 'BAST', to: '/bast/$id' },
+  customers: { label: 'Pelanggan' },
+  materials: { label: 'Material' },
+  estimate_templates: { label: 'Template HPP' },
+  tenant_settings: { label: 'Pengaturan' },
+  member: { label: 'Anggota tim' },
+  invitation: { label: 'Undangan' },
+}
+
+export const auditActionLabel = { insert: 'membuat', update: 'mengubah', delete: 'menghapus' }
+
+const fieldLabels: Record<string, string> = {
+  status: 'Status',
+  subject: 'Perihal',
+  name: 'Nama',
+  number: 'Nomor',
+  base_number: 'Nomor',
+  revision: 'Revisi',
+  date: 'Tanggal',
+  issue_date: 'Tanggal',
+  due_date: 'Jatuh tempo',
+  valid_until: 'Berlaku s.d.',
+  target_date: 'Target selesai',
+  amount: 'Jumlah',
+  total: 'Total',
+  subtotal: 'Subtotal',
+  discount: 'Diskon',
+  tax: 'PPN',
+  tax_base: 'DPP',
+  tax_mode: 'Pajak',
+  tax_rate: 'Tarif PPN',
+  amount_due: 'Tagihan',
+  paid_amount: 'Terbayar',
+  retention: 'Retensi',
+  retention_percent: 'Retensi %',
+  contract_value: 'Nilai kontrak',
+  description: 'Keterangan',
+  direction: 'Arah',
+  cost_type: 'Jenis biaya',
+  notes: 'Catatan',
+  terms: 'Syarat',
+  payment_terms: 'Pembayaran',
+  attention: 'Up.',
+  role: 'Peran',
+  email: 'Email',
+  phone: 'Telepon',
+  address: 'Alamat',
+  progress: 'Progress',
+  percent: 'Persen',
+  label: 'Label',
+  price: 'Harga',
+  unit_price: 'Harga satuan',
+  receipt_number: 'No. kwitansi',
+  withholding_kind: 'Potongan pajak',
+  withholding_amount: 'Potongan',
+  cancel_reason: 'Alasan batal',
+  decision_note: 'Catatan pelanggan',
+  quote_opening: 'Kalimat pembuka',
+  quote_closing: 'Kalimat penutup',
+  quote_terms: 'Syarat penawaran',
+  company_tagline: 'Tagline',
+  company_address: 'Alamat perusahaan',
+  company_email: 'Email perusahaan',
+  company_website: 'Website',
+  company_contact: 'Kontak',
+  bank_name: 'Bank',
+  bank_branch: 'Cabang bank',
+  bank_account_number: 'No. rekening',
+  bank_account_name: 'Atas nama',
+  npwp: 'NPWP',
+  signer_name: 'Penandatangan',
+  signer_title: 'Jabatan penandatangan',
+  document_city: 'Kota dokumen',
+}
+
+const moneyFields = new Set([
+  'amount',
+  'total',
+  'subtotal',
+  'discount',
+  'tax',
+  'tax_base',
+  'amount_due',
+  'paid_amount',
+  'retention',
+  'contract_value',
+  'price',
+  'unit_price',
+  'withholding_amount',
+  'withholding_base',
+  'opening_balance',
+])
+
+const valueLabels: Record<string, string> = {
+  draft: 'Draft',
+  sent: 'Terkirim',
+  accepted: 'Disetujui',
+  rejected: 'Ditolak',
+  cancelled: 'Dibatalkan',
+  superseded: 'Digantikan revisi',
+  partial: 'Dibayar sebagian',
+  paid: 'Lunas',
+  signed: 'Ditandatangani',
+  delivered: 'Diterima',
+  in: 'Masuk',
+  out: 'Keluar',
+  owner: 'Pemilik',
+  admin: 'Admin',
+  finance: 'Keuangan',
+  estimator: 'Estimator',
+  field: 'Lapangan',
+  viewer: 'Viewer',
+  member: 'Staf',
+}
+
+export const fieldLabel = (key: string) => fieldLabels[key] ?? key.replaceAll('_', ' ')
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const isoDate = /^\d{4}-\d{2}-\d{2}$/
+
+/** Ids and timestamps say nothing to a person reading the log. */
+export const isHiddenField = (key: string, value: unknown) =>
+  key.endsWith('_id') || key.endsWith('_at') || (typeof value === 'string' && uuid.test(value))
+
+export function formatAuditValue(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'boolean') return value ? 'Ya' : 'Tidak'
+  if (typeof value === 'string' || typeof value === 'number') {
+    const text = String(value)
+    if (moneyFields.has(key) && /^-?\d+(\.\d+)?$/.test(text)) return formatRupiah(text)
+    if (isoDate.test(text)) return formatDate(text)
+    if (uuid.test(text)) return 'diubah'
+    return valueLabels[text] ?? text
+  }
+  const json = JSON.stringify(value)
+  return json.length > 80 ? `${json.slice(0, 77)}…` : json
+}

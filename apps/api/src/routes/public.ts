@@ -53,8 +53,12 @@ export const publicQuotes = new Hono()
     const link = await resolveQuoteLink(db, c.req.valid('param').token)
     if (!link) return c.json({ error: 'not_found', message: 'Link tidak berlaku' }, 404)
     return c.json(
-      await withTenant(db, link.tenantId, (tx) =>
-        decideQuote(tx, link.baseNumber, c.req.valid('json')),
+      await withTenant(
+        db,
+        link.tenantId,
+        (tx) => decideQuote(tx, link.baseNumber, c.req.valid('json')),
+        // Logged under the name the customer typed; they have no account.
+        { id: '', name: `${c.req.valid('json').name} (pelanggan)` },
       ),
     )
   })

@@ -6,6 +6,8 @@ import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth'
 import { env } from './env'
+import { authRequest } from './request-context'
+import { audit } from './routes/audit'
 import { cash } from './routes/cash'
 import { customers } from './routes/customers'
 import { dashboard } from './routes/dashboard'
@@ -27,7 +29,9 @@ if (env.NODE_ENV !== 'test') app.use(logger())
 app.use(secureHeaders())
 app.use('/api/*', csrf())
 
-app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
+app.on(['GET', 'POST'], '/api/auth/*', (c) =>
+  authRequest.run(c.req.raw.headers, () => auth.handler(c.req.raw)),
+)
 
 const routes = app
   .get('/api/health', (c) => c.json({ ok: true }))
@@ -48,6 +52,7 @@ const routes = app
   .route('/api/team', team)
   .route('/api/invitations', invitations)
   .route('/api/notifications', notifications)
+  .route('/api/audit', audit)
   .route('/api/public/quotes', publicQuotes)
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
