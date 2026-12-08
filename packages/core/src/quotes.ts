@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import { and, desc, eq, max, ne, sql } from 'drizzle-orm'
+import { recordAudit, transactionActor } from './audit'
 import { DomainError } from './errors'
 import { calculateTotals, lineAmount } from './money'
 import { addDays, quoteNumber, todayIn } from './numbering'
@@ -92,6 +93,8 @@ export async function getQuote(tx: Tx, id: string) {
       token: quoteLinks.token,
       viewCount: quoteLinks.viewCount,
       lastViewedAt: quoteLinks.lastViewedAt,
+      lastEmailedAt: quoteLinks.lastEmailedAt,
+      lastEmailedTo: quoteLinks.lastEmailedTo,
     })
     .from(quoteLinks)
     .where(eq(quoteLinks.baseNumber, quote.baseNumber))
@@ -278,6 +281,50 @@ export async function createQuoteLink(
   }
   if (reset) await tx.delete(quoteLinks).where(eq(quoteLinks.baseNumber, quote.baseNumber))
   await ensureQuoteLink(tx, quote.baseNumber, userId)
+  return getQuote(tx, id)
+}
+
+const emailable: QuoteStatus[] = ['sent', 'accepted', 'rejected']
+
+/** The quote about to be emailed: sent at least once, so its customer link exists. */
+export async function quoteForEmail(tx: Tx, id: string) {
+  const quote = await getQuote(tx, id)
+  if (!emailable.includes(quote.status)) {
+    throw new DomainError(
+      'invalid_state',
+      quote.status === 'draft'
+        ? 'Kirim penawaran dulu sebelum mengirim email'
+        : `Penawaran ${statusLabel[quote.status]} tidak bisa dikirim lagi`,
+    )
+  }
+  if (!quote.link) throw new DomainError('invalid_state', 'Buat link pelanggan dulu')
+  return { ...quote, link: quote.link }
+}
+
+/** Remembers an email that went out: on the link for the page, in the audit log for the record. */
+export async function recordQuoteEmail(
+  tx: Tx,
+  id: string,
+  sent: { to: string[]; cc: string[]; subject: string; attachPdf: boolean },
+) {
+  const quote = await getQuote(tx, id)
+  await tx
+    .update(quoteLinks)
+    .set({ lastEmailedAt: new Date(), lastEmailedTo: sent.to.join(', ') })
+    .where(eq(quoteLinks.baseNumber, quote.baseNumber))
+  await recordAudit(tx, {
+    actor: await transactionActor(tx),
+    action: 'insert',
+    entity: 'quote_emails',
+    entityId: id,
+    label: quote.number,
+    changes: {
+      to: sent.to.join(', '),
+      cc: sent.cc.length ? sent.cc.join(', ') : null,
+      subject: sent.subject,
+      pdf: sent.attachPdf,
+    },
+  })
   return getQuote(tx, id)
 }
 

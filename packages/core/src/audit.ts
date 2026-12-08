@@ -16,6 +16,18 @@ export interface AuditEntry {
   changes: Record<string, unknown>
 }
 
+/** Whoever `withTenant` says is acting in this transaction, as the trigger sees them. */
+export async function transactionActor(tx: Tx): Promise<AuditEntry['actor']> {
+  const { rows } = await tx.execute<{ id: string; name: string; impersonator: string }>(
+    sql`select current_setting('app.user_id', true) as id,
+      current_setting('app.user_name', true) as name,
+      current_setting('app.impersonator_id', true) as impersonator`,
+  )
+  const [row] = rows
+  if (!row?.id) return null
+  return { id: row.id, name: row.name, impersonatorId: row.impersonator || null }
+}
+
 /** Logs a change the database trigger doesn't see, such as a member's new role. */
 export async function recordAudit(tx: Tx, entry: AuditEntry) {
   await tx.insert(auditLog).values({

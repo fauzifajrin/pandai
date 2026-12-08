@@ -18,7 +18,7 @@ import { invoicePdf } from './invoice'
 import { quotePdf } from './quote'
 import { receiptPdf } from './receipt'
 
-export { pdfResponse } from './brand'
+export { pdfFilename, pdfResponse } from './brand'
 
 export interface PdfFile {
   bytes: Uint8Array<ArrayBuffer>

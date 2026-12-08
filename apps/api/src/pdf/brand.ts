@@ -30,9 +30,13 @@ export async function loadBrand(tx: Tx): Promise<Brand> {
 }
 
 /** A PDF response, shown in the browser with a file name for saving. */
+/** A file name every OS accepts, e.g. "Penawaran Q-2026-001.pdf". */
+export const pdfFilename = (file: { name: string }) =>
+  `${file.name.replace(/[\\/:*?"<>|]+/g, '-')}.pdf`
+
 export function pdfResponse(file: { bytes: Uint8Array<ArrayBuffer>; name: string }) {
   const { bytes } = file
-  const name = `${file.name.replace(/[\\/:*?"<>|]+/g, '-')}.pdf`
+  const name = pdfFilename(file)
   return new Response(bytes, {
     headers: {
       'content-type': 'application/pdf',

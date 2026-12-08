@@ -10,6 +10,7 @@ import {
   Eye,
   FolderKanban,
   Link2,
+  Mail,
   MessageCircle,
   Pencil,
   ReceiptText,
@@ -17,19 +18,20 @@ import {
   Send,
   X,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { CopyButton } from '@/components/copy-button'
 import { PageHeader } from '@/components/page-header'
 import { PdfLink } from '@/components/pdf-link'
 import { TotalsTable } from '@/components/quote-editor'
+import { QuoteEmailForm } from '@/components/quote-email-form'
 import { QuoteItems } from '@/components/quote-items'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { client, ok } from '@/lib/api'
-import { useCan, useTenant } from '@/lib/me'
+import { useCan, useEmailEnabled, useTenant } from '@/lib/me'
 import {
   formatDate,
   formatTimestamp,
@@ -378,13 +380,20 @@ function QuoteDetailPage() {
 }
 
 type LinkedQuote = {
+  id: string
   number: string
   subject: string
   total: string
   validUntil: string
   attention: string | null
-  customerSnapshot: { name: string; phone: string | null }
-  link: { token: string; viewCount: number; lastViewedAt: string | null } | null
+  customerSnapshot: { name: string; phone: string | null; email: string | null }
+  link: {
+    token: string
+    viewCount: number
+    lastViewedAt: string | null
+    lastEmailedAt: string | null
+    lastEmailedTo: string | null
+  } | null
 }
 
 /** The customer's link: share it, see whether it was opened, or replace it. */
@@ -402,6 +411,8 @@ function QuoteLinkCard({
   onReset: () => void
 }) {
   const org = useTenant()
+  const emailEnabled = useEmailEnabled()
+  const [emailing, setEmailing] = useState(false)
 
   if (!quote.link) {
     if (!canEdit) return null
@@ -425,7 +436,7 @@ function QuoteLinkCard({
     companyName: org?.name ?? '',
     url,
   })
-  const { viewCount, lastViewedAt } = quote.link
+  const { viewCount, lastViewedAt, lastEmailedAt, lastEmailedTo } = quote.link
 
   return (
     <Card className="mb-5 grid gap-3 p-4">
@@ -459,6 +470,12 @@ function QuoteLinkCard({
           <MessageCircle aria-hidden="true" />
           Kirim via WhatsApp
         </a>
+        {canEdit && emailEnabled && !emailing ? (
+          <Button size="sm" onClick={() => setEmailing(true)}>
+            <Mail aria-hidden="true" />
+            Kirim via email
+          </Button>
+        ) : null}
         <a
           href={url}
           target="_blank"
@@ -475,6 +492,17 @@ function QuoteLinkCard({
           </Button>
         )}
       </div>
+      {lastEmailedAt && lastEmailedTo ? (
+        <p role="status" className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <Mail className="size-3.5 flex-none" aria-hidden="true" />
+          <span className="min-w-0 break-words">
+            Email terkirim ke {lastEmailedTo} · {formatTimestamp(lastEmailedAt)}
+          </span>
+        </p>
+      ) : null}
+      {emailing ? (
+        <QuoteEmailForm quote={quote} url={url} onDone={() => setEmailing(false)} />
+      ) : null}
     </Card>
   )
 }

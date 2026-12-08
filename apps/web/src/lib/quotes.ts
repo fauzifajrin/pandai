@@ -89,6 +89,41 @@ export function formatRelative(iso: string, now = Date.now()) {
 /** Public page a customer opens to view and answer a quote. */
 export const quoteLinkUrl = (token: string) => `${window.location.origin}/p/${token}`
 
+/** Subject line of a quote email. */
+export const quoteEmailSubject = (quote: { number: string; subject: string }) =>
+  `Penawaran ${quote.number} – ${quote.subject}`
+
+/** Email body that goes out with the link, signed by the person sending it. */
+export function quoteEmailText(quote: {
+  number: string
+  subject: string
+  total: string
+  validUntil: string
+  attention: string | null
+  customerName: string
+  companyName: string
+  senderName: string
+  url: string
+  attachPdf: boolean
+}) {
+  return [
+    `Yth. ${quote.attention ?? quote.customerName},`,
+    '',
+    `Bersama email ini kami sampaikan penawaran harga no. ${quote.number} untuk ${quote.subject}, dengan total ${formatRupiah(quote.total)}, berlaku sampai ${formatDate(quote.validUntil)}.`,
+    '',
+    quote.attachPdf
+      ? 'Penawaran lengkap terlampir dalam PDF. Bapak/Ibu juga bisa melihat dan menyetujuinya langsung lewat link berikut:'
+      : 'Bapak/Ibu bisa melihat penawaran lengkap dan menyetujuinya langsung lewat link berikut:',
+    quote.url,
+    '',
+    'Terima kasih atas kesempatannya. Kami tunggu kabar baiknya.',
+    '',
+    'Hormat kami,',
+    quote.senderName,
+    quote.companyName,
+  ].join('\n')
+}
+
 /** WhatsApp message that goes out with the link. */
 export function quoteWhatsappText(quote: {
   number: string
