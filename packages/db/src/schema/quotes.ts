@@ -146,6 +146,9 @@ export const quoteLinks = pgTable(
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     viewCount: integer('view_count').notNull().default(0),
     lastViewedAt: timestamp('last_viewed_at', { withTimezone: true }),
+    /** The last email that carried the link, shown next to it. */
+    lastEmailedAt: timestamp('last_emailed_at', { withTimezone: true }),
+    lastEmailedTo: text('last_emailed_to'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

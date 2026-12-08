@@ -27,6 +27,8 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional(),
   /** Sender, e.g. "Fabrikasi <noreply@example.com>" on a domain verified in Resend. */
   EMAIL_FROM: z.string().optional(),
+  /** `log` prints emails to the console and treats them as sent: for trying the flow locally. */
+  EMAIL_TRANSPORT: z.enum(['resend', 'log']).default('resend'),
 
   /** "Masuk dengan Google", shown only when both are set. Redirect URI: {BETTER_AUTH_URL}/api/auth/callback/google */
   GOOGLE_CLIENT_ID: z.string().optional(),

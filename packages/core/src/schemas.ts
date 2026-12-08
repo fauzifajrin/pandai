@@ -148,6 +148,31 @@ export const quoteTransitionInput = z.object({ action: z.enum(quoteActions) })
 /** `reset` replaces the token, so the old link stops working. */
 export const quoteLinkInput = z.object({ reset: z.boolean().default(false) })
 
+const recipients = (max: number) =>
+  z
+    .array(z.email('Alamat email tidak valid').max(254))
+    .max(max, `Maksimal ${max} alamat`)
+    .refine((list) => new Set(list.map((e) => e.toLowerCase())).size === list.length, {
+      message: 'Ada alamat yang dobel',
+    })
+
+/** A quote emailed to the customer: the message carries the link, the PDF rides along. */
+export const quoteEmailInput = z.object({
+  to: recipients(5).min(1, 'Isi alamat email pelanggan'),
+  cc: recipients(5).default([]),
+  // One line: a newline in a subject would start a new mail header.
+  subject: z
+    .string()
+    .trim()
+    .min(1, 'Subjek wajib diisi')
+    .max(200, 'Maksimal 200 karakter')
+    .transform((s) => s.replace(/\s+/g, ' ')),
+  message: z.string().trim().min(1, 'Pesan wajib diisi').max(5000, 'Maksimal 5000 karakter'),
+  attachPdf: z.boolean().default(true),
+})
+
+export type QuoteEmailInput = z.input<typeof quoteEmailInput>
+
 /** A customer's answer through the public link. */
 export const quoteDecisionInput = z.object({
   decision: z.enum(['accept', 'reject']),

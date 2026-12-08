@@ -31,7 +31,7 @@ type RecordPage =
   | '/surat-jalan/$id'
   | '/bast/$id'
 
-export const auditEntities: Record<string, { label: string; to?: RecordPage }> = {
+export const auditEntities: Record<string, { label: string; to?: RecordPage; verb?: string }> = {
   quotes: { label: 'Penawaran', to: '/penawaran/$id' },
   estimates: { label: 'Estimasi', to: '/estimasi/$id' },
   projects: { label: 'Proyek', to: '/proyek/$id' },
@@ -54,6 +54,8 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage }> =
   subscriptions: { label: 'Langganan' },
   subscription_invoices: { label: 'Tagihan langganan' },
   support_access: { label: 'Sesi support' },
+  // Logged once per email sent, so "mengirim" reads better than "membuat".
+  quote_emails: { label: 'Email penawaran', to: '/penawaran/$id', verb: 'mengirim' },
 }
 
 export const auditActionLabel = { insert: 'membuat', update: 'mengubah', delete: 'menghapus' }
@@ -142,6 +144,9 @@ const fieldLabels: Record<string, string> = {
   suspend_reason: 'Alasan penangguhan',
   support_access_until: 'Izin support sampai',
   until: 'Sampai',
+  to: 'Kepada',
+  cc: 'Cc',
+  pdf: 'Lampiran PDF',
 }
 
 const moneyFields = new Set([

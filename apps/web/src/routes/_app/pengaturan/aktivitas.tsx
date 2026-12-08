@@ -128,7 +128,9 @@ function AuditItem({ row }: { row: AuditRow }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="min-w-0">
           <span className="font-medium">{row.actorName ?? 'Sistem'}</span>{' '}
-          <span className="text-muted-foreground">{auditActionLabel[row.action]}</span>{' '}
+          <span className="text-muted-foreground">
+            {entity.verb ?? auditActionLabel[row.action]}
+          </span>{' '}
           <span className="text-muted-foreground">{entity.label.toLowerCase()}</span>{' '}
           {page && row.entityId ? (
             <Link

@@ -1,13 +1,18 @@
 import {
   createQuote,
   createQuoteLink,
+  currentOrganization,
   getQuote,
+  getTenantSettings,
   listQuotes,
   quoteDefaults,
+  quoteEmailInput,
+  quoteForEmail,
   quoteInput,
   quoteLinkInput,
   quoteListQuery,
   quoteTransitionInput,
+  recordQuoteEmail,
   reviseQuote,
   transitionQuote,
   updateQuote,
@@ -15,8 +20,9 @@ import {
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
+import { emailEnabled, sendEmail } from '../email'
 import { requirePermission, requireTenant } from '../middleware/tenant'
-import { pdfResponse, quoteFile } from '../pdf'
+import { pdfFilename, pdfResponse, quoteFile } from '../pdf'
 import type { AppEnv } from '../types'
 
 const idParam = zValidator('param', z.object({ id: z.uuid() }))
@@ -57,6 +63,39 @@ export const quotes = new Hono<AppEnv>()
       }),
     ),
   )
+  .post('/:id/email', edit, idParam, zValidator('json', quoteEmailInput), async (c) => {
+    if (!emailEnabled()) {
+      return c.json(
+        { error: 'email_disabled' as const, message: 'Pengiriman email belum diaktifkan' },
+        503,
+      )
+    }
+    const { id } = c.req.valid('param')
+    const input = c.req.valid('json')
+    const quote = await quoteForEmail(c.var.tx, id)
+    const settings = await getTenantSettings(c.var.tx)
+    const company = await currentOrganization(c.var.tx)
+    const pdf = input.attachPdf ? await quoteFile(c.var.tx, id) : null
+    try {
+      await sendEmail({
+        to: input.to,
+        cc: input.cc,
+        subject: input.subject,
+        text: input.message,
+        fromName: company.name,
+        // Replies reach the business, not the platform's no-reply address.
+        replyTo: settings.companyEmail || c.var.user.email,
+        attachments: pdf ? [{ filename: pdfFilename(pdf), content: pdf.bytes }] : [],
+      })
+    } catch (error) {
+      console.error('[email] quote', quote.number, error)
+      return c.json(
+        { error: 'email_failed' as const, message: 'Email gagal dikirim. Coba lagi sebentar.' },
+        502,
+      )
+    }
+    return c.json(await recordQuoteEmail(c.var.tx, id, input))
+  })
   .post('/:id/revise', edit, idParam, async (c) =>
     c.json(await reviseQuote(c.var.tx, c.req.valid('param').id, { userId: c.var.user.id }), 201),
   )

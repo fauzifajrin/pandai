@@ -46,6 +46,11 @@ export function useTenant() {
   return useQuery(meQuery).data?.tenant
 }
 
+/** Whether the server can send email; without it quotes go out by WhatsApp only. */
+export function useEmailEnabled() {
+  return useQuery(meQuery).data?.emailEnabled ?? false
+}
+
 /** A platform admin's support visit in this tenant, when that is who is signed in. */
 export function useSupportVisit() {
   return useQuery(meQuery).data?.support ?? null

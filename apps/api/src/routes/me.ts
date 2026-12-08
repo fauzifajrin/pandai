@@ -3,6 +3,7 @@ import { plans } from '@fabrikasi/core/plans'
 import { schema } from '@fabrikasi/db'
 import { count, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { emailEnabled } from '../email'
 import { requireTenant } from '../middleware/tenant'
 import type { AppEnv } from '../types'
 
@@ -21,6 +22,8 @@ export const me = new Hono<AppEnv>().use(requireTenant).get('/', async (c) => {
   return c.json({
     userId: c.var.user.id,
     tenant: { id: c.var.tenantId, name: org?.name ?? '', members: members?.n ?? 0 },
+    // Whether this server can send email, e.g. a quote to the customer.
+    emailEnabled: emailEnabled(),
     roles: c.var.roles,
     permissions: permissionsOf(c.var.roles),
     support: c.var.support

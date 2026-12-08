@@ -16,7 +16,8 @@ const { documentCounters, organization, tenantSettings } = schema
 
 const currentTenant = sql`current_setting('app.tenant_id', true)`
 
-async function currentOrganization(tx: Tx) {
+/** The tenant of this transaction, by the name it goes by on documents. */
+export async function currentOrganization(tx: Tx) {
   const [org] = await tx
     .select({ name: organization.name })
     .from(organization)
