@@ -26,7 +26,7 @@ const choice =
   'flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:outline-3 has-focus-visible:outline-primary/25 [&_svg]:size-4'
 
 /** Picks one value from a few, as a row of buttons backed by radio inputs. */
-function Choices<T extends string>({
+export function Choices<T extends string>({
   name,
   legend,
   options,

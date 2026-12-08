@@ -12,6 +12,8 @@ const kindPermission = {
   quote_viewed: 'quotes.view',
   quote_accepted: 'quotes.view',
   quote_rejected: 'quotes.view',
+  invoice_due_soon: 'invoices.view',
+  invoice_overdue: 'invoices.view',
 } satisfies Record<NotificationKind, Permission>
 
 const visibleKinds = (roles: readonly string[]) =>
@@ -46,6 +48,7 @@ export async function listNotifications(
       title: notifications.title,
       body: notifications.body,
       quoteId: notifications.quoteId,
+      invoiceId: notifications.invoiceId,
       createdAt: notifications.createdAt,
     })
     .from(notifications)

@@ -4,6 +4,7 @@ import { PgBoss } from 'pg-boss'
 import { db } from './db'
 import { env } from './env'
 import { type JobData, queues } from './jobs'
+import { runInvoiceReminders } from './reminders'
 
 if (!env.DATABASE_URL_ADMIN) throw new Error('DATABASE_URL_ADMIN is required for the worker')
 
@@ -18,6 +19,14 @@ await boss.work<JobData[typeof queues.ping]>(queues.ping, async ([job]) => {
 })
 
 await boss.send(queues.ping, { at: new Date().toISOString() })
+
+// Due-date reminders every morning, Jakarta time.
+await boss.createQueue(queues.invoiceReminders)
+await boss.schedule(queues.invoiceReminders, '0 8 * * *', {}, { tz: 'Asia/Jakarta' })
+await boss.work(queues.invoiceReminders, async () => {
+  const created = await runInvoiceReminders()
+  console.log(`[worker] invoice reminders: ${created}`)
+})
 console.log('[worker] started')
 
 const shutdown = async () => {

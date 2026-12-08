@@ -33,7 +33,16 @@ import type {
   ProjectCostType,
 } from './schemas'
 
-const { cashAccounts, cashCategories, cashImports, cashTransactions, projects, user } = schema
+const {
+  cashAccounts,
+  cashCategories,
+  cashImports,
+  cashTransactions,
+  invoicePayments,
+  invoices,
+  projects,
+  user,
+} = schema
 
 type Actor = { userId: string }
 
@@ -42,7 +51,7 @@ const money = (value: SQL) => sql<string>`(${value})::numeric(15,2)::text`
 const sumSigned = money(sql`coalesce(sum(${signed}), 0)`)
 
 /** Gives a new tenant the default categories and one petty-cash account. */
-async function ensureCashSetup(tx: Tx) {
+export async function ensureCashSetup(tx: Tx) {
   const [category] = await tx.select({ id: cashCategories.id }).from(cashCategories).limit(1)
   if (!category) {
     await tx
@@ -161,7 +170,7 @@ export async function deleteCashAccount(tx: Tx, id: string) {
   if (!row) throw new DomainError('not_found', 'Akun tidak ditemukan')
 }
 
-async function usableAccount(tx: Tx, id: string, unlessCurrent?: string) {
+export async function usableAccount(tx: Tx, id: string, unlessCurrent?: string) {
   const [account] = await tx.select().from(cashAccounts).where(eq(cashAccounts.id, id))
   if (!account) throw new DomainError('invalid_input', 'Akun tidak ditemukan')
   if (account.archived && id !== unlessCurrent) {
@@ -447,7 +456,19 @@ export async function listCashTransactions(
 export async function getCashTransaction(tx: Tx, id: string) {
   const [row] = await transactionQuery(tx).where(eq(cashTransactions.id, id))
   if (!row) throw new DomainError('not_found', 'Transaksi tidak ditemukan')
-  return { ...shape(row), receiptFile: await fileSummary(tx, row.receiptFileId) }
+  const [invoice] =
+    row.source === 'invoice_payment'
+      ? await tx
+          .select({ id: invoices.id, number: invoices.number })
+          .from(invoicePayments)
+          .innerJoin(invoices, eq(invoices.id, invoicePayments.invoiceId))
+          .where(eq(invoicePayments.cashTransactionId, id))
+      : []
+  return {
+    ...shape(row),
+    receiptFile: await fileSummary(tx, row.receiptFileId),
+    invoice: invoice ?? null,
+  }
 }
 
 async function assertProject(tx: Tx, projectId: string | null) {

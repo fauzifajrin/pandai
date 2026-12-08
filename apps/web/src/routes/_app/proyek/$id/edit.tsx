@@ -57,7 +57,9 @@ function EditProjectPage() {
           targetDate: project.targetDate ?? '',
           contractValue: formatDecimalInput(project.contractValue),
           taxMode: project.taxMode,
+          retentionPercent: formatDecimalInput(project.retentionPercent),
           terms: project.terms.map((t) => ({
+            id: t.id,
             label: t.label,
             percent: formatDecimalInput(t.percent),
             note: t.note ?? '',

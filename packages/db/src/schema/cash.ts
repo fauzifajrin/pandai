@@ -126,6 +126,7 @@ export const cashTransactions = pgTable(
     ...timestamps(),
   },
   (t) => [
+    unique('cash_transactions_tenant_id_uq').on(t.tenantId, t.id),
     index('cash_transactions_account_date_idx').on(t.tenantId, t.accountId, t.date),
     index('cash_transactions_date_idx').on(t.tenantId, t.date),
     index('cash_transactions_project_idx').on(t.tenantId, t.projectId),

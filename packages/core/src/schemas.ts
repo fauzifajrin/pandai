@@ -1,6 +1,7 @@
 // Input schemas shared by the API (validation) and the web app (forms).
 // Browser-safe: no database imports.
 import { z } from 'zod'
+import { constructionQualifications, invoiceKinds, withholdingKinds } from './invoicing'
 import {
   exceeds,
   isEqual,
@@ -180,12 +181,29 @@ export const documentSettingsInput = z
     projectNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
     projectNumberReset: z.enum(numberResets),
     projectNextNumber: wholeNumber(1, 99_999_999),
+    invoiceNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
+    invoiceNumberReset: z.enum(numberResets),
+    invoiceNextNumber: wholeNumber(1, 99_999_999),
+    invoiceDueDays: wholeNumber(0, 365),
+    receiptNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
+    receiptNumberReset: z.enum(numberResets),
+    receiptNextNumber: wholeNumber(1, 99_999_999),
+    constructionQualification: z
+      .union([z.literal(''), z.enum(constructionQualifications)])
+      .nullish()
+      .transform((v) => v || null),
   })
   .superRefine((s, ctx) => {
-    const quote = numberFormatProblem(s.quoteNumberFormat, s.quoteNumberReset)
-    if (quote) ctx.addIssue({ code: 'custom', path: ['quoteNumberFormat'], message: quote })
-    const project = numberFormatProblem(s.projectNumberFormat, s.projectNumberReset)
-    if (project) ctx.addIssue({ code: 'custom', path: ['projectNumberFormat'], message: project })
+    const formats = [
+      ['quoteNumberFormat', s.quoteNumberFormat, s.quoteNumberReset],
+      ['projectNumberFormat', s.projectNumberFormat, s.projectNumberReset],
+      ['invoiceNumberFormat', s.invoiceNumberFormat, s.invoiceNumberReset],
+      ['receiptNumberFormat', s.receiptNumberFormat, s.receiptNumberReset],
+    ] as const
+    for (const [path, format, reset] of formats) {
+      const problem = numberFormatProblem(format, reset)
+      if (problem) ctx.addIssue({ code: 'custom', path: [path], message: problem })
+    }
   })
 
 export type DocumentSettingsInput = z.input<typeof documentSettingsInput>
@@ -208,6 +226,8 @@ export type ProjectView = (typeof projectViews)[number]
 export const projectListQuery = z.object({ view: z.enum(projectViews).default('active') })
 
 export const projectTermInput = z.object({
+  /** Set for a termin that already exists, so its invoices stay linked to it. */
+  id: z.uuid().nullish(),
   label: z.string().trim().min(1, 'Nama termin wajib diisi').max(80),
   percent: decimal()
     .refine(isPositive, 'Harus lebih dari 0')
@@ -231,6 +251,10 @@ export const projectInput = z
     contractValue: decimal(),
     taxMode: z.enum(taxModes),
     terms: z.array(projectTermInput).max(12, 'Maksimal 12 termin'),
+    /** Held back from each termin invoice. */
+    retentionPercent: decimal('0')
+      .refine((v) => !exceeds(v, 20), 'Maksimal 20%')
+      .default('0'),
     notes: optionalText(5000),
   })
   .superRefine((p, ctx) => {
@@ -371,3 +395,109 @@ export const cashImportInput = z.object({
 })
 export type CashImportInput = z.input<typeof cashImportInput>
 export type CashImportData = z.output<typeof cashImportInput>
+
+// ── Invoice ──
+
+export const invoiceInput = z
+  .object({
+    kind: z.enum(invoiceKinds),
+    customerId: z.uuid('Pilih pelanggan'),
+    projectId: optionalId,
+    termId: optionalId,
+    quoteId: optionalId,
+    attention: optionalText(200),
+    subject: z.string().trim().min(1, 'Perihal wajib diisi').max(300),
+    issueDate: z.iso.date('Tanggal tidak valid'),
+    dueDate: z.iso.date('Tanggal tidak valid'),
+    notes: optionalText(2000),
+    taxMode: z.enum(taxModes),
+    retentionPercent: decimal('0')
+      .refine((v) => !exceeds(v, 20), 'Maksimal 20%')
+      .default('0'),
+    items: z.array(quoteItemInput).min(1, 'Minimal satu item').max(200),
+  })
+  .superRefine((inv, ctx) => {
+    if (inv.dueDate < inv.issueDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dueDate'],
+        message: 'Tidak boleh sebelum tanggal invoice',
+      })
+    }
+    if (inv.kind === 'term' && !inv.termId) {
+      ctx.addIssue({ code: 'custom', path: ['termId'], message: 'Pilih termin' })
+    }
+    if (inv.kind === 'retention' && !inv.projectId) {
+      ctx.addIssue({ code: 'custom', path: ['projectId'], message: 'Pilih proyek' })
+    }
+  })
+export type InvoiceInput = z.input<typeof invoiceInput>
+export type InvoiceData = z.output<typeof invoiceInput>
+
+export const invoiceViews = ['open', 'overdue', 'draft', 'paid', 'cancelled', 'all'] as const
+export type InvoiceView = (typeof invoiceViews)[number]
+export const invoiceListQuery = z.object({
+  view: z.enum(invoiceViews).default('all'),
+  project: z.uuid().optional(),
+  customer: z.uuid().optional(),
+})
+export type InvoiceListQuery = z.output<typeof invoiceListQuery>
+
+export const invoiceDefaultsQuery = z.object({
+  term: z.uuid().optional(),
+  quote: z.uuid().optional(),
+  /** A project id: bill the retention held back on its termin invoices. */
+  retention: z.uuid().optional(),
+})
+
+export const invoiceStatusInput = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('send') }),
+  z.object({ action: z.literal('cancel'), reason: optionalText(500) }),
+])
+export type InvoiceStatusChange = z.output<typeof invoiceStatusInput>
+
+/** Nomor faktur pajak from Coretax, typed in after the faktur is approved. */
+export const taxInvoiceInput = z.object({
+  taxInvoiceNumber: optionalText(40),
+  taxInvoiceDate: optionalDate,
+})
+export type TaxInvoiceData = z.output<typeof taxInvoiceInput>
+
+export const invoicePaymentInput = z
+  .object({
+    date: z.iso.date('Tanggal tidak valid'),
+    accountId: z.uuid('Pilih akun'),
+    /** Money that reached the account. */
+    amount: positiveAmount,
+    withholdingKind: z.enum(withholdingKinds).default('none'),
+    withholdingRate: decimal('0')
+      .refine((v) => !exceeds(v, 100), 'Maksimal 100')
+      .default('0'),
+    withholdingBase: decimal('0').default('0'),
+    withholdingAmount: decimal('0').default('0'),
+    withholdingSlipFileId: fileId,
+    reference: optionalText(100),
+    notes: optionalText(500),
+  })
+  .superRefine((p, ctx) => {
+    if (p.withholdingKind !== 'none' && !isPositive(p.withholdingAmount)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['withholdingAmount'],
+        message: 'Isi PPh yang dipotong',
+      })
+    }
+  })
+  .transform((p) =>
+    p.withholdingKind === 'none'
+      ? {
+          ...p,
+          withholdingRate: '0',
+          withholdingBase: '0',
+          withholdingAmount: '0',
+          withholdingSlipFileId: null,
+        }
+      : p,
+  )
+export type InvoicePaymentInput = z.input<typeof invoicePaymentInput>
+export type InvoicePaymentData = z.output<typeof invoicePaymentInput>

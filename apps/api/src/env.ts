@@ -22,6 +22,11 @@ const schema = z.object({
   S3_REGION: z.string().default('auto'),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+
+  /** Email through Resend. Without both, emails are logged and skipped. */
+  RESEND_API_KEY: z.string().optional(),
+  /** Sender, e.g. "Fabrikasi <noreply@example.com>" on a domain verified in Resend. */
+  EMAIL_FROM: z.string().optional(),
 })
 
 export const env = schema.parse(process.env)

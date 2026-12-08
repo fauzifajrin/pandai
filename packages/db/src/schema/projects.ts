@@ -59,6 +59,13 @@ export const projects = pgTable(
     taxBase: money('tax_base'),
     tax: money('tax'),
     total: money('total'),
+    /**
+     * Percent of each termin invoice held back as retention, billed separately
+     * after the maintenance period. 0 when retention is its own termin, or none.
+     */
+    retentionPercent: numeric('retention_percent', { precision: 5, scale: 2 })
+      .notNull()
+      .default('0'),
     /** Internal only. */
     notes: text('notes'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
@@ -107,6 +114,7 @@ export const projectTerms = pgTable(
   },
   (t) => [
     index('project_terms_project_id_idx').on(t.projectId, t.position),
+    unique('project_terms_tenant_id_uq').on(t.tenantId, t.id),
     foreignKey({
       name: 'project_terms_project_fk',
       columns: [t.tenantId, t.projectId],

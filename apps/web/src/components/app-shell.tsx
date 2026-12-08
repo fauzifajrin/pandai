@@ -10,6 +10,7 @@ import {
   LogOut,
   type LucideIcon,
   Plus,
+  ReceiptText,
   Settings,
   Users,
   Wallet,
@@ -27,7 +28,7 @@ import { settingsQuery } from '@/lib/settings'
 import { cn, initials } from '@/lib/utils'
 
 type NavItem = {
-  to: '/' | '/penawaran' | '/proyek' | '/kas' | '/pelanggan' | '/pengaturan'
+  to: '/' | '/penawaran' | '/proyek' | '/invoice' | '/kas' | '/pelanggan' | '/pengaturan'
   label: string
   icon: LucideIcon
   exact?: boolean
@@ -39,6 +40,7 @@ const main: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { to: '/penawaran', label: 'Penawaran', icon: FileText, permission: 'quotes.view' },
   { to: '/proyek', label: 'Proyek', icon: FolderKanban, permission: 'projects.view' },
+  { to: '/invoice', label: 'Invoice', icon: ReceiptText, permission: 'invoices.view' },
   { to: '/kas', label: 'Kas & biaya', icon: Wallet, permission: ['cash.view', 'cash.record'] },
 ]
 const masterData: NavItem[] = [
@@ -218,10 +220,12 @@ function NotificationBell() {
                 <li key={n.id}>
                   <button
                     type="button"
-                    disabled={!n.quoteId}
+                    disabled={!n.quoteId && !n.invoiceId}
                     onClick={async () => {
                       close()
-                      if (n.quoteId)
+                      if (n.invoiceId)
+                        await navigate({ to: '/invoice/$id', params: { id: n.invoiceId } })
+                      else if (n.quoteId)
                         await navigate({ to: '/penawaran/$id', params: { id: n.quoteId } })
                     }}
                     className={cn(

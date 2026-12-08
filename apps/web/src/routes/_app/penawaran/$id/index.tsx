@@ -12,6 +12,7 @@ import {
   Link2,
   MessageCircle,
   Pencil,
+  ReceiptText,
   RefreshCw,
   Send,
   X,
@@ -156,6 +157,33 @@ function QuoteDetailPage() {
         </Link>
       ),
     )
+  }
+  if (quote.status === 'accepted' && !quote.project) {
+    if (quote.invoice) {
+      actions.push(
+        <Link
+          key="invoice"
+          to="/invoice/$id"
+          params={{ id: quote.invoice.id }}
+          className={buttonVariants()}
+        >
+          <ReceiptText aria-hidden="true" />
+          Lihat invoice
+        </Link>,
+      )
+    } else if (can('invoices.edit')) {
+      actions.push(
+        <Link
+          key="invoice"
+          to="/invoice/baru"
+          search={{ penawaran: id }}
+          className={buttonVariants()}
+        >
+          <ReceiptText aria-hidden="true" />
+          Buat invoice
+        </Link>,
+      )
+    }
   }
   if (canEdit && quote.status === 'rejected') {
     actions.push(

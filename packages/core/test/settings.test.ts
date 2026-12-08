@@ -52,6 +52,14 @@ const documents = (overrides: Record<string, unknown> = {}) =>
     projectNumberFormat: 'PRJ-{YYYY}-{###}',
     projectNumberReset: 'yearly',
     projectNextNumber: '1',
+    invoiceNumberFormat: 'INV/{YYYY}/{MM}/{####}',
+    invoiceNumberReset: 'never',
+    invoiceNextNumber: '1',
+    invoiceDueDays: '30',
+    receiptNumberFormat: 'KW/{YYYY}/{####}',
+    receiptNumberReset: 'never',
+    receiptNextNumber: '1',
+    constructionQualification: '',
     ...overrides,
   })
 
@@ -86,6 +94,11 @@ describe('settings', () => {
       projectNumberFormat: 'PRJ-{YYYY}-{###}',
       projectNumberReset: 'yearly',
       projectNextNumber: 1,
+      invoiceNumberFormat: 'INV/{YYYY}/{MM}/{####}',
+      invoiceNumberReset: 'never',
+      invoiceDueDays: 30,
+      receiptNumberFormat: 'KW/{YYYY}/{####}',
+      constructionQualification: null,
     })
   })
 
