@@ -136,6 +136,8 @@ export async function getSettings(tx: Tx) {
     quoteNextNumber: quoteLastNumbers[s.quoteNumberReset] + 1,
     quoteValidityDays: s.quoteValidityDays,
     quoteTerms: s.quoteTerms,
+    quoteOpening: s.quoteOpening,
+    quoteClosing: s.quoteClosing,
     taxMode: s.taxMode,
     projectNumberFormat: s.projectNumberFormat,
     projectNumberReset: s.projectNumberReset,
@@ -166,6 +168,35 @@ export async function getSettings(tx: Tx) {
     bastLastNumbers,
     taxRate: s.taxRate,
     today,
+  }
+}
+
+/** What the PDF templates print about the company, with the ids of its images. */
+export async function documentProfile(tx: Tx) {
+  const s = await getTenantSettings(tx)
+  const org = await currentOrganization(tx)
+  return {
+    name: org.name,
+    tagline: s.companyTagline,
+    address: s.companyAddress,
+    email: s.companyEmail,
+    website: s.companyWebsite,
+    contact: s.companyContact,
+    bankName: s.bankName,
+    bankBranch: s.bankBranch,
+    bankAccountNumber: s.bankAccountNumber,
+    bankAccountName: s.bankAccountName,
+    npwp: s.npwp,
+    pkpNumber: s.pkpNumber,
+    pkpDate: s.pkpDate,
+    signerName: s.signerName,
+    signerTitle: s.signerTitle,
+    documentCity: s.documentCity,
+    quoteOpening: s.quoteOpening,
+    quoteClosing: s.quoteClosing,
+    logoFileId: s.logoFileId,
+    signatureFileId: s.signatureFileId,
+    stampFileId: s.stampFileId,
   }
 }
 

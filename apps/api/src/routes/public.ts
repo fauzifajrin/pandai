@@ -11,6 +11,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { db } from '../db'
 import { isMemberRequest } from '../middleware/tenant'
+import { pdfResponse, publicQuoteFile } from '../pdf'
 import { storage } from '../storage'
 import { fileResponse } from './files'
 
@@ -39,6 +40,14 @@ export const publicQuotes = new Hono()
     if (!logo || !body) return c.json({ error: 'not_found' }, 404)
     // Public, but the URL changes with the token, so caching it is safe.
     return fileResponse(logo, body, 'public')
+  })
+  .get('/:token/pdf', tokenParam, async (c) => {
+    const link = await resolveQuoteLink(db, c.req.valid('param').token)
+    const file = link
+      ? await withTenant(db, link.tenantId, (tx) => publicQuoteFile(tx, link.baseNumber))
+      : null
+    if (!file) return c.json({ error: 'not_found', message: 'Penawaran tidak tersedia' }, 404)
+    return pdfResponse(file)
   })
   .post('/:token/decision', tokenParam, zValidator('json', quoteDecisionInput), async (c) => {
     const link = await resolveQuoteLink(db, c.req.valid('param').token)

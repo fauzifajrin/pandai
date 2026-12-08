@@ -27,6 +27,7 @@ import type { Context } from 'hono'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requirePermission, requireTenant } from '../middleware/tenant'
+import { bastFile, deliveryFile, pdfResponse } from '../pdf'
 import type { AppEnv } from '../types'
 
 const idParam = zValidator('param', z.object({ id: z.uuid() }))
@@ -49,6 +50,9 @@ export const deliveries = new Hono<AppEnv>()
   )
   .post('/', edit, zValidator('json', deliveryOrderInput), async (c) =>
     c.json(await createDeliveryOrder(c.var.tx, c.req.valid('json'), actor(c)), 201),
+  )
+  .get('/:id/pdf', view, idParam, async (c) =>
+    pdfResponse(await deliveryFile(c.var.tx, c.req.valid('param').id)),
   )
   .get('/:id', view, idParam, async (c) =>
     c.json(await getDeliveryOrder(c.var.tx, c.req.valid('param').id)),
@@ -78,6 +82,9 @@ export const basts = new Hono<AppEnv>()
   )
   .post('/', edit, zValidator('json', bastInput), async (c) =>
     c.json(await createBast(c.var.tx, c.req.valid('json'), actor(c)), 201),
+  )
+  .get('/:id/pdf', view, idParam, async (c) =>
+    pdfResponse(await bastFile(c.var.tx, c.req.valid('param').id)),
   )
   .get('/:id', view, idParam, async (c) => c.json(await getBast(c.var.tx, c.req.valid('param').id)))
   .put('/:id', edit, idParam, zValidator('json', bastInput), async (c) =>

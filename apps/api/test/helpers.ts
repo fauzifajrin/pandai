@@ -47,6 +47,19 @@ export const png = Uint8Array.from(
   (c) => c.charCodeAt(0),
 )
 
+/** Expects a PDF response; returns its bytes and the file name it is saved under. */
+export async function pdf(res: Response | Promise<Response>) {
+  const r = await res
+  expect(r.status).toBe(200)
+  expect(r.headers.get('content-type')).toBe('application/pdf')
+  const bytes = new Uint8Array(await r.arrayBuffer())
+  expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-')
+  const name = decodeURIComponent(
+    r.headers.get('content-disposition')?.match(/filename\*=UTF-8''(.+)$/)?.[1] ?? '',
+  )
+  return { bytes, name }
+}
+
 export async function json<T>(res: Response | Promise<Response>, status = 200) {
   const r = await res
   expect(r.status).toBe(status)

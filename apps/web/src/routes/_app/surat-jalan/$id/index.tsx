@@ -9,6 +9,7 @@ import { Breadcrumb } from '@/components/breadcrumb'
 import { FileAttachment, type UploadedFile } from '@/components/file-upload'
 import { Field } from '@/components/form-field'
 import { PageHeader } from '@/components/page-header'
+import { PdfLink } from '@/components/pdf-link'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
@@ -62,7 +63,7 @@ function DeliveryDetailPage() {
   const error = setStatus.error?.message ?? remove.error?.message
   const open = order.status === 'draft' || order.status === 'sent'
 
-  const actions: ReactNode[] = []
+  const actions: ReactNode[] = [<PdfLink key="pdf" href={`/api/deliveries/${id}/pdf`} />]
   if (canEdit && order.status === 'draft') {
     actions.push(
       <Button

@@ -21,6 +21,7 @@ import type { ReactNode } from 'react'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { CopyButton } from '@/components/copy-button'
 import { PageHeader } from '@/components/page-header'
+import { PdfLink } from '@/components/pdf-link'
 import { TotalsTable } from '@/components/quote-editor'
 import { QuoteItems } from '@/components/quote-items'
 import { Badge } from '@/components/ui/badge'
@@ -98,7 +99,7 @@ function QuoteDetailPage() {
   }
   const error = transition.error?.message ?? revise.error?.message ?? link.error?.message
 
-  const actions: ReactNode[] = []
+  const actions: ReactNode[] = [<PdfLink key="pdf" href={`/api/quotes/${id}/pdf`} />]
   if (canEdit && quote.status === 'draft') {
     actions.push(
       <Button key="cancel" variant="ghost" disabled={pending} onClick={() => run('cancel')}>

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { addMember, call, cleanup, json, png, signUpWithTenant, upload } from './helpers'
+import { addMember, call, cleanup, json, pdf, png, signUpWithTenant, upload } from './helpers'
 
 type Defaults = { values: Record<string, unknown> }
 type Delivery = {
@@ -158,5 +158,22 @@ describe('surat jalan & BAST API', () => {
       body: { action: 'cancel' },
     })
     expect(res.status).toBe(403)
+  })
+
+  it('prints surat jalan and BAST as PDF for anyone who sees the project', async () => {
+    const orders = await json<Delivery[]>(
+      call(`/api/deliveries?project=${projectId}`, { cookie: viewer }),
+    )
+    const basts = await json<Bast[]>(call(`/api/basts?project=${projectId}`, { cookie: viewer }))
+    expect(orders.length).toBeGreaterThan(0)
+    expect(basts.length).toBeGreaterThan(0)
+    for (const order of orders) {
+      const file = await pdf(call(`/api/deliveries/${order.id}/pdf`, { cookie: viewer }))
+      expect(file.name).toBe(`Surat jalan ${order.number.replaceAll('/', '-')}.pdf`)
+    }
+    for (const bast of basts) {
+      const file = await pdf(call(`/api/basts/${bast.id}/pdf`, { cookie: field }))
+      expect(file.name).toBe(`BAST ${bast.number.replaceAll('/', '-')}.pdf`)
+    }
   })
 })

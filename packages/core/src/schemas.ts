@@ -173,6 +173,14 @@ export const companyProfileInput = z.object({
 export type CompanyProfileInput = z.input<typeof companyProfileInput>
 export type CompanyProfile = z.output<typeof companyProfileInput>
 
+/** Wording of the "Klasik" quote when the tenant leaves its own blank. */
+export const quoteTextDefaults = {
+  opening:
+    'Sesuai dengan permintaan penawaran harga yang diajukan, dengan ini kami berikan penawaran harga sebagai berikut :',
+  closing:
+    'Demikian penawaran harga kami, kami tunggu kabar baik ordernya, terima kasih atas perhatian dan kerjasamanya.',
+}
+
 export const documentSettingsInput = z
   .object({
     documentCode: z
@@ -185,6 +193,8 @@ export const documentSettingsInput = z
     quoteNextNumber: wholeNumber(1, 99_999_999),
     quoteValidityDays: wholeNumber(1, 365),
     quoteTerms: blankText(5000),
+    quoteOpening: blankText(1000),
+    quoteClosing: blankText(1000),
     taxMode: z.enum(taxModes),
     projectNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
     projectNumberReset: z.enum(numberResets),
