@@ -23,6 +23,30 @@ export async function call(
   })
 }
 
+/** Uploads a file as multipart form data. */
+export async function upload(
+  cookie: string,
+  file: { bytes: Uint8Array; name: string; type?: string },
+  kind: string,
+) {
+  const form = new FormData()
+  form.set('file', new File([file.bytes], file.name, { type: file.type ?? '' }))
+  form.set('kind', kind)
+  return app.request(`${origin}/api/files`, {
+    method: 'POST',
+    headers: new Headers({ origin, cookie }),
+    body: form,
+  })
+}
+
+/** Smallest valid PNG (1×1). */
+export const png = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  ),
+  (c) => c.charCodeAt(0),
+)
+
 export async function json<T>(res: Response | Promise<Response>, status = 200) {
   const r = await res
   expect(r.status).toBe(status)

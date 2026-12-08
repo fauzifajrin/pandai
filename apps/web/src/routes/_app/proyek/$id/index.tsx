@@ -3,9 +3,10 @@ import { todayIn } from '@fabrikasi/core/numbering'
 import type { ProjectStatus } from '@fabrikasi/core/schemas'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRight, Ban, Check, FileText, Pencil, RotateCcw } from 'lucide-react'
+import { ArrowRight, Ban, Check, FileText, Paperclip, Pencil, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Breadcrumb } from '@/components/breadcrumb'
+import { fileUrl } from '@/components/file-upload'
 import { PageHeader } from '@/components/page-header'
 import { TotalsTable } from '@/components/quote-editor'
 import { Badge } from '@/components/ui/badge'
@@ -208,10 +209,21 @@ function ProjectDetailPage() {
                   <div className="whitespace-pre-line">{project.location}</div>
                 </Field>
               ) : null}
-              {project.poNumber || project.poDate ? (
+              {project.poNumber || project.poDate || project.poFile ? (
                 <Field label="PO / SPK">
                   {project.poNumber ?? '—'}
                   {project.poDate ? ` · ${formatDate(project.poDate)}` : ''}
+                  {project.poFile ? (
+                    <a
+                      href={fileUrl(project.poFile.id)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-0.5 flex items-center gap-1 font-medium text-accent-foreground hover:underline"
+                    >
+                      <Paperclip className="size-3.5 flex-none" aria-hidden="true" />
+                      <span className="truncate">{project.poFile.name}</span>
+                    </a>
+                  ) : null}
                 </Field>
               ) : null}
               <Field label="Mulai">{project.startDate ? formatDate(project.startDate) : '—'}</Field>

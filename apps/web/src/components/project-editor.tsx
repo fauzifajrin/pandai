@@ -17,8 +17,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { FileText, Plus, Trash2 } from 'lucide-react'
-import { type ReactNode, useMemo } from 'react'
-import { type FieldPath, useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { type ReactNode, useMemo, useState } from 'react'
+import { Controller, type FieldPath, useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { FileAttachment } from '@/components/file-upload'
 import { Field } from '@/components/form-field'
 import { TotalsTable } from '@/components/quote-editor'
 import { Button } from '@/components/ui/button'
@@ -49,6 +50,7 @@ export function ProjectEditor({
   defaultValues,
   taxRate,
   source,
+  poFile: initialPoFile = null,
   submitLabel,
   pending,
   error,
@@ -58,6 +60,8 @@ export function ProjectEditor({
   defaultValues: ProjectInput
   taxRate: string
   source: ProjectSource | null
+  /** The PO file already attached, to show its name. */
+  poFile?: { id: string; name: string } | null
   submitLabel: string
   pending: boolean
   error?: string | null
@@ -70,6 +74,7 @@ export function ProjectEditor({
     defaultValues,
   })
   const { errors, isSubmitted } = form.formState
+  const [poFile, setPoFile] = useState(initialPoFile)
   const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
     name: 'terms',
@@ -197,6 +202,24 @@ export function ProjectEditor({
               {...form.register('poDate')}
             />
           </Field>
+          <div className="grid content-start gap-1.5 sm:col-span-2">
+            <span className="text-[13px] font-medium text-muted-foreground">File PO / SPK</span>
+            <Controller
+              control={form.control}
+              name="poFileId"
+              render={({ field }) => (
+                <FileAttachment
+                  kind="po"
+                  value={poFile}
+                  emptyLabel="Lampirkan file PO"
+                  onChange={(file) => {
+                    setPoFile(file)
+                    field.onChange(file?.id ?? null)
+                  }}
+                />
+              )}
+            />
+          </div>
           <Field id="startDate" label="Tanggal mulai" error={errors.startDate?.message}>
             <Input
               id="startDate"

@@ -11,9 +11,12 @@ RUN pnpm --filter @fabrikasi/web build
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
     PORT=8787 \
-    WEB_DIST=/app/apps/web/dist
+    WEB_DIST=/app/apps/web/dist \
+    FILE_DIR=/data/files
 WORKDIR /app/apps/api
 COPY --from=build --chown=node:node /app /app
+# Uploads with STORAGE_DRIVER=local; mount a volume here.
+RUN mkdir -p /data/files && chown -R node:node /data
 USER node
 EXPOSE 8787
 CMD ["node", "--import", "tsx", "src/index.ts"]

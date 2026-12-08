@@ -7,5 +7,9 @@ try {
 }
 
 export default defineConfig({
-  test: { include: ['test/**/*.test.ts'], env: { NODE_ENV: 'test' } },
+  test: {
+    include: ['test/**/*.test.ts'],
+    // Uploads from tests go to a throwaway directory.
+    env: { NODE_ENV: 'test', STORAGE_DRIVER: 'local', FILE_DIR: '/tmp/fabrikasi-test-files' },
+  },
 })

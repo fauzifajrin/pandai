@@ -48,6 +48,7 @@ function EditProjectPage() {
           location: project.location ?? '',
           poNumber: project.poNumber ?? '',
           poDate: project.poDate ?? '',
+          poFileId: project.poFileId,
           startDate: project.startDate ?? '',
           targetDate: project.targetDate ?? '',
           contractValue: formatDecimalInput(project.contractValue),
@@ -60,6 +61,7 @@ function EditProjectPage() {
           notes: project.notes ?? '',
         }}
         taxRate={project.taxRate}
+        poFile={project.poFile}
         source={
           project.quote
             ? {

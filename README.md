@@ -79,8 +79,10 @@ Satu image untuk dua proses:
 
 ```bash
 docker build -t fabrikasi .
-docker run --env-file .env -p 8787:8787 fabrikasi                                 # API + web
+docker run --env-file .env -p 8787:8787 -v fabrikasi-files:/data fabrikasi        # API + web
 docker run --env-file .env fabrikasi node --import tsx src/worker.ts              # worker
 ```
+
+File upload (logo, PO, nota) disimpan di `/data/files` di dalam container, jadi pasang volume di `/data`. Untuk Cloudflare R2 atau MinIO, set `STORAGE_DRIVER=s3` dan variabel `S3_*` (lihat `.env.example`).
 
 Sebelum migrasi pertama di production, buat role `app_user` dengan password kuat (lihat `docker/postgres/init/01-roles.sql`), lalu jalankan `pnpm db:migrate` dengan `DATABASE_URL_ADMIN`.

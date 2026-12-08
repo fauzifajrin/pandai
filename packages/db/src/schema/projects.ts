@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { customers } from './customers'
+import { files } from './files'
 import { quotes } from './quotes'
 import { taxMode } from './settings'
 import { tenantId, tenantIsolation, timestamps } from './tenancy'
@@ -48,6 +49,7 @@ export const projects = pgTable(
     location: text('location'),
     poNumber: text('po_number'),
     poDate: date('po_date'),
+    poFileId: uuid('po_file_id'),
     startDate: date('start_date'),
     targetDate: date('target_date'),
     /** Contract value before PPN. */
@@ -75,6 +77,11 @@ export const projects = pgTable(
       columns: [t.tenantId, t.customerId],
       foreignColumns: [customers.tenantId, customers.id],
     }).onDelete('restrict'),
+    foreignKey({
+      name: 'projects_po_file_fk',
+      columns: [t.tenantId, t.poFileId],
+      foreignColumns: [files.tenantId, files.id],
+    }),
     foreignKey({
       name: 'projects_quote_fk',
       columns: [t.tenantId, t.quoteId],

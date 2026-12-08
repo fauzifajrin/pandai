@@ -2,6 +2,7 @@ import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import { eq, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
+import { assertFileKind } from './files'
 import {
   counterPeriod,
   defaultDocumentCode,
@@ -113,10 +114,16 @@ export async function getSettings(tx: Tx) {
     bankName: s.bankName,
     bankAccountName: s.bankAccountName,
     bankAccountNumber: s.bankAccountNumber,
+    bankBranch: s.bankBranch,
     npwp: s.npwp,
     pkpNumber: s.pkpNumber,
+    pkpDate: s.pkpDate,
     signerName: s.signerName,
     signerTitle: s.signerTitle,
+    documentCity: s.documentCity,
+    logoFileId: s.logoFileId,
+    signatureFileId: s.signatureFileId,
+    stampFileId: s.stampFileId,
   }
   const documents: DocumentSettings = {
     documentCode: s.documentCode,
@@ -143,6 +150,9 @@ export async function getSettings(tx: Tx) {
 export async function updateCompanyProfile(tx: Tx, data: CompanyProfile) {
   await getTenantSettings(tx)
   const { name, ...profile } = data
+  await assertFileKind(tx, profile.logoFileId, 'logo')
+  await assertFileKind(tx, profile.signatureFileId, 'signature')
+  await assertFileKind(tx, profile.stampFileId, 'stamp')
   await tx.update(organization).set({ name }).where(eq(organization.id, currentTenant))
   await tx
     .update(tenantSettings)
@@ -155,10 +165,16 @@ export async function updateCompanyProfile(tx: Tx, data: CompanyProfile) {
       bankName: profile.bankName,
       bankAccountName: profile.bankAccountName,
       bankAccountNumber: profile.bankAccountNumber,
+      bankBranch: profile.bankBranch,
       npwp: profile.npwp,
       pkpNumber: profile.pkpNumber,
+      pkpDate: profile.pkpDate ?? null,
       signerName: profile.signerName,
       signerTitle: profile.signerTitle,
+      documentCity: profile.documentCity,
+      logoFileId: profile.logoFileId,
+      signatureFileId: profile.signatureFileId,
+      stampFileId: profile.stampFileId,
       updatedAt: new Date(),
     })
     .where(eq(tenantSettings.tenantId, currentTenant))
