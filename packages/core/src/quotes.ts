@@ -1,14 +1,14 @@
 import { randomBytes } from 'node:crypto'
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
-import { desc, eq, max, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, max, ne, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
 import { calculateTotals, lineAmount } from './money'
 import { addDays, quoteNumber, todayIn } from './numbering'
 import type { QuoteAction, QuoteData } from './schemas'
 import { allocateNumber, getTenantSettings } from './settings'
 
-const { customers, projects, quoteItems, quoteLinks, quotes } = schema
+const { customers, invoices, projects, quoteItems, quoteLinks, quotes } = schema
 
 type QuoteStatus = (typeof quotes.$inferSelect)['status']
 
@@ -99,12 +99,17 @@ export async function getQuote(tx: Tx, id: string) {
     .select({ id: projects.id, number: projects.number, status: projects.status })
     .from(projects)
     .where(eq(projects.quoteId, id))
+  const [invoice] = await tx
+    .select({ id: invoices.id, number: invoices.number })
+    .from(invoices)
+    .where(and(eq(invoices.quoteId, id), ne(invoices.status, 'cancelled')))
 
   return {
     ...quote,
     number: quoteNumber(quote.baseNumber, quote.revision),
     link: link ?? null,
     project: project ?? null,
+    invoice: invoice ?? null,
     items,
     revisions: revisions.map((r) => ({ ...r, number: quoteNumber(quote.baseNumber, r.revision) })),
   }
@@ -319,7 +324,7 @@ async function lockQuote(tx: Tx, id: string) {
   return quote
 }
 
-async function loadCustomerSnapshot(tx: Tx, customerId: string) {
+export async function loadCustomerSnapshot(tx: Tx, customerId: string) {
   const [customer] = await tx
     .select({
       name: customers.name,

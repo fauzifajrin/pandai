@@ -1,6 +1,6 @@
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
 import { assertFileKind, fileSummary } from './files'
 import { calculateTotals, splitByPercent, type TaxMode } from './money'
@@ -9,7 +9,7 @@ import type { Actor } from './quotes'
 import type { ProjectData, ProjectStatus, ProjectStatusChange, ProjectView } from './schemas'
 import { allocateNumber, getTenantSettings } from './settings'
 
-const { customers, projectActivities, projectTerms, projects, quotes } = schema
+const { customers, invoices, projectActivities, projectTerms, projects, quotes } = schema
 
 export const projectStatusLabel: Record<ProjectStatus, string> = {
   preparation: 'Persiapan',
@@ -267,8 +267,7 @@ export async function updateProject(tx: Tx, id: string, data: ProjectData) {
     .update(projects)
     .set({ ...fields, ...contractColumns(data.contractValue, data.taxMode, project.taxRate) })
     .where(eq(projects.id, id))
-  await tx.delete(projectTerms).where(eq(projectTerms.projectId, id))
-  await insertTerms(tx, id, terms)
+  await syncTerms(tx, id, terms)
   return getProject(tx, id)
 }
 
@@ -350,7 +349,54 @@ async function insertTerms(tx: Tx, projectId: string, terms: ProjectData['terms'
   if (terms.length === 0) return
   await tx
     .insert(projectTerms)
-    .values(terms.map((term, index) => ({ ...term, projectId, position: index + 1 })))
+    .values(
+      terms.map(({ id: _id, ...term }, index) => ({ ...term, projectId, position: index + 1 })),
+    )
+}
+
+/**
+ * Saves the payment schedule, keeping the ids of termin that stay so their
+ * invoices remain linked. A termin with a live invoice can't be removed.
+ */
+async function syncTerms(tx: Tx, projectId: string, terms: ProjectData['terms']) {
+  const existing = await tx
+    .select({ id: projectTerms.id, label: projectTerms.label })
+    .from(projectTerms)
+    .where(eq(projectTerms.projectId, projectId))
+  const kept = new Set(terms.flatMap((t) => (t.id ? [t.id] : [])))
+  const removed = existing.filter((t) => !kept.has(t.id))
+
+  if (removed.length > 0) {
+    const removedIds = removed.map((t) => t.id)
+    const [billed] = await tx
+      .select({ termId: invoices.termId, number: invoices.number })
+      .from(invoices)
+      .where(and(inArray(invoices.termId, removedIds), ne(invoices.status, 'cancelled')))
+      .limit(1)
+    if (billed) {
+      const label = removed.find((t) => t.id === billed.termId)?.label ?? ''
+      throw new DomainError(
+        'invalid_state',
+        `Termin "${label}" sudah ditagih di invoice ${billed.number}, jadi tidak bisa dihapus`,
+      )
+    }
+    // Cancelled invoices keep their history without the termin.
+    await tx.update(invoices).set({ termId: null }).where(inArray(invoices.termId, removedIds))
+    await tx.delete(projectTerms).where(inArray(projectTerms.id, removedIds))
+  }
+
+  const existingIds = new Set(existing.map((t) => t.id))
+  for (const [index, { id, ...term }] of terms.entries()) {
+    const position = index + 1
+    if (id && existingIds.has(id)) {
+      await tx
+        .update(projectTerms)
+        .set({ ...term, position })
+        .where(eq(projectTerms.id, id))
+    } else {
+      await tx.insert(projectTerms).values({ ...term, projectId, position })
+    }
+  }
 }
 
 /** Contract value before PPN, with the PPN worked out the same way as on a quote. */

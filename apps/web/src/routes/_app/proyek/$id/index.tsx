@@ -12,6 +12,7 @@ import {
   Paperclip,
   Pencil,
   Receipt,
+  ReceiptText,
   RotateCcw,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -24,6 +25,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
 import { projectCashQuery } from '@/lib/cash'
+import { invoiceStatusMeta, projectBillingQuery } from '@/lib/invoices'
 import { useCan } from '@/lib/me'
 import { daysLate, projectQuery, projectStages, projectStatusMeta } from '@/lib/projects'
 import {
@@ -188,7 +190,15 @@ function ProjectDetailPage() {
                   subtotalLabel="Nilai kontrak"
                 />
               </div>
-              <TermsTable terms={project.terms} />
+              {can('invoices.view') ? (
+                <ProjectBilling
+                  projectId={id}
+                  terms={project.terms}
+                  canBill={can('invoices.edit') && !cancelled}
+                />
+              ) : (
+                <TermsTable terms={project.terms} />
+              )}
             </Card>
           )}
 
@@ -391,6 +401,136 @@ function StageTrack({
         })}
       </ol>
     </Card>
+  )
+}
+
+/** Termin with the invoice that bills each, retention held back, and other invoices. */
+function ProjectBilling({
+  projectId,
+  terms,
+  canBill,
+}: {
+  projectId: string
+  terms: { id: string; label: string; percent: string; note: string | null; amount: string }[]
+  canBill: boolean
+}) {
+  const { data: billing } = useQuery(projectBillingQuery(projectId))
+  if (!billing) return <TermsTable terms={terms} />
+  const other = billing.invoices.filter((inv) => !inv.termId && inv.status !== 'cancelled')
+  const retentionLeft = Number(billing.retention.outstanding) > 0
+  return (
+    <div className="border-t border-divider">
+      <h3 className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4 pb-2 text-[13px] font-semibold">
+        Termin &amp; penagihan
+        {billing.invoices.length > 0 ? (
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            Ditagih {formatRupiah(billing.billed)} · dibayar {formatRupiah(billing.paid)}
+          </span>
+        ) : null}
+      </h3>
+      {terms.length === 0 ? (
+        <p className="px-5 pb-4 text-[13px] text-muted-foreground">
+          Belum ada jadwal termin. Atur lewat tombol Ubah.
+        </p>
+      ) : (
+        <ol className="divide-y divide-divider">
+          {terms.map((t, i) => {
+            const invoice = billing.terms.find((b) => b.id === t.id)?.invoice ?? null
+            const meta = invoice
+              ? invoiceStatusMeta(invoice.displayStatus, invoice.daysOverdue)
+              : null
+            return (
+              <li
+                key={t.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-2.5 text-sm"
+              >
+                <span className="w-5 text-faint tabular-nums">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">{t.label}</span>{' '}
+                  <span className="text-muted-foreground tabular-nums">
+                    {formatDecimalInput(t.percent)}%
+                  </span>
+                  {t.note ? (
+                    <span className="block truncate text-xs text-faint">{t.note}</span>
+                  ) : null}
+                </span>
+                <span className="font-medium whitespace-nowrap tabular-nums">
+                  {formatRupiah(t.amount)}
+                </span>
+                <span className="flex w-full justify-end sm:w-56">
+                  {invoice && meta ? (
+                    <Link
+                      to="/invoice/$id"
+                      params={{ id: invoice.id }}
+                      className="inline-flex items-center gap-2 text-[13px] font-medium text-accent-foreground hover:underline"
+                    >
+                      <span className="tabular-nums">{invoice.number}</span>
+                      <Badge tone={meta.tone}>{meta.label}</Badge>
+                    </Link>
+                  ) : canBill ? (
+                    <Link
+                      to="/invoice/baru"
+                      search={{ termin: t.id }}
+                      className={buttonVariants({ size: 'sm' })}
+                    >
+                      <ReceiptText aria-hidden="true" />
+                      Buat invoice
+                    </Link>
+                  ) : (
+                    <span className="text-[13px] text-faint">Belum ditagih</span>
+                  )}
+                </span>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+
+      {Number(billing.retentionPercent) > 0 || Number(billing.retention.held) > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 border-t border-divider bg-subtle/60 px-5 py-3 text-[13px]">
+          <span className="min-w-0 flex-1 text-muted-foreground">
+            Retensi {formatDecimalInput(billing.retentionPercent)}% ditahan{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(billing.retention.held)}
+            </span>
+            {Number(billing.retention.billed) > 0
+              ? ` · sudah ditagih ${formatRupiah(billing.retention.billed)}`
+              : ''}
+          </span>
+          {canBill && retentionLeft ? (
+            <Link
+              to="/invoice/baru"
+              search={{ retensi: projectId }}
+              className={buttonVariants({ size: 'sm' })}
+            >
+              Tagih retensi {formatRupiah(billing.retention.outstanding)}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
+      {other.length > 0 ? (
+        <ul className="divide-y divide-divider border-t border-divider">
+          {other.map((inv) => {
+            const meta = invoiceStatusMeta(inv.displayStatus, inv.daysOverdue)
+            return (
+              <li key={inv.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+                <Link
+                  to="/invoice/$id"
+                  params={{ id: inv.id }}
+                  className="min-w-0 flex-1 truncate font-medium text-accent-foreground hover:underline"
+                >
+                  {inv.number}{' '}
+                  <span className="font-normal text-muted-foreground">· {inv.subject}</span>
+                </Link>
+                <span className="tabular-nums">{formatRupiah(inv.amountDue)}</span>
+                <Badge tone={meta.tone}>{meta.label}</Badge>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+    </div>
   )
 }
 

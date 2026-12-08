@@ -1,4 +1,8 @@
 import {
+  constructionQualificationLabel,
+  constructionQualifications,
+} from '@fabrikasi/core/invoicing'
+import {
   formatDocumentNumber,
   type NumberReset,
   numberFormatProblem,
@@ -44,6 +48,7 @@ function DocumentSettingsPage() {
       form.reset(saved.documents)
       await queryClient.invalidateQueries({ queryKey: ['quotes', 'defaults'] })
       await queryClient.invalidateQueries({ queryKey: ['projects', 'defaults'] })
+      await queryClient.invalidateQueries({ queryKey: ['invoices', 'defaults'] })
     },
   })
 
@@ -86,6 +91,62 @@ function DocumentSettingsPage() {
             lastNumbers={data.projectLastNumbers}
             today={data.today}
           />
+          <NumberFormatFields
+            doc="invoice"
+            title="Invoice"
+            form={form}
+            lastNumbers={data.invoiceLastNumbers}
+            today={data.today}
+          />
+          <NumberFormatFields
+            doc="receipt"
+            title="Kwitansi"
+            form={form}
+            lastNumbers={data.receiptLastNumbers}
+            today={data.today}
+          />
+        </Card>
+
+        <Card>
+          <CardHeader className="block">
+            <CardTitle>Invoice &amp; pajak</CardTitle>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Tarif PPN, PPh 23 dan PPh final 4(2) diambil dari aturan yang berlaku pada tanggal
+              dokumen, jadi tidak perlu diubah di sini saat tarif berganti.
+            </p>
+          </CardHeader>
+          <div className="grid gap-4 p-5 sm:grid-cols-2">
+            <Field
+              id="invoiceDueDays"
+              label="Jatuh tempo invoice (hari)"
+              hint="Dihitung dari tanggal invoice."
+              error={errors.invoiceDueDays?.message}
+            >
+              <Input
+                id="invoiceDueDays"
+                inputMode="numeric"
+                aria-invalid={!!errors.invoiceDueDays}
+                {...form.register('invoiceDueDays')}
+              />
+            </Field>
+            <Field
+              id="constructionQualification"
+              label="Kualifikasi SBU (jasa konstruksi)"
+              hint="Menentukan tarif PPh final 4(2) yang dipotong customer: 1,75%, 2,65% atau 4%."
+            >
+              <Select
+                id="constructionQualification"
+                {...form.register('constructionQualification')}
+              >
+                <option value="">Belum diisi</option>
+                {constructionQualifications.map((q) => (
+                  <option key={q} value={q}>
+                    {constructionQualificationLabel[q]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
         </Card>
 
         <Card>
@@ -153,6 +214,16 @@ const fieldNames = {
     format: 'projectNumberFormat',
     reset: 'projectNumberReset',
     next: 'projectNextNumber',
+  },
+  invoice: {
+    format: 'invoiceNumberFormat',
+    reset: 'invoiceNumberReset',
+    next: 'invoiceNextNumber',
+  },
+  receipt: {
+    format: 'receiptNumberFormat',
+    reset: 'receiptNumberReset',
+    next: 'receiptNextNumber',
   },
 } as const
 

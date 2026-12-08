@@ -21,6 +21,16 @@ export const taxMode = pgEnum('tax_mode', ['none', 'ppn', 'ppn_dpp_nilai_lain'])
 /** When a running number restarts at 1. `never` matches the IJT numbering. */
 export const numberReset = pgEnum('number_reset', ['never', 'yearly', 'monthly'])
 
+/**
+ * The tenant's construction business qualification (SBU), which sets its PPh
+ * final 4(2) rate: kecil, menengah/besar, or no certificate.
+ */
+export const constructionQualification = pgEnum('construction_qualification', [
+  'small',
+  'medium_large',
+  'uncertified',
+])
+
 const blank = (name: string) => text(name).notNull().default('')
 
 /**
@@ -68,6 +78,13 @@ export const tenantSettings = pgTable(
     quoteTerms: blank('quote_terms'),
     projectNumberFormat: text('project_number_format').notNull().default('PRJ-{YYYY}-{###}'),
     projectNumberReset: numberReset('project_number_reset').notNull().default('yearly'),
+    invoiceNumberFormat: text('invoice_number_format').notNull().default('INV/{YYYY}/{MM}/{####}'),
+    invoiceNumberReset: numberReset('invoice_number_reset').notNull().default('never'),
+    invoiceDueDays: integer('invoice_due_days').notNull().default(30),
+    receiptNumberFormat: text('receipt_number_format').notNull().default('KW/{YYYY}/{####}'),
+    receiptNumberReset: numberReset('receipt_number_reset').notNull().default('never'),
+    /** Null until the tenant fills it in; then PPh 4(2) withholding gets a suggested rate. */
+    constructionQualification: constructionQualification('construction_qualification'),
     taxMode: taxMode('tax_mode').notNull().default('ppn_dpp_nilai_lain'),
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('12.00'),
     ...timestamps(),

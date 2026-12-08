@@ -1,40 +1,20 @@
-import {
-  calculateTotals,
-  formatDecimalInput,
-  formatRupiah,
-  parseDecimalInput,
-} from '@fabrikasi/core/money'
+import { calculateTotals, formatDecimalInput, formatRupiah } from '@fabrikasi/core/money'
 import { type QuoteData, type QuoteInput, quoteInput, taxModes } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Plus, Trash2 } from 'lucide-react'
 import { useMemo } from 'react'
-import { type FieldPath, useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { type UseFormReturn, useForm, useWatch } from 'react-hook-form'
+import { LineItemsCard, type LineItemsForm, lineNumbers } from '@/components/line-items'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
 import { FieldError, Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { customersQuery } from '@/lib/customers'
-import { commonUnits, taxModeLabel } from '@/lib/quotes'
-import { cn } from '@/lib/utils'
+import { taxModeLabel } from '@/lib/quotes'
 
-export const emptyItem = (): QuoteInput['items'][number] => ({
-  description: '',
-  details: '',
-  qty: '1',
-  unit: 'unit',
-  unitPrice: '',
-  discount: '',
-})
-
-const num = (value: unknown) =>
-  (typeof value === 'string' || typeof value === 'number' ? parseDecimalInput(value) : null) ?? '0'
-
-const th =
-  'border-b border-divider px-2 py-2.5 text-left text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5'
-const td = 'border-b border-divider px-2 py-2.5 align-top first:pl-5 last:pr-5'
+export { emptyItem } from '@/components/line-items'
 
 export function QuoteEditor({
   defaultValues,
@@ -59,31 +39,13 @@ export function QuoteEditor({
     defaultValues,
   })
   const { errors } = form.formState
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'items' })
   const items = useWatch({ control: form.control, name: 'items' })
   const taxMode = useWatch({ control: form.control, name: 'taxMode' })
 
   const totals = useMemo(
-    () =>
-      calculateTotals(
-        (items ?? []).map((item) => ({
-          qty: num(item?.qty),
-          unitPrice: num(item?.unitPrice),
-          discount: num(item?.discount),
-        })),
-        { mode: taxMode, rate: taxRate },
-      ),
+    () => calculateTotals(lineNumbers(items), { mode: taxMode, rate: taxRate }),
     [items, taxMode, taxRate],
   )
-
-  /** Reformats a typed number on blur: "1250000" → "1.250.000". */
-  const decimal = (name: FieldPath<QuoteInput>) =>
-    form.register(name, {
-      onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
-        const parsed = parseDecimalInput(e.target.value)
-        if (parsed !== null) form.setValue(name, formatDecimalInput(parsed))
-      },
-    })
 
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="grid gap-6">
@@ -174,132 +136,7 @@ export function QuoteEditor({
         </div>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Item pekerjaan</CardTitle>
-          <Button size="sm" onClick={() => append(emptyItem())}>
-            <Plus aria-hidden="true" />
-            Tambah item
-          </Button>
-        </CardHeader>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px] border-collapse text-sm">
-            <thead>
-              <tr>
-                <th className={cn(th, 'w-10')}>No</th>
-                <th className={th}>Deskripsi</th>
-                <th className={cn(th, 'w-24 text-right')}>Qty</th>
-                <th className={cn(th, 'w-24')}>Satuan</th>
-                <th className={cn(th, 'w-36 text-right')}>Harga / unit</th>
-                <th className={cn(th, 'w-32 text-right')}>Diskon</th>
-                <th className={cn(th, 'w-36 text-right')}>Jumlah</th>
-                <th className={cn(th, 'w-12')}>
-                  <span className="sr-only">Hapus</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {fields.map((field, i) => {
-                const e = errors.items?.[i]
-                const line = items?.[i]
-                const amount = formatRupiah(
-                  calculateTotals(
-                    [
-                      {
-                        qty: num(line?.qty),
-                        unitPrice: num(line?.unitPrice),
-                        discount: num(line?.discount),
-                      },
-                    ],
-                    { mode: 'none', rate: 0 },
-                  ).subtotal,
-                )
-                return (
-                  <tr key={field.id}>
-                    <td className={cn(td, 'pt-4 text-faint tabular-nums')}>{i + 1}</td>
-                    <td className={td}>
-                      <Input
-                        aria-label={`Deskripsi item ${i + 1}`}
-                        placeholder="Pekerjaan atau material"
-                        aria-invalid={!!e?.description}
-                        {...form.register(`items.${i}.description`)}
-                      />
-                      <Textarea
-                        aria-label={`Rincian item ${i + 1}`}
-                        rows={1}
-                        placeholder="Rincian / spesifikasi (opsional)"
-                        className="mt-1.5 min-h-8 py-1.5 text-[13px]"
-                        {...form.register(`items.${i}.details`)}
-                      />
-                      <FieldError>{e?.description?.message}</FieldError>
-                    </td>
-                    <td className={td}>
-                      <Input
-                        aria-label={`Qty item ${i + 1}`}
-                        inputMode="decimal"
-                        className="text-right tabular-nums"
-                        aria-invalid={!!e?.qty}
-                        {...decimal(`items.${i}.qty`)}
-                      />
-                      <FieldError>{e?.qty?.message}</FieldError>
-                    </td>
-                    <td className={td}>
-                      <Input
-                        aria-label={`Satuan item ${i + 1}`}
-                        list="quote-units"
-                        aria-invalid={!!e?.unit}
-                        {...form.register(`items.${i}.unit`)}
-                      />
-                    </td>
-                    <td className={td}>
-                      <Input
-                        aria-label={`Harga per unit item ${i + 1}`}
-                        inputMode="decimal"
-                        placeholder="0"
-                        className="text-right tabular-nums"
-                        aria-invalid={!!e?.unitPrice}
-                        {...decimal(`items.${i}.unitPrice`)}
-                      />
-                      <FieldError>{e?.unitPrice?.message}</FieldError>
-                    </td>
-                    <td className={td}>
-                      <Input
-                        aria-label={`Diskon item ${i + 1}`}
-                        inputMode="decimal"
-                        placeholder="0"
-                        className="text-right tabular-nums"
-                        aria-invalid={!!e?.discount}
-                        {...decimal(`items.${i}.discount`)}
-                      />
-                      <FieldError>{e?.discount?.message}</FieldError>
-                    </td>
-                    <td className={cn(td, 'pt-4 text-right font-medium tabular-nums')}>{amount}</td>
-                    <td className={cn(td, 'pt-2')}>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Hapus item ${i + 1}`}
-                        disabled={fields.length === 1}
-                        onClick={() => remove(i)}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          <datalist id="quote-units">
-            {commonUnits.map((u) => (
-              <option key={u} value={u} />
-            ))}
-          </datalist>
-        </div>
-        {typeof errors.items?.message === 'string' ? (
-          <p className="px-5 pt-3 text-[13px] text-err">{errors.items.message}</p>
-        ) : null}
-
+      <LineItemsCard form={form as unknown as UseFormReturn<LineItemsForm>}>
         <div className="flex flex-wrap items-start justify-between gap-6 p-5">
           <div className="grid w-full max-w-[320px] gap-1.5">
             <Label htmlFor="taxMode">Pajak</Label>
@@ -313,7 +150,7 @@ export function QuoteEditor({
           </div>
           <TotalsTable totals={totals} taxMode={taxMode} taxRate={taxRate} />
         </div>
-      </Card>
+      </LineItemsCard>
 
       <Card>
         <CardHeader>

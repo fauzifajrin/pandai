@@ -25,7 +25,7 @@ import { TotalsTable } from '@/components/quote-editor'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
-import { FieldError } from '@/components/ui/label'
+import { FieldError, Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { customersQuery } from '@/lib/customers'
 import { termPresets } from '@/lib/projects'
@@ -401,6 +401,24 @@ export function ProjectEditor({
             ) : null}
           </div>
           {termsError && !percentOk ? <p className="text-[13px] text-err">{termsError}</p> : null}
+
+          <div className="grid gap-1.5 border-t border-divider pt-4 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-start sm:gap-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor="retentionPercent">Retensi ditahan (%)</Label>
+              <Input
+                id="retentionPercent"
+                inputMode="decimal"
+                className="text-right tabular-nums"
+                aria-invalid={!!errors.retentionPercent}
+                {...decimal('retentionPercent')}
+              />
+            </div>
+            <p className="text-[13px] text-muted-foreground sm:pt-7">
+              Dipotong dari setiap invoice termin, lalu ditagih terpisah setelah masa pemeliharaan.
+              Biarkan 0 kalau retensi sudah jadi termin sendiri di atas.
+            </p>
+            <FieldError>{errors.retentionPercent?.message}</FieldError>
+          </div>
         </div>
       </Card>
 

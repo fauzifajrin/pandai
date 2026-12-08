@@ -117,6 +117,18 @@ function TransactionPage() {
             <p className="border-t border-divider px-5 py-3 text-[13px] text-faint">
               Transfer tidak bisa diubah. Hapus lalu catat ulang kalau ada yang salah.
             </p>
+          ) : t.invoice ? (
+            <p className="border-t border-divider px-5 py-3 text-[13px] text-faint">
+              Diubah atau dihapus lewat invoice{' '}
+              <Link
+                to="/invoice/$id"
+                params={{ id: t.invoice.id }}
+                className="font-medium text-accent-foreground hover:underline"
+              >
+                {t.invoice.number}
+              </Link>
+              .
+            </p>
           ) : null}
         </Card>
       </>

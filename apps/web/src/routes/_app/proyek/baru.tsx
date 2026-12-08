@@ -69,6 +69,7 @@ function NewProjectPage() {
           contractValue: quote ? formatDecimalInput(quote.subtotal) : '',
           taxMode: defaults.taxMode,
           terms: [],
+          retentionPercent: '0',
           notes: '',
         }}
         taxRate={defaults.taxRate}

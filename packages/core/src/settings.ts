@@ -103,6 +103,8 @@ export async function getSettings(tx: Tx) {
   const today = todayIn()
   const quoteLastNumbers = await lastNumbers(tx, 'quote', today)
   const projectLastNumbers = await lastNumbers(tx, 'project', today)
+  const invoiceLastNumbers = await lastNumbers(tx, 'invoice', today)
+  const receiptLastNumbers = await lastNumbers(tx, 'receipt', today)
 
   const company: CompanyProfile = {
     name: org.name,
@@ -136,12 +138,22 @@ export async function getSettings(tx: Tx) {
     projectNumberFormat: s.projectNumberFormat,
     projectNumberReset: s.projectNumberReset,
     projectNextNumber: projectLastNumbers[s.projectNumberReset] + 1,
+    invoiceNumberFormat: s.invoiceNumberFormat,
+    invoiceNumberReset: s.invoiceNumberReset,
+    invoiceNextNumber: invoiceLastNumbers[s.invoiceNumberReset] + 1,
+    invoiceDueDays: s.invoiceDueDays,
+    receiptNumberFormat: s.receiptNumberFormat,
+    receiptNumberReset: s.receiptNumberReset,
+    receiptNextNumber: receiptLastNumbers[s.receiptNumberReset] + 1,
+    constructionQualification: s.constructionQualification,
   }
   return {
     company,
     documents,
     quoteLastNumbers,
     projectLastNumbers,
+    invoiceLastNumbers,
+    receiptLastNumbers,
     taxRate: s.taxRate,
     today,
   }
@@ -188,7 +200,8 @@ export async function updateCompanyProfile(tx: Tx, data: CompanyProfile) {
  */
 export async function updateDocumentSettings(tx: Tx, data: DocumentSettings) {
   await getTenantSettings(tx)
-  const { quoteNextNumber, projectNextNumber, ...fields } = data
+  const { quoteNextNumber, projectNextNumber, invoiceNextNumber, receiptNextNumber, ...fields } =
+    data
   await tx
     .update(tenantSettings)
     .set({ ...fields, updatedAt: new Date() })
@@ -201,6 +214,18 @@ export async function updateDocumentSettings(tx: Tx, data: DocumentSettings) {
     'project',
     counterPeriod(data.projectNumberReset, today),
     projectNextNumber - 1,
+  )
+  await setCounter(
+    tx,
+    'invoice',
+    counterPeriod(data.invoiceNumberReset, today),
+    invoiceNextNumber - 1,
+  )
+  await setCounter(
+    tx,
+    'receipt',
+    counterPeriod(data.receiptNumberReset, today),
+    receiptNextNumber - 1,
   )
   return getSettings(tx)
 }

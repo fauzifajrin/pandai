@@ -9,6 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import { user } from './auth'
+import { invoices } from './invoices'
 import { quotes } from './quotes'
 import { tenantId, tenantIsolation } from './tenancy'
 
@@ -16,6 +17,8 @@ export const notificationKind = pgEnum('notification_kind', [
   'quote_viewed',
   'quote_accepted',
   'quote_rejected',
+  'invoice_due_soon',
+  'invoice_overdue',
 ])
 
 /** Things that happened in a tenant that its members should see, newest first. */
@@ -29,6 +32,7 @@ export const notifications = pgTable(
     body: text('body').notNull().default(''),
     /** The quote the notification is about; the app links to it. */
     quoteId: uuid('quote_id'),
+    invoiceId: uuid('invoice_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -38,6 +42,12 @@ export const notifications = pgTable(
       columns: [t.tenantId, t.quoteId],
       foreignColumns: [quotes.tenantId, quotes.id],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'notifications_invoice_fk',
+      columns: [t.tenantId, t.invoiceId],
+      foreignColumns: [invoices.tenantId, invoices.id],
+    }).onDelete('cascade'),
+    index('notifications_invoice_idx').on(t.invoiceId, t.kind, t.createdAt),
     tenantIsolation('notifications'),
   ],
 )

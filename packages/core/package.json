@@ -11,7 +11,8 @@
     "./uploads": "./src/uploads.ts",
     "./permissions": "./src/permissions.ts",
     "./auth-access": "./src/auth-access.ts",
-    "./cashbook": "./src/cashbook.ts"
+    "./cashbook": "./src/cashbook.ts",
+    "./invoicing": "./src/invoicing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
