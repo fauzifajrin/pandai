@@ -12,6 +12,18 @@ const messages: Record<string, string> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Email ini sudah terdaftar. Silakan masuk.',
   PASSWORD_TOO_SHORT: 'Password minimal 8 karakter.',
   ORGANIZATION_ALREADY_EXISTS: 'Nama usaha ini sudah dipakai. Coba nama lain.',
+  INVALID_EMAIL: 'Format email tidak valid.',
+  USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: 'Email ini sudah jadi anggota.',
+  YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+    'Hanya owner atau admin yang bisa mengundang.',
+  YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE: 'Kamu tidak bisa mengundang dengan peran ini.',
+  INVITATION_NOT_FOUND: 'Undangan tidak ditemukan atau sudah tidak berlaku.',
+  YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION: 'Undangan ini untuk email lain.',
+  YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER: 'Kamu tidak bisa mengubah peran anggota ini.',
+  YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: 'Kamu tidak bisa mengeluarkan anggota ini.',
+  YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER: 'Usaha harus punya minimal satu pemilik.',
+  YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER: 'Usaha harus punya minimal satu pemilik.',
+  YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION: 'Kamu tidak bisa membatalkan undangan ini.',
 }
 
 export function authErrorMessage(error: { code?: string; message?: string } | null | undefined) {
@@ -24,4 +36,13 @@ export function safeRedirect(target: unknown) {
   return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//')
     ? target
     : '/'
+}
+
+/** Unwraps a Better Auth client call: returns its data or throws with a readable message. */
+export async function authCall<T>(
+  request: Promise<{ data: T | null; error: { code?: string; message?: string } | null }>,
+) {
+  const { data, error } = await request
+  if (error) throw new Error(authErrorMessage(error) ?? undefined)
+  return data as T
 }

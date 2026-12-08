@@ -1,0 +1,267 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute } from '@tanstack/react-router'
+import { MessageCircle, UserMinus, X } from 'lucide-react'
+import { type FormEvent, useState } from 'react'
+import { CopyButton } from '@/components/copy-button'
+import { Field } from '@/components/form-field'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { authCall, authClient } from '@/lib/auth'
+import { formatTimestampDate } from '@/lib/quotes'
+import { assignableRoles, invitationLink, roleName, teamQuery, whatsappShareUrl } from '@/lib/team'
+import { initials } from '@/lib/utils'
+
+export const Route = createFileRoute('/_app/pengaturan/pengguna')({
+  loader: ({ context }) => context.queryClient.ensureQueryData(teamQuery),
+  component: TeamPage,
+})
+
+type Invite = { id: string; email: string; role: string | null }
+
+function TeamPage() {
+  const { data: team } = useSuspenseQuery(teamQuery)
+  const queryClient = useQueryClient()
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['team'] })
+  const [created, setCreated] = useState<Invite | null>(null)
+
+  const invite = useMutation({
+    mutationFn: (input: { email: string; role: 'member' | 'admin' }) =>
+      authCall(authClient.organization.inviteMember(input)),
+    onSuccess: async (invitation) => {
+      setCreated({ id: invitation.id, email: invitation.email, role: invitation.role })
+      await refresh()
+    },
+  })
+  const updateRole = useMutation({
+    mutationFn: (input: { memberId: string; role: 'member' | 'admin' }) =>
+      authCall(authClient.organization.updateMemberRole(input)),
+    onSettled: refresh,
+  })
+  const remove = useMutation({
+    mutationFn: (memberId: string) =>
+      authCall(authClient.organization.removeMember({ memberIdOrEmail: memberId })),
+    onSettled: refresh,
+  })
+  const cancel = useMutation({
+    mutationFn: (invitationId: string) =>
+      authCall(authClient.organization.cancelInvitation({ invitationId })),
+    onSuccess: (_data, invitationId) => {
+      if (created?.id === invitationId) setCreated(null)
+    },
+    onSettled: refresh,
+  })
+
+  function onInvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get('email') ?? '').trim()
+    const role = form.get('role') === 'admin' ? 'admin' : 'member'
+    if (!email) return
+    invite.mutate({ email, role }, { onSuccess: () => (event.target as HTMLFormElement).reset() })
+  }
+
+  const actionError = updateRole.error ?? remove.error ?? cancel.error
+  const share = (i: Invite) => ({ ...i, organizationName: team.organizationName })
+
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      {team.canManage ? (
+        <Card>
+          <CardHeader className="block">
+            <CardTitle>Undang pengguna</CardTitle>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Buat link undangan, lalu kirim lewat WhatsApp atau salin. Link berlaku 7 hari.
+            </p>
+          </CardHeader>
+          <form
+            onSubmit={onInvite}
+            className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_200px_auto] sm:items-start"
+          >
+            <Field id="invite-email" label="Email" error={invite.error?.message}>
+              <Input
+                id="invite-email"
+                name="email"
+                type="email"
+                autoComplete="off"
+                placeholder="nama@contoh.com"
+                required
+              />
+            </Field>
+            <Field id="invite-role" label="Peran">
+              <Select id="invite-role" name="role" defaultValue="member">
+                {assignableRoles.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button type="submit" variant="primary" disabled={invite.isPending} className="sm:mt-6">
+              {invite.isPending ? 'Membuat…' : 'Buat undangan'}
+            </Button>
+            <ul className="grid gap-0.5 text-[13px] text-faint sm:col-span-3">
+              {assignableRoles.map((r) => (
+                <li key={r.value}>
+                  <span className="font-medium text-muted-foreground">{r.label}:</span> {r.hint}
+                </li>
+              ))}
+            </ul>
+          </form>
+          {created ? (
+            <div className="grid gap-3 border-t border-divider bg-ok-bg/40 px-5 py-4">
+              <p className="text-sm">
+                Undangan untuk <span className="font-medium">{created.email}</span> siap. Kirim link
+                ini ke orangnya:
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  readOnly
+                  value={invitationLink(created.id)}
+                  aria-label="Link undangan"
+                  className="min-w-0 flex-1 font-mono text-[13px]"
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+                <CopyButton text={invitationLink(created.id)} />
+                <a
+                  href={whatsappShareUrl(share(created))}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonVariants({ size: 'sm' })}
+                >
+                  <MessageCircle aria-hidden="true" />
+                  Kirim via WhatsApp
+                </a>
+              </div>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {actionError ? (
+        <p role="alert" className="rounded-lg bg-err-bg px-4 py-3 text-sm text-err">
+          {actionError.message}
+        </p>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Anggota</CardTitle>
+          <span className="text-[13px] text-muted-foreground">{team.members.length} orang</span>
+        </CardHeader>
+        <ul className="divide-y divide-divider">
+          {team.members.map((m) => {
+            const isMe = m.userId === team.me
+            const isOwner = m.role.split(',').includes('owner')
+            const editable = team.canManage && !isMe && !isOwner
+            const role = m.role === 'admin' ? 'admin' : 'member'
+            return (
+              <li key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                <span className="flex size-9 flex-none items-center justify-center rounded-full bg-accent-tint text-xs font-semibold text-accent-foreground">
+                  {initials(m.name)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">
+                    {m.name}
+                    {isMe ? <span className="font-normal text-faint"> (kamu)</span> : null}
+                  </div>
+                  <div className="truncate text-[13px] text-muted-foreground">
+                    {m.email} · sejak {formatTimestampDate(m.joinedAt)}
+                  </div>
+                </div>
+                {editable ? (
+                  <>
+                    <Select
+                      aria-label={`Peran ${m.name}`}
+                      value={role}
+                      disabled={updateRole.isPending}
+                      onChange={(e) =>
+                        updateRole.mutate({
+                          memberId: m.id,
+                          role: e.target.value === 'admin' ? 'admin' : 'member',
+                        })
+                      }
+                      className="w-32"
+                    >
+                      {assignableRoles.map((r) => (
+                        <option key={r.value} value={r.value}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Keluarkan ${m.name}`}
+                      title="Keluarkan"
+                      disabled={remove.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Keluarkan ${m.name} dari usaha ini?`))
+                          remove.mutate(m.id)
+                      }}
+                    >
+                      <UserMinus />
+                    </Button>
+                  </>
+                ) : (
+                  <Badge tone={isOwner ? 'info' : 'neutral'}>{roleName(m.role)}</Badge>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </Card>
+
+      {team.invitations.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Undangan tertunda</CardTitle>
+            <span className="text-[13px] text-muted-foreground">
+              {team.invitations.length} undangan
+            </span>
+          </CardHeader>
+          <ul className="divide-y divide-divider">
+            {team.invitations.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{i.email}</span>
+                    <Badge>{roleName(i.role)}</Badge>
+                  </div>
+                  <div className="text-[13px] text-muted-foreground">
+                    Berlaku s.d. {formatTimestampDate(i.expiresAt)} · diundang oleh {i.invitedBy}
+                  </div>
+                </div>
+                {team.canManage ? (
+                  <div className="flex flex-wrap gap-2">
+                    <CopyButton text={invitationLink(i.id)} />
+                    <a
+                      href={whatsappShareUrl(share(i))}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={buttonVariants({ size: 'sm' })}
+                    >
+                      <MessageCircle aria-hidden="true" />
+                      WhatsApp
+                    </a>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={cancel.isPending}
+                      onClick={() => cancel.mutate(i.id)}
+                    >
+                      <X aria-hidden="true" />
+                      Batalkan
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+    </div>
+  )
+}

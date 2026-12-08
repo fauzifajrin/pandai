@@ -8,15 +8,20 @@ import { Label } from '@/components/ui/label'
 import { authClient, authErrorMessage, safeRedirect } from '@/lib/auth'
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
-    typeof search.redirect === 'string' ? { redirect: search.redirect } : {},
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { redirect?: string; email?: string; mode?: 'signup' } => ({
+    ...(typeof search.redirect === 'string' ? { redirect: search.redirect } : {}),
+    ...(typeof search.email === 'string' ? { email: search.email } : {}),
+    ...(search.mode === 'signup' ? { mode: 'signup' as const } : {}),
+  }),
   component: LoginPage,
 })
 
 function LoginPage() {
   const navigate = useNavigate()
-  const { redirect } = Route.useSearch()
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const search = Route.useSearch()
+  const [mode, setMode] = useState<'signin' | 'signup'>(search.mode ?? 'signin')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -33,7 +38,7 @@ function LoginPage() {
         : await authClient.signUp.email({ name: String(form.get('name') ?? ''), email, password })
     setPending(false)
     if (error) return setError(authErrorMessage(error))
-    await navigate({ href: safeRedirect(redirect) })
+    await navigate({ href: safeRedirect(search.redirect) })
   }
 
   const signup = mode === 'signup'
@@ -62,7 +67,14 @@ function LoginPage() {
             ) : null}
             <div className="grid gap-1.5">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" autoComplete="email" required />
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                defaultValue={search.email}
+                required
+              />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="password">Password</Label>

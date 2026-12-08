@@ -9,6 +9,7 @@ import { env } from './env'
 import { customers } from './routes/customers'
 import { quotes } from './routes/quotes'
 import { settings } from './routes/settings'
+import { invitations, team } from './routes/team'
 
 export const app = new Hono()
 
@@ -23,6 +24,8 @@ const routes = app
   .route('/api/customers', customers)
   .route('/api/quotes', quotes)
   .route('/api/settings', settings)
+  .route('/api/team', team)
+  .route('/api/invitations', invitations)
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 

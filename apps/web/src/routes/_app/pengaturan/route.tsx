@@ -24,6 +24,9 @@ function SettingsLayout() {
         <Link to="/pengaturan/dokumen" className={tabLink}>
           Dokumen
         </Link>
+        <Link to="/pengaturan/pengguna" className={tabLink}>
+          Pengguna &amp; akses
+        </Link>
       </TabNav>
       {data.canEdit ? null : (
         <p className="mb-4 rounded-lg bg-info-bg px-4 py-3 text-sm text-info">
