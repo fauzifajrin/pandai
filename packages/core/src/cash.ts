@@ -1,0 +1,722 @@
+import { randomUUID } from 'node:crypto'
+import type { Tx } from '@fabrikasi/db'
+import { schema } from '@fabrikasi/db'
+import Decimal from 'decimal.js'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  lte,
+  max,
+  ne,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
+import { defaultCashCategories, guessCategoryName, otherCategoryName } from './cashbook'
+import { DomainError } from './errors'
+import { assertFileKind, fileSummary } from './files'
+import { todayIn } from './numbering'
+import type {
+  CashAccountData,
+  CashCategoryData,
+  CashDirection,
+  CashImportData,
+  CashListQuery,
+  CashTransactionData,
+  CashTransferData,
+  ProjectCostType,
+} from './schemas'
+
+const { cashAccounts, cashCategories, cashImports, cashTransactions, projects, user } = schema
+
+type Actor = { userId: string }
+
+const signed = sql<string>`case when ${cashTransactions.direction} = 'in' then ${cashTransactions.amount} else -${cashTransactions.amount} end`
+const money = (value: SQL) => sql<string>`(${value})::numeric(15,2)::text`
+const sumSigned = money(sql`coalesce(sum(${signed}), 0)`)
+
+/** Gives a new tenant the default categories and one petty-cash account. */
+async function ensureCashSetup(tx: Tx) {
+  const [category] = await tx.select({ id: cashCategories.id }).from(cashCategories).limit(1)
+  if (!category) {
+    await tx
+      .insert(cashCategories)
+      .values(
+        (['in', 'out'] as const).flatMap((direction) =>
+          defaultCashCategories[direction].map((c, position) => ({
+            direction,
+            name: c.name,
+            position,
+          })),
+        ),
+      )
+      .onConflictDoNothing()
+  }
+  const [account] = await tx.select({ id: cashAccounts.id }).from(cashAccounts).limit(1)
+  if (!account) {
+    await tx.insert(cashAccounts).values({ name: 'Kas kecil', kind: 'cash' }).onConflictDoNothing()
+  }
+}
+
+// ── Accounts ──
+
+/** Accounts with their current balance. Without `withBalance`, names only (for field staff). */
+export async function listCashAccounts(tx: Tx, { withBalance = true } = {}) {
+  await ensureCashSetup(tx)
+  const movement = tx
+    .select({
+      accountId: cashTransactions.accountId,
+      total: sql<string>`sum(${signed})`.as('total'),
+      transactions: count().as('transactions'),
+    })
+    .from(cashTransactions)
+    .groupBy(cashTransactions.accountId)
+    .as('movement')
+  const rows = await tx
+    .select({
+      id: cashAccounts.id,
+      name: cashAccounts.name,
+      kind: cashAccounts.kind,
+      bankName: cashAccounts.bankName,
+      accountNumber: cashAccounts.accountNumber,
+      openingBalance: cashAccounts.openingBalance,
+      archived: cashAccounts.archived,
+      balance: money(sql`${cashAccounts.openingBalance} + coalesce(${movement.total}, 0)`),
+      transactions: sql<number>`coalesce(${movement.transactions}, 0)::int`,
+    })
+    .from(cashAccounts)
+    .leftJoin(movement, eq(movement.accountId, cashAccounts.id))
+    .orderBy(asc(cashAccounts.archived), asc(cashAccounts.position), asc(cashAccounts.name))
+  if (withBalance) return rows
+  return rows.map((a) => ({
+    id: a.id,
+    name: a.name,
+    kind: a.kind,
+    archived: a.archived,
+    bankName: null,
+    accountNumber: null,
+    openingBalance: null,
+    balance: null,
+    transactions: null,
+  }))
+}
+
+async function assertAccountName(tx: Tx, name: string, exceptId?: string) {
+  const [taken] = await tx
+    .select({ id: cashAccounts.id })
+    .from(cashAccounts)
+    .where(
+      and(
+        sql`lower(${cashAccounts.name}) = lower(${name})`,
+        exceptId ? ne(cashAccounts.id, exceptId) : undefined,
+      ),
+    )
+  if (taken) throw new DomainError('invalid_input', `Akun "${name}" sudah ada`)
+}
+
+export async function createCashAccount(tx: Tx, data: CashAccountData) {
+  await assertAccountName(tx, data.name)
+  const [last] = await tx.select({ position: max(cashAccounts.position) }).from(cashAccounts)
+  const [row] = await tx
+    .insert(cashAccounts)
+    .values({ ...data, position: (last?.position ?? -1) + 1 })
+    .returning({ id: cashAccounts.id })
+  if (!row) throw new Error('createCashAccount: insert returned no row')
+  return row
+}
+
+export async function updateCashAccount(tx: Tx, id: string, data: CashAccountData) {
+  await assertAccountName(tx, data.name, id)
+  const [row] = await tx
+    .update(cashAccounts)
+    .set(data)
+    .where(eq(cashAccounts.id, id))
+    .returning({ id: cashAccounts.id })
+  if (!row) throw new DomainError('not_found', 'Akun tidak ditemukan')
+  return row
+}
+
+export async function deleteCashAccount(tx: Tx, id: string) {
+  const [used] = await tx
+    .select({ id: cashTransactions.id })
+    .from(cashTransactions)
+    .where(eq(cashTransactions.accountId, id))
+    .limit(1)
+  if (used) {
+    throw new DomainError(
+      'invalid_state',
+      'Akun ini sudah punya transaksi. Arsipkan saja supaya riwayatnya tetap ada.',
+    )
+  }
+  const [row] = await tx
+    .delete(cashAccounts)
+    .where(eq(cashAccounts.id, id))
+    .returning({ id: cashAccounts.id })
+  if (!row) throw new DomainError('not_found', 'Akun tidak ditemukan')
+}
+
+async function usableAccount(tx: Tx, id: string, unlessCurrent?: string) {
+  const [account] = await tx.select().from(cashAccounts).where(eq(cashAccounts.id, id))
+  if (!account) throw new DomainError('invalid_input', 'Akun tidak ditemukan')
+  if (account.archived && id !== unlessCurrent) {
+    throw new DomainError('invalid_input', `Akun "${account.name}" sudah diarsipkan`)
+  }
+  return account
+}
+
+// ── Categories ──
+
+export async function listCashCategories(tx: Tx) {
+  await ensureCashSetup(tx)
+  const usage = tx
+    .select({ categoryId: cashTransactions.categoryId, used: count().as('used') })
+    .from(cashTransactions)
+    .groupBy(cashTransactions.categoryId)
+    .as('usage')
+  return tx
+    .select({
+      id: cashCategories.id,
+      direction: cashCategories.direction,
+      name: cashCategories.name,
+      archived: cashCategories.archived,
+      transactions: sql<number>`coalesce(${usage.used}, 0)::int`,
+    })
+    .from(cashCategories)
+    .leftJoin(usage, eq(usage.categoryId, cashCategories.id))
+    .orderBy(
+      asc(cashCategories.direction),
+      asc(cashCategories.archived),
+      asc(cashCategories.position),
+      asc(cashCategories.name),
+    )
+}
+
+async function assertCategoryName(
+  tx: Tx,
+  direction: CashDirection,
+  name: string,
+  exceptId?: string,
+) {
+  const [taken] = await tx
+    .select({ id: cashCategories.id })
+    .from(cashCategories)
+    .where(
+      and(
+        eq(cashCategories.direction, direction),
+        sql`lower(${cashCategories.name}) = lower(${name})`,
+        exceptId ? ne(cashCategories.id, exceptId) : undefined,
+      ),
+    )
+  if (taken) throw new DomainError('invalid_input', `Kategori "${name}" sudah ada`)
+}
+
+export async function createCashCategory(tx: Tx, data: CashCategoryData) {
+  await assertCategoryName(tx, data.direction, data.name)
+  const [last] = await tx
+    .select({ position: max(cashCategories.position) })
+    .from(cashCategories)
+    .where(eq(cashCategories.direction, data.direction))
+  const [row] = await tx
+    .insert(cashCategories)
+    .values({ ...data, position: (last?.position ?? -1) + 1 })
+    .returning({ id: cashCategories.id })
+  if (!row) throw new Error('createCashCategory: insert returned no row')
+  return row
+}
+
+/** Renames or archives a category. Its direction stays, so past transactions keep matching. */
+export async function updateCashCategory(tx: Tx, id: string, data: CashCategoryData) {
+  const [current] = await tx.select().from(cashCategories).where(eq(cashCategories.id, id))
+  if (!current) throw new DomainError('not_found', 'Kategori tidak ditemukan')
+  await assertCategoryName(tx, current.direction, data.name, id)
+  await tx
+    .update(cashCategories)
+    .set({ name: data.name, archived: data.archived })
+    .where(eq(cashCategories.id, id))
+  return { id }
+}
+
+export async function deleteCashCategory(tx: Tx, id: string) {
+  const [used] = await tx
+    .select({ id: cashTransactions.id })
+    .from(cashTransactions)
+    .where(eq(cashTransactions.categoryId, id))
+    .limit(1)
+  if (used) {
+    throw new DomainError('invalid_state', 'Kategori ini sudah dipakai. Arsipkan saja.')
+  }
+  const [row] = await tx
+    .delete(cashCategories)
+    .where(eq(cashCategories.id, id))
+    .returning({ id: cashCategories.id })
+  if (!row) throw new DomainError('not_found', 'Kategori tidak ditemukan')
+}
+
+async function usableCategory(
+  tx: Tx,
+  id: string,
+  direction: CashDirection,
+  unlessCurrent?: string | null,
+) {
+  const [category] = await tx.select().from(cashCategories).where(eq(cashCategories.id, id))
+  if (!category) throw new DomainError('invalid_input', 'Kategori tidak ditemukan')
+  if (category.direction !== direction) {
+    throw new DomainError(
+      'invalid_input',
+      `Kategori "${category.name}" untuk uang ${category.direction === 'in' ? 'masuk' : 'keluar'}`,
+    )
+  }
+  if (category.archived && id !== unlessCurrent) {
+    throw new DomainError('invalid_input', `Kategori "${category.name}" sudah diarsipkan`)
+  }
+  return category
+}
+
+// ── Transactions ──
+
+const counterpart = alias(cashTransactions, 'counterpart')
+const counterpartAccount = alias(cashAccounts, 'counterpart_account')
+
+const transactionColumns = {
+  id: cashTransactions.id,
+  date: cashTransactions.date,
+  direction: cashTransactions.direction,
+  amount: cashTransactions.amount,
+  description: cashTransactions.description,
+  account: { id: cashAccounts.id, name: cashAccounts.name },
+  categoryId: cashTransactions.categoryId,
+  categoryName: cashCategories.name,
+  projectId: cashTransactions.projectId,
+  projectNumber: projects.number,
+  projectName: projects.name,
+  costType: cashTransactions.costType,
+  receiptFileId: cashTransactions.receiptFileId,
+  source: cashTransactions.source,
+  transferId: cashTransactions.transferId,
+  /** The other account of a transfer. */
+  transferAccountName: counterpartAccount.name,
+  importId: cashTransactions.importId,
+  createdBy: cashTransactions.createdBy,
+  createdByName: user.name,
+  createdAt: cashTransactions.createdAt,
+}
+
+function transactionQuery(tx: Tx) {
+  return tx
+    .select(transactionColumns)
+    .from(cashTransactions)
+    .innerJoin(cashAccounts, eq(cashAccounts.id, cashTransactions.accountId))
+    .leftJoin(cashCategories, eq(cashCategories.id, cashTransactions.categoryId))
+    .leftJoin(projects, eq(projects.id, cashTransactions.projectId))
+    .leftJoin(user, eq(user.id, cashTransactions.createdBy))
+    .leftJoin(
+      counterpart,
+      and(
+        eq(counterpart.transferId, cashTransactions.transferId),
+        ne(counterpart.id, cashTransactions.id),
+      ),
+    )
+    .leftJoin(counterpartAccount, eq(counterpartAccount.id, counterpart.accountId))
+}
+
+function shape<
+  T extends {
+    categoryId: string | null
+    categoryName: string | null
+    projectId: string | null
+    projectNumber: string | null
+    projectName: string | null
+  },
+>(row: T) {
+  const { categoryId, categoryName, projectId, projectNumber, projectName, ...rest } = row
+  return {
+    ...rest,
+    category: categoryId ? { id: categoryId, name: categoryName ?? '' } : null,
+    project: projectId
+      ? { id: projectId, number: projectNumber ?? '', name: projectName ?? '' }
+      : null,
+  }
+}
+
+const lastDayOf = (month: string) => {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+}
+
+/**
+ * The cash book for a month (or a project's whole history), newest first.
+ * For a whole account the rows carry a running balance and the period an
+ * opening and closing balance. `createdBy` limits it to one person's entries,
+ * without balances.
+ */
+export async function listCashTransactions(
+  tx: Tx,
+  query: CashListQuery,
+  { createdBy }: { createdBy?: string } = {},
+) {
+  const month = query.month ?? (query.project ? null : todayIn().slice(0, 7))
+  const period = month ? { month, from: `${month}-01`, to: lastDayOf(month) } : null
+  const filters = and(
+    query.account ? eq(cashTransactions.accountId, query.account) : undefined,
+    query.project ? eq(cashTransactions.projectId, query.project) : undefined,
+    query.category ? eq(cashTransactions.categoryId, query.category) : undefined,
+    createdBy ? eq(cashTransactions.createdBy, createdBy) : undefined,
+  )
+  const rows = (
+    await transactionQuery(tx)
+      .where(
+        and(
+          filters,
+          period ? gte(cashTransactions.date, period.from) : undefined,
+          period ? lte(cashTransactions.date, period.to) : undefined,
+        ),
+      )
+      .orderBy(
+        desc(cashTransactions.date),
+        desc(cashTransactions.createdAt),
+        desc(cashTransactions.id),
+      )
+  ).map(shape)
+
+  // Moving money between own accounts isn't income or spending.
+  const counted = query.account ? rows : rows.filter((r) => !r.transferId)
+  const total = (direction: CashDirection) =>
+    counted
+      .filter((r) => r.direction === direction)
+      .reduce((sum, r) => sum.plus(r.amount), new Decimal(0))
+  const totalIn = total('in')
+  const totalOut = total('out')
+
+  // Balances only make sense for whole accounts over a period.
+  const withBalance = period && !query.project && !query.category && !createdBy
+  let opening: Decimal | null = null
+  if (withBalance) {
+    const [base] = await tx
+      .select({ total: money(sql`coalesce(sum(${cashAccounts.openingBalance}), 0)`) })
+      .from(cashAccounts)
+      .where(query.account ? eq(cashAccounts.id, query.account) : undefined)
+    const [before] = await tx
+      .select({ total: sumSigned })
+      .from(cashTransactions)
+      .where(
+        and(
+          query.account ? eq(cashTransactions.accountId, query.account) : undefined,
+          lt(cashTransactions.date, period.from),
+        ),
+      )
+    opening = new Decimal(base?.total ?? 0).plus(before?.total ?? 0)
+  }
+
+  // Running balance per row, oldest first, for one account.
+  const balances = new Map<string, string>()
+  if (opening && query.account) {
+    let running = opening
+    for (const row of [...rows].reverse()) {
+      running = running.plus(row.direction === 'in' ? row.amount : new Decimal(row.amount).neg())
+      balances.set(row.id, running.toFixed(2))
+    }
+  }
+
+  return {
+    period,
+    summary: {
+      totalIn: totalIn.toFixed(2),
+      totalOut: totalOut.toFixed(2),
+      opening: opening?.toFixed(2) ?? null,
+      // Transfers inside "all accounts" cancel out, so the closing balance counts every row.
+      closing:
+        opening
+          ?.plus(
+            rows.reduce(
+              (sum, r) => sum.plus(r.direction === 'in' ? r.amount : new Decimal(r.amount).neg()),
+              new Decimal(0),
+            ),
+          )
+          .toFixed(2) ?? null,
+    },
+    rows: rows.map((r) => ({ ...r, balance: balances.get(r.id) ?? null })),
+  }
+}
+
+export async function getCashTransaction(tx: Tx, id: string) {
+  const [row] = await transactionQuery(tx).where(eq(cashTransactions.id, id))
+  if (!row) throw new DomainError('not_found', 'Transaksi tidak ditemukan')
+  return { ...shape(row), receiptFile: await fileSummary(tx, row.receiptFileId) }
+}
+
+async function assertProject(tx: Tx, projectId: string | null) {
+  if (!projectId) return
+  const [project] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+  if (!project) throw new DomainError('invalid_input', 'Proyek tidak ditemukan')
+}
+
+export async function createCashTransaction(tx: Tx, data: CashTransactionData, actor: Actor) {
+  await usableAccount(tx, data.accountId)
+  await usableCategory(tx, data.categoryId, data.direction)
+  await assertProject(tx, data.projectId)
+  await assertFileKind(tx, data.receiptFileId, 'receipt')
+  const [row] = await tx
+    .insert(cashTransactions)
+    .values({ ...data, source: 'manual', createdBy: actor.userId })
+    .returning({ id: cashTransactions.id })
+  if (!row) throw new Error('createCashTransaction: insert returned no row')
+  return getCashTransaction(tx, row.id)
+}
+
+async function lockTransaction(tx: Tx, id: string) {
+  const [row] = await tx
+    .select()
+    .from(cashTransactions)
+    .where(eq(cashTransactions.id, id))
+    .for('update')
+  if (!row) throw new DomainError('not_found', 'Transaksi tidak ditemukan')
+  if (row.source === 'invoice_payment') {
+    throw new DomainError(
+      'invalid_state',
+      'Transaksi ini dari pembayaran invoice. Ubah atau hapus lewat invoicenya.',
+    )
+  }
+  return row
+}
+
+export async function updateCashTransaction(tx: Tx, id: string, data: CashTransactionData) {
+  const current = await lockTransaction(tx, id)
+  if (current.transferId) {
+    throw new DomainError('invalid_state', 'Transfer tidak bisa diubah. Hapus lalu catat ulang.')
+  }
+  await usableAccount(tx, data.accountId, current.accountId)
+  await usableCategory(tx, data.categoryId, data.direction, current.categoryId)
+  await assertProject(tx, data.projectId)
+  await assertFileKind(tx, data.receiptFileId, 'receipt')
+  await tx.update(cashTransactions).set(data).where(eq(cashTransactions.id, id))
+  return getCashTransaction(tx, id)
+}
+
+/** Deletes a transaction; a transfer goes with its other half. */
+export async function deleteCashTransaction(tx: Tx, id: string) {
+  const current = await lockTransaction(tx, id)
+  await tx
+    .delete(cashTransactions)
+    .where(
+      current.transferId
+        ? eq(cashTransactions.transferId, current.transferId)
+        : eq(cashTransactions.id, id),
+    )
+}
+
+/** What a transaction looks like to the permission checks. */
+export async function cashTransactionOwner(tx: Tx, id: string) {
+  const [row] = await tx
+    .select({
+      createdBy: cashTransactions.createdBy,
+      createdAt: cashTransactions.createdAt,
+      projectId: cashTransactions.projectId,
+      direction: cashTransactions.direction,
+      source: cashTransactions.source,
+    })
+    .from(cashTransactions)
+    .where(eq(cashTransactions.id, id))
+  if (!row) throw new DomainError('not_found', 'Transaksi tidak ditemukan')
+  return row
+}
+
+/** How long field staff may still fix a project cost they recorded. */
+export const ownCostEditWindowMs = 24 * 60 * 60 * 1000
+
+/** Whether `userId` recorded this project cost themselves, recently enough to change it. */
+export function isOwnRecentProjectCost(
+  t: Awaited<ReturnType<typeof cashTransactionOwner>>,
+  userId: string,
+  now = new Date(),
+) {
+  return (
+    t.createdBy === userId &&
+    t.source === 'manual' &&
+    t.direction === 'out' &&
+    t.projectId !== null &&
+    now.getTime() - t.createdAt.getTime() < ownCostEditWindowMs
+  )
+}
+
+// ── Transfers ──
+
+export async function createCashTransfer(tx: Tx, data: CashTransferData, actor: Actor) {
+  const from = await usableAccount(tx, data.fromAccountId)
+  const to = await usableAccount(tx, data.toAccountId)
+  const transferId = randomUUID()
+  const description = data.description ?? `Transfer ${from.name} ke ${to.name}`
+  const common = {
+    date: data.date,
+    amount: data.amount,
+    description,
+    source: 'transfer' as const,
+    transferId,
+    createdBy: actor.userId,
+  }
+  await tx.insert(cashTransactions).values([
+    { ...common, accountId: from.id, direction: 'out' },
+    { ...common, accountId: to.id, direction: 'in' },
+  ])
+  return { transferId }
+}
+
+// ── Import ──
+
+/** Adds rows from an Excel sheet as one import, which can be undone as a whole. */
+export async function importCashTransactions(tx: Tx, data: CashImportData, actor: Actor) {
+  await usableAccount(tx, data.accountId)
+  await ensureCashSetup(tx)
+  const categories = await tx.select().from(cashCategories)
+  const key = (direction: CashDirection, name: string) => `${direction}:${name.toLowerCase()}`
+  const byName = new Map(categories.map((c) => [key(c.direction, c.name), c.id]))
+
+  async function fallback(direction: CashDirection) {
+    const existing = byName.get(key(direction, otherCategoryName))
+    if (existing) return existing
+    const { id } = await createCashCategory(tx, {
+      direction,
+      name: otherCategoryName,
+      archived: false,
+    })
+    byName.set(key(direction, otherCategoryName), id)
+    return id
+  }
+
+  const values: (typeof cashTransactions.$inferInsert)[] = []
+  // Rows of one day keep the sheet's order: the book sorts by date, then entry time.
+  const start = Date.now()
+  for (const [index, row] of data.rows.entries()) {
+    const guess = guessCategoryName(row.description, row.direction)
+    const categoryId =
+      (row.category && byName.get(key(row.direction, row.category))) ||
+      (guess && byName.get(key(row.direction, guess))) ||
+      (await fallback(row.direction))
+    values.push({
+      accountId: data.accountId,
+      date: row.date,
+      direction: row.direction,
+      amount: row.amount,
+      description: row.description,
+      categoryId,
+      source: 'import',
+      createdBy: actor.userId,
+      createdAt: new Date(start + index),
+    })
+  }
+
+  const [batch] = await tx
+    .insert(cashImports)
+    .values({
+      accountId: data.accountId,
+      fileName: data.fileName,
+      rowCount: values.length,
+      createdBy: actor.userId,
+    })
+    .returning({ id: cashImports.id })
+  if (!batch) throw new Error('importCashTransactions: insert returned no row')
+  for (let i = 0; i < values.length; i += 500) {
+    await tx
+      .insert(cashTransactions)
+      .values(values.slice(i, i + 500).map((v) => ({ ...v, importId: batch.id })))
+  }
+  if (data.openingBalance != null) {
+    await tx
+      .update(cashAccounts)
+      .set({ openingBalance: data.openingBalance })
+      .where(eq(cashAccounts.id, data.accountId))
+  }
+  return { id: batch.id, rowCount: values.length }
+}
+
+export async function listCashImports(tx: Tx) {
+  return tx
+    .select({
+      id: cashImports.id,
+      fileName: cashImports.fileName,
+      rowCount: cashImports.rowCount,
+      accountName: cashAccounts.name,
+      createdByName: user.name,
+      createdAt: cashImports.createdAt,
+    })
+    .from(cashImports)
+    .innerJoin(cashAccounts, eq(cashAccounts.id, cashImports.accountId))
+    .leftJoin(user, eq(user.id, cashImports.createdBy))
+    .orderBy(desc(cashImports.createdAt))
+    .limit(20)
+}
+
+/** Removes an import and every transaction it added. */
+export async function undoCashImport(tx: Tx, id: string) {
+  const [row] = await tx
+    .delete(cashImports)
+    .where(eq(cashImports.id, id))
+    .returning({ rowCount: cashImports.rowCount })
+  if (!row) throw new DomainError('not_found', 'Impor tidak ditemukan')
+  return row
+}
+
+// ── Project costs ──
+
+/** Money spent on a project by cost type, and money received for it. */
+export async function projectCashSummary(tx: Tx, projectId: string) {
+  const rows = await tx
+    .select({
+      direction: cashTransactions.direction,
+      costType: cashTransactions.costType,
+      total: money(sql`sum(${cashTransactions.amount})`),
+      count: count(),
+    })
+    .from(cashTransactions)
+    .where(eq(cashTransactions.projectId, projectId))
+    .groupBy(cashTransactions.direction, cashTransactions.costType)
+  const costs: Record<ProjectCostType, string> = {
+    material: '0.00',
+    labor: '0.00',
+    subcontract: '0.00',
+    other: '0.00',
+  }
+  let totalCost = new Decimal(0)
+  let totalIn = new Decimal(0)
+  let transactions = 0
+  for (const r of rows) {
+    transactions += r.count
+    if (r.direction === 'in') totalIn = totalIn.plus(r.total)
+    else {
+      totalCost = totalCost.plus(r.total)
+      const type = r.costType ?? 'other'
+      costs[type] = new Decimal(costs[type]).plus(r.total).toFixed(2)
+    }
+  }
+  return {
+    costs,
+    totalCost: totalCost.toFixed(2),
+    totalIn: totalIn.toFixed(2),
+    transactions,
+  }
+}
+
+/** Active projects to allocate a cost to, newest first. */
+export async function cashProjectOptions(tx: Tx) {
+  return tx
+    .select({ id: projects.id, number: projects.number, name: projects.name })
+    .from(projects)
+    .where(
+      inArray(projects.status, [
+        'preparation',
+        'fabrication',
+        'delivery',
+        'completed',
+        'retention',
+      ]),
+    )
+    .orderBy(desc(projects.createdAt))
+}

@@ -1,0 +1,30 @@
+// Excel read and write, loaded only when used so the main bundle stays small.
+import type { Cell } from '@fabrikasi/core/cashbook'
+
+/** Rows of the first sheet of an .xlsx file. */
+export async function readFirstSheet(file: File): Promise<Cell[][]> {
+  const { readSheet } = await import('read-excel-file/browser')
+  return (await readSheet(file)) as Cell[][]
+}
+
+export type XlsxCell = string | number | Date | null
+export type XlsxColumn = { header: string; width?: number; format?: string }
+
+/** Downloads rows as an .xlsx file with a bold header row. */
+export async function downloadXlsx(fileName: string, columns: XlsxColumn[], rows: XlsxCell[][]) {
+  const { default: writeXlsxFile } = await import('write-excel-file/browser')
+  const header = columns.map((c) => ({ value: c.header, fontWeight: 'bold' as const }))
+  const body = rows.map((row) =>
+    row.map((value, i) => {
+      if (value === null) return null
+      const format = columns[i]?.format
+      if (value instanceof Date) return { value, type: Date, format: format ?? 'dd/mm/yyyy' }
+      if (typeof value === 'number') return { value, type: Number, format: format ?? '#,##0' }
+      return { value, type: String }
+    }),
+  )
+  await writeXlsxFile([header, ...body], {
+    columns: columns.map((c) => ({ width: c.width ?? 16 })),
+    stickyRowsCount: 1,
+  }).toFile(fileName)
+}

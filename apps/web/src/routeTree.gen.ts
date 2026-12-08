@@ -17,6 +17,13 @@ import { Route as AppPelangganRouteImport } from './routes/_app/pelanggan'
 import { Route as AppPengaturanRouteRouteImport } from './routes/_app/pengaturan/route'
 import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as UndanganIdRouteImport } from './routes/undangan.$id'
+import { Route as AppKasIndexRouteImport } from './routes/_app/kas/index'
+import { Route as AppKasIdRouteImport } from './routes/_app/kas/$id'
+import { Route as AppKasAkunRouteImport } from './routes/_app/kas/akun'
+import { Route as AppKasBaruRouteImport } from './routes/_app/kas/baru'
+import { Route as AppKasImporRouteImport } from './routes/_app/kas/impor'
+import { Route as AppKasKategoriRouteImport } from './routes/_app/kas/kategori'
+import { Route as AppKasTransferRouteImport } from './routes/_app/kas/transfer'
 import { Route as AppPenawaranIndexRouteImport } from './routes/_app/penawaran/index'
 import { Route as AppPenawaranBaruRouteImport } from './routes/_app/penawaran/baru'
 import { Route as AppPengaturanIndexRouteImport } from './routes/_app/pengaturan/index'
@@ -67,6 +74,41 @@ const UndanganIdRoute = UndanganIdRouteImport.update({
   id: '/undangan/$id',
   path: '/undangan/$id',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppKasIndexRoute = AppKasIndexRouteImport.update({
+  id: '/kas/',
+  path: '/kas/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKasIdRoute = AppKasIdRouteImport.update({
+  id: '/kas/$id',
+  path: '/kas/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKasAkunRoute = AppKasAkunRouteImport.update({
+  id: '/kas/akun',
+  path: '/kas/akun',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKasBaruRoute = AppKasBaruRouteImport.update({
+  id: '/kas/baru',
+  path: '/kas/baru',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKasImporRoute = AppKasImporRouteImport.update({
+  id: '/kas/impor',
+  path: '/kas/impor',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKasKategoriRoute = AppKasKategoriRouteImport.update({
+  id: '/kas/kategori',
+  path: '/kas/kategori',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKasTransferRoute = AppKasTransferRouteImport.update({
+  id: '/kas/transfer',
+  path: '/kas/transfer',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppPenawaranIndexRoute = AppPenawaranIndexRouteImport.update({
   id: '/penawaran/',
@@ -132,10 +174,17 @@ export interface FileRoutesByFullPath {
   '/pelanggan': typeof AppPelangganRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
+  '/kas/$id': typeof AppKasIdRoute
+  '/kas/akun': typeof AppKasAkunRoute
+  '/kas/baru': typeof AppKasBaruRoute
+  '/kas/impor': typeof AppKasImporRoute
+  '/kas/kategori': typeof AppKasKategoriRoute
+  '/kas/transfer': typeof AppKasTransferRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
   '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/proyek/baru': typeof AppProyekBaruRoute
+  '/kas/': typeof AppKasIndexRoute
   '/penawaran/': typeof AppPenawaranIndexRoute
   '/pengaturan/': typeof AppPengaturanIndexRoute
   '/proyek/': typeof AppProyekIndexRoute
@@ -151,10 +200,17 @@ export interface FileRoutesByTo {
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/': typeof AppIndexRoute
+  '/kas/$id': typeof AppKasIdRoute
+  '/kas/akun': typeof AppKasAkunRoute
+  '/kas/baru': typeof AppKasBaruRoute
+  '/kas/impor': typeof AppKasImporRoute
+  '/kas/kategori': typeof AppKasKategoriRoute
+  '/kas/transfer': typeof AppKasTransferRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
   '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/proyek/baru': typeof AppProyekBaruRoute
+  '/kas': typeof AppKasIndexRoute
   '/penawaran': typeof AppPenawaranIndexRoute
   '/pengaturan': typeof AppPengaturanIndexRoute
   '/proyek': typeof AppProyekIndexRoute
@@ -173,10 +229,17 @@ export interface FileRoutesById {
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/kas/$id': typeof AppKasIdRoute
+  '/_app/kas/akun': typeof AppKasAkunRoute
+  '/_app/kas/baru': typeof AppKasBaruRoute
+  '/_app/kas/impor': typeof AppKasImporRoute
+  '/_app/kas/kategori': typeof AppKasKategoriRoute
+  '/_app/kas/transfer': typeof AppKasTransferRoute
   '/_app/penawaran/baru': typeof AppPenawaranBaruRoute
   '/_app/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/_app/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/_app/proyek/baru': typeof AppProyekBaruRoute
+  '/_app/kas/': typeof AppKasIndexRoute
   '/_app/penawaran/': typeof AppPenawaranIndexRoute
   '/_app/pengaturan/': typeof AppPengaturanIndexRoute
   '/_app/proyek/': typeof AppProyekIndexRoute
@@ -195,10 +258,17 @@ export interface FileRouteTypes {
     | '/pelanggan'
     | '/p/$token'
     | '/undangan/$id'
+    | '/kas/$id'
+    | '/kas/akun'
+    | '/kas/baru'
+    | '/kas/impor'
+    | '/kas/kategori'
+    | '/kas/transfer'
     | '/penawaran/baru'
     | '/pengaturan/dokumen'
     | '/pengaturan/pengguna'
     | '/proyek/baru'
+    | '/kas/'
     | '/penawaran/'
     | '/pengaturan/'
     | '/proyek/'
@@ -214,10 +284,17 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/undangan/$id'
     | '/'
+    | '/kas/$id'
+    | '/kas/akun'
+    | '/kas/baru'
+    | '/kas/impor'
+    | '/kas/kategori'
+    | '/kas/transfer'
     | '/penawaran/baru'
     | '/pengaturan/dokumen'
     | '/pengaturan/pengguna'
     | '/proyek/baru'
+    | '/kas'
     | '/penawaran'
     | '/pengaturan'
     | '/proyek'
@@ -235,10 +312,17 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/undangan/$id'
     | '/_app/'
+    | '/_app/kas/$id'
+    | '/_app/kas/akun'
+    | '/_app/kas/baru'
+    | '/_app/kas/impor'
+    | '/_app/kas/kategori'
+    | '/_app/kas/transfer'
     | '/_app/penawaran/baru'
     | '/_app/pengaturan/dokumen'
     | '/_app/pengaturan/pengguna'
     | '/_app/proyek/baru'
+    | '/_app/kas/'
     | '/_app/penawaran/'
     | '/_app/pengaturan/'
     | '/_app/proyek/'
@@ -313,6 +397,55 @@ declare module '@tanstack/react-router' {
       fullPath: '/undangan/$id'
       preLoaderRoute: typeof UndanganIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/kas/': {
+      id: '/_app/kas/'
+      path: '/kas'
+      fullPath: '/kas/'
+      preLoaderRoute: typeof AppKasIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kas/$id': {
+      id: '/_app/kas/$id'
+      path: '/kas/$id'
+      fullPath: '/kas/$id'
+      preLoaderRoute: typeof AppKasIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kas/akun': {
+      id: '/_app/kas/akun'
+      path: '/kas/akun'
+      fullPath: '/kas/akun'
+      preLoaderRoute: typeof AppKasAkunRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kas/baru': {
+      id: '/_app/kas/baru'
+      path: '/kas/baru'
+      fullPath: '/kas/baru'
+      preLoaderRoute: typeof AppKasBaruRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kas/impor': {
+      id: '/_app/kas/impor'
+      path: '/kas/impor'
+      fullPath: '/kas/impor'
+      preLoaderRoute: typeof AppKasImporRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kas/kategori': {
+      id: '/_app/kas/kategori'
+      path: '/kas/kategori'
+      fullPath: '/kas/kategori'
+      preLoaderRoute: typeof AppKasKategoriRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kas/transfer': {
+      id: '/_app/kas/transfer'
+      path: '/kas/transfer'
+      fullPath: '/kas/transfer'
+      preLoaderRoute: typeof AppKasTransferRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/penawaran/': {
       id: '/_app/penawaran/'
@@ -413,8 +546,15 @@ interface AppRouteChildren {
   AppPengaturanRouteRoute: typeof AppPengaturanRouteRouteWithChildren
   AppPelangganRoute: typeof AppPelangganRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppKasIdRoute: typeof AppKasIdRoute
+  AppKasAkunRoute: typeof AppKasAkunRoute
+  AppKasBaruRoute: typeof AppKasBaruRoute
+  AppKasImporRoute: typeof AppKasImporRoute
+  AppKasKategoriRoute: typeof AppKasKategoriRoute
+  AppKasTransferRoute: typeof AppKasTransferRoute
   AppPenawaranBaruRoute: typeof AppPenawaranBaruRoute
   AppProyekBaruRoute: typeof AppProyekBaruRoute
+  AppKasIndexRoute: typeof AppKasIndexRoute
   AppPenawaranIndexRoute: typeof AppPenawaranIndexRoute
   AppProyekIndexRoute: typeof AppProyekIndexRoute
   AppPenawaranIdEditRoute: typeof AppPenawaranIdEditRoute
@@ -427,8 +567,15 @@ const AppRouteChildren: AppRouteChildren = {
   AppPengaturanRouteRoute: AppPengaturanRouteRouteWithChildren,
   AppPelangganRoute: AppPelangganRoute,
   AppIndexRoute: AppIndexRoute,
+  AppKasIdRoute: AppKasIdRoute,
+  AppKasAkunRoute: AppKasAkunRoute,
+  AppKasBaruRoute: AppKasBaruRoute,
+  AppKasImporRoute: AppKasImporRoute,
+  AppKasKategoriRoute: AppKasKategoriRoute,
+  AppKasTransferRoute: AppKasTransferRoute,
   AppPenawaranBaruRoute: AppPenawaranBaruRoute,
   AppProyekBaruRoute: AppProyekBaruRoute,
+  AppKasIndexRoute: AppKasIndexRoute,
   AppPenawaranIndexRoute: AppPenawaranIndexRoute,
   AppProyekIndexRoute: AppProyekIndexRoute,
   AppPenawaranIdEditRoute: AppPenawaranIdEditRoute,

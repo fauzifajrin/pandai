@@ -12,6 +12,7 @@ import {
   Plus,
   Settings,
   Users,
+  Wallet,
 } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { fileUrl } from '@/components/file-upload'
@@ -26,18 +27,19 @@ import { settingsQuery } from '@/lib/settings'
 import { cn, initials } from '@/lib/utils'
 
 type NavItem = {
-  to: '/' | '/penawaran' | '/proyek' | '/pelanggan' | '/pengaturan'
+  to: '/' | '/penawaran' | '/proyek' | '/kas' | '/pelanggan' | '/pengaturan'
   label: string
   icon: LucideIcon
   exact?: boolean
-  /** Hidden from members whose role lacks it. */
-  permission?: Permission
+  /** Hidden from members whose role has none of these. */
+  permission?: Permission | Permission[]
 }
 
 const main: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { to: '/penawaran', label: 'Penawaran', icon: FileText, permission: 'quotes.view' },
   { to: '/proyek', label: 'Proyek', icon: FolderKanban, permission: 'projects.view' },
+  { to: '/kas', label: 'Kas & biaya', icon: Wallet, permission: ['cash.view', 'cash.record'] },
 ]
 const masterData: NavItem[] = [
   { to: '/pelanggan', label: 'Pelanggan', icon: Users, permission: 'customers.view' },
@@ -45,7 +47,7 @@ const masterData: NavItem[] = [
 const system: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Settings }]
 
 const navLink =
-  'flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-ink-2 no-underline hover:bg-hover hover:text-foreground [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-faint data-[status=active]:bg-accent data-[status=active]:font-semibold data-[status=active]:text-accent-foreground [&[data-status=active]_svg]:text-primary'
+  'flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-ink-2 no-underline hover:bg-hover hover:text-foreground [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-faint data-[status=active]:bg-accent data-[status=active]:font-semibold data-[status=active]:text-accent-foreground [&[data-status=active]_svg]:text-primary'
 
 function NavLinks({ items }: { items: NavItem[] }) {
   return items.map(({ to, label, icon: Icon, exact }) => (
@@ -290,7 +292,9 @@ function UserMenu() {
 /** The menu without the items the member's role can't open. */
 function useNav() {
   const can = useCan()
-  const visible = (items: NavItem[]) => items.filter((i) => !i.permission || can(i.permission))
+  const allowed = (p: NavItem['permission']) =>
+    !p || (Array.isArray(p) ? p.some((one) => can(one)) : can(p))
+  const visible = (items: NavItem[]) => items.filter((i) => allowed(i.permission))
   return { main: visible(main), masterData: visible(masterData), system: visible(system) }
 }
 

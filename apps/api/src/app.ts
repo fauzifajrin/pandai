@@ -6,6 +6,7 @@ import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth'
 import { env } from './env'
+import { cash } from './routes/cash'
 import { customers } from './routes/customers'
 import { files } from './routes/files'
 import { me } from './routes/me'
@@ -31,6 +32,7 @@ const routes = app
   .route('/api/files', files)
   .route('/api/quotes', quotes)
   .route('/api/projects', projects)
+  .route('/api/cash', cash)
   .route('/api/settings', settings)
   .route('/api/team', team)
   .route('/api/invitations', invitations)

@@ -1,4 +1,5 @@
 export * from './auth'
+export * from './cash'
 export * from './customers'
 export * from './files'
 export * from './notifications'

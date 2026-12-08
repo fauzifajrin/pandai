@@ -10,10 +10,35 @@ export type UploadedFile = { id: string; name: string; contentType: string; size
 
 export const fileUrl = (id: string) => `/api/files/${id}`
 
+/** Kinds that are usually phone photos, shrunk before upload to save data and storage. */
+const photoKinds: FileKind[] = ['receipt', 'attachment']
+
+/** A phone photo resized to at most 1600px as JPEG; other files and small images pass through. */
+async function shrinkPhoto(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 600 * 1024) return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.82),
+    )
+    if (!blob || blob.size >= file.size) return file
+    return new File([blob], `${file.name.replace(/\.\w+$/, '')}.jpg`, { type: 'image/jpeg' })
+  } catch {
+    return file
+  }
+}
+
 /** Uploads one file of a kind; checks type and size in the browser first. */
 function useUpload(kind: FileKind, onUploaded: (file: UploadedFile) => void) {
   return useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async (picked: File) => {
+      const file = photoKinds.includes(kind) ? await shrinkPhoto(picked) : picked
       const problem = uploadProblem(kind, { type: file.type, size: file.size })
       if (problem) throw new Error(problem)
       return (await ok(client.api.files.$post({ form: { file, kind } }))).json()
