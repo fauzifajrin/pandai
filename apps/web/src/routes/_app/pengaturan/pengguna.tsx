@@ -2,7 +2,7 @@ import type { AssignableRole } from '@fabrikasi/core/permissions'
 import { plans } from '@fabrikasi/core/plans'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { MessageCircle, UserMinus, X } from 'lucide-react'
+import { MessageCircle, ShieldCheck, UserMinus, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { CopyButton } from '@/components/copy-button'
 import { Field } from '@/components/form-field'
@@ -11,9 +11,10 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { client, ok } from '@/lib/api'
 import { authCall, authClient } from '@/lib/auth'
 import { billingQuery } from '@/lib/billing'
-import { formatTimestampDate } from '@/lib/quotes'
+import { formatTimestamp, formatTimestampDate } from '@/lib/quotes'
 import {
   asAssignableRole,
   invitationLink,
@@ -36,7 +37,12 @@ function TeamPage() {
   const { data: team } = useSuspenseQuery(teamQuery)
   const { data: billing } = useQuery(billingQuery)
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['team'] })
+  // The sidebar's head count comes from `me`.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['team'] }),
+      queryClient.invalidateQueries({ queryKey: ['me'] }),
+    ])
   const [created, setCreated] = useState<Invite | null>(null)
 
   const invite = useMutation({
@@ -288,6 +294,56 @@ function TeamPage() {
           </ul>
         </Card>
       ) : null}
+
+      {team.canManage && !team.isSupport ? <SupportAccess until={team.supportAccessUntil} /> : null}
     </div>
+  )
+}
+
+/**
+ * The tenant lets the Fabrikasi support team in, for a day or a week, and can
+ * take it back. Everything support does is logged under their name.
+ */
+function SupportAccess({ until }: { until: string | null }) {
+  const queryClient = useQueryClient()
+  const set = useMutation({
+    mutationFn: async (hours: 0 | 24 | 168) =>
+      (await ok(client.api.team['support-access'].$put({ json: { hours } }))).json(),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['team'] }),
+  })
+  return (
+    <Card>
+      <CardHeader className="block">
+        <CardTitle className="flex items-center gap-2">
+          <ShieldCheck className="size-4 text-faint" aria-hidden="true" />
+          Akses tim support Fabrikasi
+        </CardTitle>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          Tim support hanya bisa masuk ke data usahamu kalau diizinkan di sini. Semua yang mereka
+          ubah tercatat di log aktivitas.
+        </p>
+      </CardHeader>
+      <div className="flex flex-wrap items-center gap-3 p-5 text-sm">
+        {until ? (
+          <>
+            <Badge tone="ok">Diizinkan sampai {formatTimestamp(until)}</Badge>
+            <Button size="sm" disabled={set.isPending} onClick={() => set.mutate(0)}>
+              Cabut izin
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="text-muted-foreground">Belum diizinkan.</span>
+            <Button size="sm" disabled={set.isPending} onClick={() => set.mutate(24)}>
+              Izinkan 24 jam
+            </Button>
+            <Button size="sm" disabled={set.isPending} onClick={() => set.mutate(168)}>
+              Izinkan 7 hari
+            </Button>
+          </>
+        )}
+        {set.error ? <span className="w-full text-err">{set.error.message}</span> : null}
+      </div>
+    </Card>
   )
 }

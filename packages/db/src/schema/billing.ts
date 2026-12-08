@@ -46,6 +46,8 @@ export const subscriptions = pgTable(
     lastReminder: text('last_reminder'),
     suspendedAt: timestamp('suspended_at', { withTimezone: true }),
     suspendReason: text('suspend_reason'),
+    /** The tenant lets the platform's support team in until then. */
+    supportAccessUntil: timestamp('support_access_until', { withTimezone: true }),
     ...timestamps(),
   },
   () => [tenantIsolation('subscriptions')],

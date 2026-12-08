@@ -1,6 +1,6 @@
 // Bytes of uploaded files. The database keeps the record (`files`); this only
 // stores and returns content by key. Keys start with the tenant id.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
 import { AwsClient } from 'aws4fetch'
 import { env } from './env'
@@ -12,6 +12,8 @@ export interface Storage {
   put(key: string, body: Bytes, contentType: string): Promise<void>
   /** The stored bytes, or null when the key doesn't exist. */
   get(key: string): Promise<Bytes | null>
+  /** Removes the bytes; a missing key is not an error. */
+  remove(key: string): Promise<void>
 }
 
 /** Files in a directory: fine for a single server with a persistent volume. */
@@ -35,6 +37,9 @@ export function localStorage(root: string): Storage {
         if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
         throw err
       }
+    },
+    async remove(key) {
+      await rm(pathOf(key), { force: true })
     },
   }
 }
@@ -69,6 +74,12 @@ export function s3Storage(config: {
       if (res.status === 404) return null
       if (!res.ok) throw new Error(`storage: GET ${key} failed (${res.status})`)
       return new Uint8Array(await res.arrayBuffer())
+    },
+    async remove(key) {
+      const res = await aws.fetch(url(key), { method: 'DELETE' })
+      if (!res.ok && res.status !== 404) {
+        throw new Error(`storage: DELETE ${key} failed (${res.status})`)
+      }
     },
   }
 }

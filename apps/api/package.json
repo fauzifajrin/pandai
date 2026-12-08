@@ -11,6 +11,7 @@
     "worker": "tsx --env-file-if-exists=../../.env src/worker.ts",
     "start": "tsx src/index.ts",
     "start:worker": "tsx src/worker.ts",
+    "platform-admin": "tsx --env-file-if-exists=../../.env src/platform-admin.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

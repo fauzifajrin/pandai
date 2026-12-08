@@ -15,6 +15,7 @@ import {
   Plus,
   ReceiptText,
   Settings,
+  ShieldCheck,
   Store,
   Truck,
   Users,
@@ -26,9 +27,10 @@ import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
 import { authClient } from '@/lib/auth'
-import { useCan, useSubscription } from '@/lib/me'
+import { useCan, useSubscription, useSupportVisit, useTenant } from '@/lib/me'
 import { notificationsQuery } from '@/lib/notifications'
-import { formatDate, formatRelative } from '@/lib/quotes'
+import { leaveSupportVisit, platformMeQuery } from '@/lib/platform'
+import { formatDate, formatRelative, formatTimestamp } from '@/lib/quotes'
 import { settingsQuery } from '@/lib/settings'
 import { cn, initials } from '@/lib/utils'
 
@@ -120,7 +122,7 @@ function useDismiss(open: boolean, close: () => void, ref: RefObject<HTMLElement
 }
 
 function TenantBadge() {
-  const { data: org } = authClient.useActiveOrganization()
+  const org = useTenant()
   const { data: orgs } = authClient.useListOrganizations()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -140,7 +142,7 @@ function TenantBadge() {
   }
 
   const name = org?.name ?? 'Memuat…'
-  const members = org?.members?.length ?? 0
+  const members = org?.members ?? 0
   const { data: settings } = useQuery({ ...settingsQuery, enabled: Boolean(org) })
   const logo = settings?.company.logoFileId
   return (
@@ -311,6 +313,7 @@ function UserMenu() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data } = authClient.useSession()
+  const { data: platform } = useQuery(platformMeQuery)
   const user = data?.user
 
   async function signOut() {
@@ -321,6 +324,16 @@ function UserMenu() {
 
   return (
     <div className="flex items-center gap-2.5">
+      {platform?.admin ? (
+        <Link
+          to="/admin"
+          title="Admin platform"
+          className="hidden items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium text-muted-foreground hover:bg-hover hover:text-foreground sm:flex"
+        >
+          <ShieldCheck className="size-4" aria-hidden="true" />
+          Admin
+        </Link>
+      ) : null}
       <span className="flex size-8 items-center justify-center rounded-full bg-accent-tint text-xs font-semibold text-accent-foreground">
         {user ? initials(user.name) : ''}
       </span>
@@ -402,6 +415,7 @@ const bannerTone = {
  */
 function SubscriptionGate({ children }: { children: ReactNode }) {
   const subscription = useSubscription()
+  const visit = useSupportVisit()
   const can = useCan()
   if (subscription?.phase === 'suspended') {
     return (
@@ -445,6 +459,25 @@ function SubscriptionGate({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {visit ? (
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-foreground px-4 py-3 text-sm text-white"
+        >
+          <span className="flex items-center gap-2">
+            <ShieldCheck className="size-4 flex-none" aria-hidden="true" />
+            Mode support di {visit.tenantName} sampai {formatTimestamp(visit.endsAt)}. Semua
+            perubahan tercatat atas namamu.
+          </span>
+          <button
+            type="button"
+            onClick={() => void leaveSupportVisit()}
+            className="cursor-pointer font-semibold underline underline-offset-2"
+          >
+            Keluar dari tenant
+          </button>
+        </div>
+      ) : null}
       {banner ? (
         <div
           role="status"

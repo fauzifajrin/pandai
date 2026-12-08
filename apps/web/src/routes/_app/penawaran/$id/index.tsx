@@ -29,8 +29,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { client, ok } from '@/lib/api'
-import { authClient } from '@/lib/auth'
-import { useCan } from '@/lib/me'
+import { useCan, useTenant } from '@/lib/me'
 import {
   formatDate,
   formatTimestamp,
@@ -402,7 +401,7 @@ function QuoteLinkCard({
   onCreate: () => void
   onReset: () => void
 }) {
-  const { data: org } = authClient.useActiveOrganization()
+  const org = useTenant()
 
   if (!quote.link) {
     if (!canEdit) return null
