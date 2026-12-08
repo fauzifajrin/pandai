@@ -332,6 +332,7 @@ export async function loadCustomerSnapshot(tx: Tx, customerId: string) {
       email: customers.email,
       address: customers.address,
       npwp: customers.npwp,
+      pkp: customers.pkp,
     })
     .from(customers)
     .where(eq(customers.id, customerId))

@@ -19,6 +19,7 @@ import { user } from './auth'
 import { files } from './files'
 import { projects } from './projects'
 import { tenantId, tenantIsolation, timestamps } from './tenancy'
+import { vendors } from './vendors'
 
 const money = (name: string) => numeric(name, { precision: 15, scale: 2 })
 
@@ -119,6 +120,8 @@ export const cashTransactions = pgTable(
     /** Set for money spent on a project. */
     costType: projectCostType('cost_type'),
     receiptFileId: uuid('receipt_file_id'),
+    /** Who was paid, for money out. */
+    vendorId: uuid('vendor_id'),
     source: cashSource('source').notNull().default('manual'),
     transferId: uuid('transfer_id'),
     importId: uuid('import_id'),
@@ -132,6 +135,7 @@ export const cashTransactions = pgTable(
     index('cash_transactions_project_idx').on(t.tenantId, t.projectId),
     index('cash_transactions_transfer_idx').on(t.transferId),
     index('cash_transactions_import_idx').on(t.importId),
+    index('cash_transactions_vendor_idx').on(t.tenantId, t.vendorId),
     check('cash_transactions_amount_positive', sql`${t.amount} > 0`),
     check(
       'cash_transactions_cost_type_needs_project',
@@ -155,6 +159,12 @@ export const cashTransactions = pgTable(
       name: 'cash_transactions_project_fk',
       columns: [t.tenantId, t.projectId],
       foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'cash_transactions_vendor_fk',
+      columns: [t.tenantId, t.vendorId],
+      foreignColumns: [vendors.tenantId, vendors.id],
+      // Vendors with history are deactivated, not deleted.
     }).onDelete('restrict'),
     foreignKey({
       name: 'cash_transactions_receipt_fk',

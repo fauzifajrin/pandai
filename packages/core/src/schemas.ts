@@ -8,6 +8,8 @@ import {
   materialCategories,
   materialForms,
   priceBases,
+  rateBases,
+  rateSections,
 } from './costing'
 import { constructionQualifications, invoiceKinds, withholdingKinds } from './invoicing'
 import {
@@ -51,19 +53,45 @@ const decimal = (empty?: string) =>
     return parsed
   })
 
-export const customerInput = z.object({
-  name: z.string().trim().min(1, 'Nama wajib diisi').max(200),
-  phone: optionalText(40),
-  email: z
-    .union([z.literal(''), z.email('Format email tidak valid')])
-    .transform((v) => (v === '' ? null : v))
-    .nullish(),
-  address: optionalText(500),
-  npwp: optionalText(32),
-})
+const optionalEmail = z
+  .union([z.literal(''), z.email('Format email tidak valid')])
+  .transform((v) => (v === '' ? null : v))
+  .nullish()
+
+export const customerInput = z
+  .object({
+    name: z.string().trim().min(1, 'Nama wajib diisi').max(200),
+    contactName: optionalText(200),
+    phone: optionalText(40),
+    email: optionalEmail,
+    address: optionalText(500),
+    npwp: optionalText(32),
+    pkp: z.boolean().default(false),
+  })
+  .refine((c) => !c.pkp || !!c.npwp, {
+    path: ['npwp'],
+    message: 'NPWP wajib untuk pelanggan PKP',
+  })
 
 export type CustomerInput = z.input<typeof customerInput>
 export type CustomerData = z.output<typeof customerInput>
+
+export const vendorInput = z.object({
+  name: z.string().trim().min(1, 'Nama wajib diisi').max(200),
+  supplies: optionalText(200),
+  contactName: optionalText(200),
+  phone: optionalText(40),
+  email: optionalEmail,
+  address: optionalText(500),
+  npwp: optionalText(32),
+  bankName: optionalText(80),
+  bankAccount: optionalText(40),
+  bankHolder: optionalText(120),
+  notes: optionalText(1000),
+  active: z.boolean().default(true),
+})
+export type VendorInput = z.input<typeof vendorInput>
+export type VendorData = z.output<typeof vendorInput>
 
 export const taxModes = ['ppn_dpp_nilai_lain', 'ppn', 'none'] as const
 
@@ -360,16 +388,18 @@ export const cashTransactionInput = z
     projectId: optionalId,
     costType: z.enum(projectCostTypes).nullish(),
     receiptFileId: fileId,
+    vendorId: optionalId,
   })
   .superRefine((t, ctx) => {
     if (t.direction === 'out' && t.projectId && !t.costType) {
       ctx.addIssue({ code: 'custom', path: ['costType'], message: 'Pilih jenis biaya' })
     }
   })
-  // A cost type only means something for money spent on a project.
+  // A cost type only means something for money spent on a project; a vendor, for money out.
   .transform((t) => ({
     ...t,
     costType: t.direction === 'out' && t.projectId ? (t.costType ?? null) : null,
+    vendorId: t.direction === 'out' ? (t.vendorId ?? null) : null,
   }))
 export type CashTransactionInput = z.input<typeof cashTransactionInput>
 export type CashTransactionData = z.output<typeof cashTransactionInput>
@@ -393,10 +423,11 @@ const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Bulan tidak valid')
 
 export const cashListQuery = z.object({
   account: z.uuid().optional(),
-  /** YYYY-MM. Without it: the current month, or all time when filtering by project. */
+  /** YYYY-MM. Without it: the current month, or all time when filtering by project or vendor. */
   month: month.optional(),
   project: z.uuid().optional(),
   category: z.uuid().optional(),
+  vendor: z.uuid().optional(),
 })
 export type CashListQuery = z.output<typeof cashListQuery>
 
@@ -665,6 +696,23 @@ export const materialPricesInput = z.object({
     .max(1000),
 })
 export type MaterialPricesData = z.output<typeof materialPricesInput>
+
+export const serviceRateInput = z
+  .object({
+    section: z.enum(rateSections),
+    name: z.string().trim().min(1, 'Nama wajib diisi').max(200),
+    basis: z.enum(rateBases),
+    unit: z.string().trim().min(1, 'Satuan wajib diisi').max(20),
+    price: decimal('0'),
+    notes: optionalText(500),
+    active: z.boolean().default(true),
+  })
+  // A rate per kg is always counted in kg of the job's total weight.
+  .transform((r) => ({ ...r, unit: r.basis === 'per_kg' ? 'kg' : r.unit }))
+export type ServiceRateInput = z.input<typeof serviceRateInput>
+export type ServiceRateData = z.output<typeof serviceRateInput>
+
+export const serviceRatePricesInput = materialPricesInput
 
 export const estimateLineInput = z
   .object({

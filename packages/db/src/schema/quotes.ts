@@ -41,6 +41,8 @@ export type CustomerSnapshot = {
   email: string | null
   address: string | null
   npwp: string | null
+  /** Missing on documents made before the PKP flag existed. */
+  pkp?: boolean
 }
 
 export const quotes = pgTable(

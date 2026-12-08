@@ -15,6 +15,9 @@ export function EstimateTabs() {
       <Link to="/estimasi/material" className={tabLink}>
         Katalog material
       </Link>
+      <Link to="/estimasi/tarif" className={tabLink}>
+        Tarif upah &amp; jasa
+      </Link>
       <Link to="/estimasi/template" className={tabLink}>
         Template
       </Link>

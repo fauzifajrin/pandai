@@ -65,7 +65,16 @@ export function QuoteEditor({
             <Select
               id="customerId"
               aria-invalid={!!errors.customerId}
-              {...form.register('customerId')}
+              {...form.register('customerId', {
+                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                  // Fill Up. with the customer's PIC unless one was typed by hand.
+                  const attention = form.getValues('attention') ?? ''
+                  const typed =
+                    attention !== '' && !customers.some((c) => c.contactName === attention)
+                  const next = customers.find((c) => c.id === e.target.value)
+                  if (!typed) form.setValue('attention', next?.contactName ?? '')
+                },
+              })}
             >
               <option value="">Pilih customer…</option>
               {customers.map((c) => (

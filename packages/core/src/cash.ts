@@ -32,6 +32,7 @@ import type {
   CashTransferData,
   ProjectCostType,
 } from './schemas'
+import { usableVendor } from './vendors'
 
 const {
   cashAccounts,
@@ -42,6 +43,7 @@ const {
   invoices,
   projects,
   user,
+  vendors,
 } = schema
 
 type Actor = { userId: string }
@@ -306,6 +308,8 @@ const transactionColumns = {
   projectName: projects.name,
   costType: cashTransactions.costType,
   receiptFileId: cashTransactions.receiptFileId,
+  vendorId: cashTransactions.vendorId,
+  vendorName: vendors.name,
   source: cashTransactions.source,
   transferId: cashTransactions.transferId,
   /** The other account of a transfer. */
@@ -323,6 +327,7 @@ function transactionQuery(tx: Tx) {
     .innerJoin(cashAccounts, eq(cashAccounts.id, cashTransactions.accountId))
     .leftJoin(cashCategories, eq(cashCategories.id, cashTransactions.categoryId))
     .leftJoin(projects, eq(projects.id, cashTransactions.projectId))
+    .leftJoin(vendors, eq(vendors.id, cashTransactions.vendorId))
     .leftJoin(user, eq(user.id, cashTransactions.createdBy))
     .leftJoin(
       counterpart,
@@ -341,11 +346,15 @@ function shape<
     projectId: string | null
     projectNumber: string | null
     projectName: string | null
+    vendorId: string | null
+    vendorName: string | null
   },
 >(row: T) {
-  const { categoryId, categoryName, projectId, projectNumber, projectName, ...rest } = row
+  const { categoryId, categoryName, projectId, projectNumber, projectName, vendorName, ...rest } =
+    row
   return {
     ...rest,
+    vendor: rest.vendorId ? { id: rest.vendorId, name: vendorName ?? '' } : null,
     category: categoryId ? { id: categoryId, name: categoryName ?? '' } : null,
     project: projectId
       ? { id: projectId, number: projectNumber ?? '', name: projectName ?? '' }
@@ -369,12 +378,13 @@ export async function listCashTransactions(
   query: CashListQuery,
   { createdBy }: { createdBy?: string } = {},
 ) {
-  const month = query.month ?? (query.project ? null : todayIn().slice(0, 7))
+  const month = query.month ?? (query.project || query.vendor ? null : todayIn().slice(0, 7))
   const period = month ? { month, from: `${month}-01`, to: lastDayOf(month) } : null
   const filters = and(
     query.account ? eq(cashTransactions.accountId, query.account) : undefined,
     query.project ? eq(cashTransactions.projectId, query.project) : undefined,
     query.category ? eq(cashTransactions.categoryId, query.category) : undefined,
+    query.vendor ? eq(cashTransactions.vendorId, query.vendor) : undefined,
     createdBy ? eq(cashTransactions.createdBy, createdBy) : undefined,
   )
   const rows = (
@@ -403,7 +413,7 @@ export async function listCashTransactions(
   const totalOut = total('out')
 
   // Balances only make sense for whole accounts over a period.
-  const withBalance = period && !query.project && !query.category && !createdBy
+  const withBalance = period && !query.project && !query.category && !query.vendor && !createdBy
   let opening: Decimal | null = null
   if (withBalance) {
     const [base] = await tx
@@ -484,6 +494,7 @@ export async function createCashTransaction(tx: Tx, data: CashTransactionData, a
   await usableAccount(tx, data.accountId)
   await usableCategory(tx, data.categoryId, data.direction)
   await assertProject(tx, data.projectId)
+  await usableVendor(tx, data.vendorId)
   await assertFileKind(tx, data.receiptFileId, 'receipt')
   const [row] = await tx
     .insert(cashTransactions)
@@ -517,6 +528,7 @@ export async function updateCashTransaction(tx: Tx, id: string, data: CashTransa
   await usableAccount(tx, data.accountId, current.accountId)
   await usableCategory(tx, data.categoryId, data.direction, current.categoryId)
   await assertProject(tx, data.projectId)
+  await usableVendor(tx, data.vendorId, current.vendorId)
   await assertFileKind(tx, data.receiptFileId, 'receipt')
   await tx.update(cashTransactions).set(data).where(eq(cashTransactions.id, id))
   return getCashTransaction(tx, id)

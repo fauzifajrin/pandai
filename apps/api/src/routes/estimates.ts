@@ -3,9 +3,11 @@ import {
   createEstimateVersion,
   createMaterial,
   createQuoteFromEstimate,
+  createServiceRate,
   deleteEstimate,
   deleteEstimateTemplate,
   deleteMaterial,
+  deleteServiceRate,
   estimateCreateInput,
   estimateInput,
   estimateListQuery,
@@ -18,14 +20,19 @@ import {
   listEstimates,
   listEstimateTemplates,
   listMaterials,
+  listServiceRates,
   materialInput,
   materialPricesInput,
   projectBudget,
   saveEstimateTemplate,
+  serviceRateInput,
+  serviceRatePricesInput,
   updateEstimate,
   updateEstimateTemplate,
   updateMaterial,
   updateMaterialPrices,
+  updateServiceRate,
+  updateServiceRatePrices,
 } from '@fabrikasi/core'
 import { zValidator } from '@hono/zod-validator'
 import type { Context } from 'hono'
@@ -54,6 +61,24 @@ export const materials = new Hono<AppEnv>()
   )
   .delete('/:id', edit, idParam, async (c) => {
     await deleteMaterial(c.var.tx, c.req.valid('param').id)
+    return c.body(null, 204)
+  })
+
+/** Labor, subcontract and transport rates, picked on estimate lines. */
+export const serviceRates = new Hono<AppEnv>()
+  .use(requireTenant)
+  .get('/', view, async (c) => c.json(await listServiceRates(c.var.tx)))
+  .post('/', edit, zValidator('json', serviceRateInput), async (c) =>
+    c.json(await createServiceRate(c.var.tx, c.req.valid('json')), 201),
+  )
+  .put('/prices', edit, zValidator('json', serviceRatePricesInput), async (c) =>
+    c.json(await updateServiceRatePrices(c.var.tx, c.req.valid('json'))),
+  )
+  .put('/:id', edit, idParam, zValidator('json', serviceRateInput), async (c) =>
+    c.json(await updateServiceRate(c.var.tx, c.req.valid('param').id, c.req.valid('json'))),
+  )
+  .delete('/:id', edit, idParam, async (c) => {
+    await deleteServiceRate(c.var.tx, c.req.valid('param').id)
     return c.body(null, 204)
   })
 

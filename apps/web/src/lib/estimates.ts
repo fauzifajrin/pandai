@@ -10,6 +10,11 @@ export const materialsQuery = queryOptions({
   queryFn: async () => (await ok(client.api.materials.$get())).json(),
 })
 
+export const serviceRatesQuery = queryOptions({
+  queryKey: ['costing', 'rates'],
+  queryFn: async () => (await ok(client.api['service-rates'].$get())).json(),
+})
+
 export const estimatesQuery = (query: { kind?: JobKind } = {}) =>
   queryOptions({
     queryKey: ['costing', 'estimates', query],
@@ -44,6 +49,10 @@ export const projectBudgetQuery = (projectId: string) =>
 
 export type MaterialList = InferResponseType<typeof client.api.materials.$get, 200>
 export type Material = MaterialList[number]
+export type ServiceRate = InferResponseType<
+  (typeof client.api)['service-rates']['$get'],
+  200
+>[number]
 export type EstimateList = InferResponseType<typeof client.api.estimates.$get, 200>
 export type EstimateDetail = InferResponseType<(typeof client.api.estimates)[':id']['$get'], 200>
 export type EstimateLine = EstimateDetail['version']['lines'][number]

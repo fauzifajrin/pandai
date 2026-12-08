@@ -194,7 +194,12 @@ function MaterialsPage() {
                       </tr>
                     ) : (
                       <tr className="grid grid-cols-[1fr_auto] gap-x-3 px-4 py-2 sm:table-row sm:p-0">
-                        <td className={cn(td, 'border-0 p-0 sm:border-b sm:px-4 sm:py-2')}>
+                        <td
+                          className={cn(
+                            td,
+                            'border-0 p-0 first:pl-0 sm:border-b sm:px-4 sm:py-2 sm:first:pl-5',
+                          )}
+                        >
                           <div className="flex items-center gap-2 font-medium">
                             {m.name}
                             {m.active ? null : <Badge>Nonaktif</Badge>}

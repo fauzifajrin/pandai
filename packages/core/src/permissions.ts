@@ -24,6 +24,9 @@ export const permissions = [
   'reports.view',
   'customers.view',
   'customers.edit',
+  /** Suppliers and subcontractors, with what was paid to them. */
+  'vendors.view',
+  'vendors.edit',
   'settings.edit',
   /** The audit log: who changed what and when. */
   'audit.view',
@@ -54,6 +57,8 @@ const grants: Record<Role, readonly Permission[]> = {
     'reports.view',
     'customers.view',
     'customers.edit',
+    'vendors.view',
+    'vendors.edit',
   ],
   estimator: [
     'costing.view',
@@ -64,6 +69,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'projects.value',
     'customers.view',
     'customers.edit',
+    'vendors.view',
   ],
   field: ['projects.view', 'projects.progress', 'documents.edit', 'cash.record'],
   viewer: [
@@ -75,6 +81,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'invoices.view',
     'reports.view',
     'customers.view',
+    'vendors.view',
     'audit.view',
   ],
   member: [
@@ -107,7 +114,7 @@ export const roleInfo: Record<Role, { label: string; hint: string }> = {
   admin: { label: 'Admin', hint: 'Semua modul, pengaturan dan pengguna' },
   finance: {
     label: 'Keuangan',
-    hint: 'Kas, invoice, pembayaran, surat jalan & BAST; lihat penawaran & proyek',
+    hint: 'Kas, vendor, invoice, pembayaran, surat jalan & BAST; lihat penawaran & proyek',
   },
   estimator: { label: 'Estimator', hint: 'Estimasi HPP dan penawaran; lihat proyek' },
   field: {

@@ -88,6 +88,18 @@ export const lineBasisLabel: Record<LineBasis, string> = {
   per_kg: 'Per kg berat total',
 }
 
+/** Sections priced from the labor and service rate catalog. */
+export const rateSections = [
+  'labor',
+  'subcontract',
+  'transport',
+] as const satisfies readonly CostSection[]
+export type RateSection = (typeof rateSections)[number]
+
+/** How a catalog rate is charged: per counted unit, or per kg of the job's material. */
+export const rateBases = ['unit', 'per_kg'] as const satisfies readonly LineBasis[]
+export type RateBasis = (typeof rateBases)[number]
+
 /** Bases a line can use: by-weight and by-stock need a profile or plate. */
 export function basesFor(section: CostSection, form: MaterialForm | null): LineBasis[] {
   const priced: LineBasis[] =

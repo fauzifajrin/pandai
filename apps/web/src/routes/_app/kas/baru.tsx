@@ -9,8 +9,9 @@ import { buttonVariants } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
 import { cashAccountsQuery, cashCategoriesQuery, cashProjectsQuery } from '@/lib/cash'
 import { requireCan, useCan } from '@/lib/me'
+import { vendorOptionsQuery } from '@/lib/vendors'
 
-type Search = { akun?: string; proyek?: string; arah?: 'masuk' }
+type Search = { akun?: string; proyek?: string; vendor?: string; arah?: 'masuk' }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const id = (value: unknown) => (typeof value === 'string' && uuid.test(value) ? value : undefined)
 
@@ -19,6 +20,7 @@ export const Route = createFileRoute('/_app/kas/baru')({
   validateSearch: (search: Record<string, unknown>): Search => ({
     akun: id(search.akun),
     proyek: id(search.proyek),
+    vendor: id(search.vendor),
     arah: search.arah === 'masuk' ? 'masuk' : undefined,
   }),
   loader: ({ context: { queryClient } }) =>
@@ -26,6 +28,7 @@ export const Route = createFileRoute('/_app/kas/baru')({
       queryClient.ensureQueryData(cashAccountsQuery),
       queryClient.ensureQueryData(cashCategoriesQuery),
       queryClient.ensureQueryData(cashProjectsQuery),
+      queryClient.ensureQueryData(vendorOptionsQuery),
     ]),
   component: NewTransactionPage,
 })
@@ -86,6 +89,7 @@ function NewTransactionPage() {
             projectId: search.proyek ?? '',
             costType: null,
             receiptFileId: null,
+            vendorId: search.vendor ?? '',
           }}
           projectCostOnly={projectCostOnly}
           submitLabel="Simpan"

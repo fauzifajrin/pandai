@@ -44,7 +44,9 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage }> =
   delivery_orders: { label: 'Surat jalan', to: '/surat-jalan/$id' },
   basts: { label: 'BAST', to: '/bast/$id' },
   customers: { label: 'Pelanggan' },
+  vendors: { label: 'Vendor' },
   materials: { label: 'Material' },
+  service_rates: { label: 'Tarif upah & jasa' },
   estimate_templates: { label: 'Template HPP' },
   tenant_settings: { label: 'Pengaturan' },
   member: { label: 'Anggota tim' },
@@ -115,6 +117,15 @@ const fieldLabels: Record<string, string> = {
   signer_name: 'Penandatangan',
   signer_title: 'Jabatan penandatangan',
   document_city: 'Kota dokumen',
+  contact_name: 'PIC',
+  pkp: 'PKP',
+  supplies: 'Menyediakan',
+  bank_account: 'No. rekening',
+  bank_holder: 'Atas nama',
+  active: 'Aktif',
+  section: 'Bagian',
+  basis: 'Dihitung',
+  unit: 'Satuan',
 }
 
 const moneyFields = new Set([
@@ -155,6 +166,10 @@ const valueLabels: Record<string, string> = {
   field: 'Lapangan',
   viewer: 'Viewer',
   member: 'Staf',
+  labor: 'Upah',
+  subcontract: 'Subkon',
+  transport: 'Transport',
+  per_kg: 'Per kg berat total',
 }
 
 export const fieldLabel = (key: string) => fieldLabels[key] ?? key.replaceAll('_', ' ')
