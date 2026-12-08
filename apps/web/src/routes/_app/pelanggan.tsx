@@ -2,7 +2,7 @@ import { type CustomerData, type CustomerInput, customerInput } from '@fabrikasi
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { FileSpreadsheet, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { PageHeader } from '@/components/page-header'
@@ -12,6 +12,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { FieldError, Label } from '@/components/ui/label'
 import { client, ok } from '@/lib/api'
 import { customersQuery } from '@/lib/customers'
+import { downloadXlsx } from '@/lib/excel'
 import { useCan } from '@/lib/me'
 
 export const Route = createFileRoute('/_app/pelanggan')({
@@ -32,12 +33,18 @@ function CustomersPage() {
         title="Pelanggan"
         description={`${customers.length} pelanggan terdaftar`}
         actions={
-          adding || !canEdit ? null : (
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              <Plus aria-hidden="true" />
-              Tambah pelanggan
+          <>
+            <Button variant="ghost" onClick={() => void exportCustomers(customers)}>
+              <FileSpreadsheet aria-hidden="true" />
+              Export Excel
             </Button>
-          )
+            {adding || !canEdit ? null : (
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                <Plus aria-hidden="true" />
+                Tambah pelanggan
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -163,5 +170,27 @@ function CustomerForm({ onDone }: { onDone: () => void }) {
         </div>
       </form>
     </Card>
+  )
+}
+
+function exportCustomers(
+  rows: {
+    name: string
+    phone: string | null
+    email: string | null
+    address: string | null
+    npwp: string | null
+  }[],
+) {
+  return downloadXlsx(
+    'Pelanggan.xlsx',
+    [
+      { header: 'Nama', width: 32 },
+      { header: 'Telepon', width: 16 },
+      { header: 'Email', width: 26 },
+      { header: 'Alamat', width: 44 },
+      { header: 'NPWP', width: 22 },
+    ],
+    rows.map((c) => [c.name, c.phone, c.email, c.address, c.npwp]),
   )
 }

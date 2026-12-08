@@ -3,14 +3,21 @@ import { todayIn } from '@fabrikasi/core/numbering'
 import { type ProjectView, projectViews } from '@fabrikasi/core/schemas'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRight, Plus } from 'lucide-react'
+import { ArrowRight, FileSpreadsheet, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { downloadXlsx } from '@/lib/excel'
 import { useCan } from '@/lib/me'
-import { convertibleQuotesQuery, daysLate, projectStatusMeta, projectsQuery } from '@/lib/projects'
+import {
+  convertibleQuotesQuery,
+  daysLate,
+  type ProjectList,
+  projectStatusMeta,
+  projectsQuery,
+} from '@/lib/projects'
 import { formatDate } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
 
@@ -66,12 +73,18 @@ function ProjectsPage() {
         title="Proyek"
         description={`${projects.length} proyek${view === 'active' ? ' berjalan' : ''}`}
         actions={
-          canEdit && (
-            <Link to="/proyek/baru" className={buttonVariants({ variant: 'primary' })}>
-              <Plus aria-hidden="true" />
-              Buat proyek
-            </Link>
-          )
+          <>
+            <Button variant="ghost" onClick={() => void exportProjects(projects, showValue)}>
+              <FileSpreadsheet aria-hidden="true" />
+              Export Excel
+            </Button>
+            {canEdit ? (
+              <Link to="/proyek/baru" className={buttonVariants({ variant: 'primary' })}>
+                <Plus aria-hidden="true" />
+                Buat proyek
+              </Link>
+            ) : null}
+          </>
         }
       />
 
@@ -248,5 +261,34 @@ function ReadyQuotes() {
         ))}
       </ul>
     </Card>
+  )
+}
+
+type ProjectRow = ProjectList[number]
+
+function exportProjects(rows: ProjectRow[], showValue: boolean) {
+  const date = (value: string | null) => (value ? new Date(`${value}T00:00:00Z`) : null)
+  return downloadXlsx(
+    'Proyek.xlsx',
+    [
+      { header: 'Nomor', width: 14 },
+      { header: 'Proyek', width: 34 },
+      { header: 'Customer', width: 30 },
+      { header: 'Lokasi', width: 26 },
+      { header: 'Tahap', width: 14 },
+      { header: 'Mulai', width: 12 },
+      { header: 'Target selesai', width: 12 },
+      ...(showValue ? [{ header: 'Nilai (termasuk PPN)', width: 16 }] : []),
+    ],
+    rows.map((p) => [
+      p.number,
+      p.name,
+      p.customerName,
+      p.location,
+      projectStatusMeta[p.status].label,
+      date(p.startDate),
+      date(p.targetDate),
+      ...(showValue ? [p.total === null ? null : Number(p.total)] : []),
+    ]),
   )
 }

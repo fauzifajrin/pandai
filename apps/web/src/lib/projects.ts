@@ -1,5 +1,6 @@
 import type { ProjectInput, ProjectStatus, ProjectView } from '@fabrikasi/core/schemas'
 import { queryOptions } from '@tanstack/react-query'
+import type { InferResponseType } from 'hono/client'
 import { client, ok } from './api'
 import type { Tone } from './quotes'
 
@@ -39,6 +40,8 @@ export const projectStages = [
   'retention',
   'closed',
 ] as const satisfies readonly ProjectStatus[]
+
+export type ProjectList = InferResponseType<typeof client.api.projects.$get, 200>
 
 export const projectStatusMeta: Record<ProjectStatus, { label: string; tone: Tone }> = {
   preparation: { label: 'Persiapan', tone: 'neutral' },

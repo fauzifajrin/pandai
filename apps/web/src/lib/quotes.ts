@@ -1,6 +1,7 @@
 import { formatRupiah } from '@fabrikasi/core/money'
 import type { QuoteStatus } from '@fabrikasi/core/schemas'
 import { queryOptions } from '@tanstack/react-query'
+import type { InferResponseType } from 'hono/client'
 import { client, ok } from './api'
 
 export const quotesQuery = (status?: QuoteStatus) =>
@@ -20,6 +21,8 @@ export const quoteDefaultsQuery = queryOptions({
   queryFn: async () => (await ok(client.api.quotes.defaults.$get())).json(),
   staleTime: 0,
 })
+
+export type QuoteList = InferResponseType<typeof client.api.quotes.$get, 200>
 
 export type Tone = 'neutral' | 'info' | 'ok' | 'err' | 'warn'
 
