@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   Bell,
+  Calculator,
   ChevronsUpDown,
   FileText,
   FolderKanban,
@@ -31,6 +32,7 @@ import { cn, initials } from '@/lib/utils'
 type NavItem = {
   to:
     | '/'
+    | '/estimasi'
     | '/penawaran'
     | '/proyek'
     | '/surat-jalan'
@@ -49,6 +51,7 @@ type NavItem = {
 
 const main: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+  { to: '/estimasi', label: 'Estimasi HPP', icon: Calculator, permission: 'costing.view' },
   { to: '/penawaran', label: 'Penawaran', icon: FileText, permission: 'quotes.view' },
   { to: '/proyek', label: 'Proyek', icon: FolderKanban, permission: 'projects.view' },
   {

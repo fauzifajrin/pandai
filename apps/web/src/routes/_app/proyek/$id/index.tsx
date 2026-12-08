@@ -34,6 +34,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
 import { projectCashQuery } from '@/lib/cash'
+import { projectBudgetQuery } from '@/lib/estimates'
 import { bastStatusMeta, deliveryStatusMeta, projectHandoversQuery } from '@/lib/handovers'
 import { invoiceStatusMeta, projectBillingQuery } from '@/lib/invoices'
 import { useCan } from '@/lib/me'
@@ -214,7 +215,11 @@ function ProjectDetailPage() {
           )}
 
           {!project.valueHidden && can('cash.view') ? (
-            <ProjectCosts projectId={id} contractValue={project.contractValue} />
+            <ProjectCosts
+              projectId={id}
+              contractValue={project.contractValue}
+              showBudget={can('costing.view')}
+            />
           ) : null}
 
           <ProjectHandovers projectId={id} canEdit={can('documents.edit') && !cancelled} />
@@ -623,45 +628,194 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** What the project has cost so far, from the cash book, against its contract value. */
-function ProjectCosts({ projectId, contractValue }: { projectId: string; contractValue: string }) {
+/**
+ * What the project has cost so far, from the cash book. With an estimate behind
+ * its quote, each cost type is set against its budget and the margin is projected.
+ */
+function ProjectCosts({
+  projectId,
+  contractValue,
+  showBudget,
+}: {
+  projectId: string
+  contractValue: string
+  showBudget: boolean
+}) {
   const { data } = useQuery(projectCashQuery(projectId))
+  const { data: plan } = useQuery({ ...projectBudgetQuery(projectId), enabled: showBudget })
   if (!data) return null
+  const budget = plan?.budget ?? null
   const margin = sumDecimals([contractValue, `-${data.totalCost}`])
-  return (
-    <Card className="overflow-hidden">
-      <CardHeader>
-        <CardTitle>Biaya proyek</CardTitle>
+  const header = (
+    <CardHeader>
+      <CardTitle>{budget ? 'Budget vs aktual' : 'Biaya proyek'}</CardTitle>
+      <span className="flex flex-wrap gap-x-3 text-[13px]">
+        {budget ? (
+          <Link
+            to="/estimasi/$id"
+            params={{ id: budget.estimate.id }}
+            search={{ versi: budget.estimate.version }}
+            className="font-medium text-accent-foreground hover:underline"
+          >
+            {budget.estimate.number} v{budget.estimate.version}
+          </Link>
+        ) : null}
         <Link
           to="/kas"
           search={{ proyek: projectId }}
-          className="text-[13px] font-medium text-accent-foreground hover:underline"
+          className="font-medium text-accent-foreground hover:underline"
         >
           {data.transactions} transaksi
         </Link>
-      </CardHeader>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 py-4 text-sm sm:grid-cols-4">
-        {projectCostTypes.map((type) => (
-          <div key={type}>
-            <dt className="text-xs text-muted-foreground">{projectCostTypeLabel[type]}</dt>
-            <dd className="font-medium tabular-nums">{formatRupiah(data.costs[type])}</dd>
-          </div>
-        ))}
-      </dl>
+      </span>
+    </CardHeader>
+  )
+
+  if (!budget) {
+    return (
+      <Card className="overflow-hidden">
+        {header}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 py-4 text-sm sm:grid-cols-4">
+          {projectCostTypes.map((type) => (
+            <div key={type}>
+              <dt className="text-xs text-muted-foreground">{projectCostTypeLabel[type]}</dt>
+              <dd className="font-medium tabular-nums">{formatRupiah(data.costs[type])}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-divider bg-subtle/60 px-5 py-3 text-sm">
+          <span>
+            Total biaya{' '}
+            <span className="font-semibold tabular-nums">{formatRupiah(data.totalCost)}</span>
+          </span>
+          <span className="text-muted-foreground">
+            Sisa dari nilai kontrak{' '}
+            <span
+              className={cn(
+                'font-semibold tabular-nums',
+                isNegative(margin) ? 'text-err' : 'text-ok',
+              )}
+            >
+              {formatRupiah(margin)}
+            </span>
+          </span>
+        </div>
+      </Card>
+    )
+  }
+
+  // A cost type that ran over its budget is expected to end at what it has cost so far.
+  const expected = sumDecimals([
+    budget.overhead,
+    ...projectCostTypes.map((type) =>
+      Number(data.costs[type]) > Number(budget.budget[type])
+        ? data.costs[type]
+        : budget.budget[type],
+    ),
+  ])
+  const planned = sumDecimals([contractValue, `-${budget.hpp}`])
+  const projected = sumDecimals([contractValue, `-${expected}`])
+  const share = (value: string) =>
+    Number(contractValue) > 0
+      ? ` (${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format((Number(value) / Number(contractValue)) * 100)}%)`
+      : ''
+  const cell = 'px-4 py-2.5 text-right tabular-nums first:pl-5 first:text-left last:pr-5'
+  return (
+    <Card className="overflow-hidden">
+      {header}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[480px] border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-divider text-xs text-muted-foreground">
+              <th scope="col" className={cn(cell, 'font-medium')}>
+                Jenis biaya
+              </th>
+              <th scope="col" className={cn(cell, 'font-medium')}>
+                Budget
+              </th>
+              <th scope="col" className={cn(cell, 'font-medium')}>
+                Aktual
+              </th>
+              <th scope="col" className={cn(cell, 'font-medium')}>
+                Sisa budget
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-divider">
+            {projectCostTypes.map((type) => {
+              const left = sumDecimals([budget.budget[type], `-${data.costs[type]}`])
+              const used =
+                Number(budget.budget[type]) > 0
+                  ? Math.min(100, (Number(data.costs[type]) / Number(budget.budget[type])) * 100)
+                  : Number(data.costs[type]) > 0
+                    ? 100
+                    : 0
+              return (
+                <tr key={type}>
+                  <th scope="row" className={cn(cell, 'font-normal')}>
+                    {projectCostTypeLabel[type]}
+                    <span className="mt-1 block h-1 w-24 overflow-hidden rounded-full bg-subtle">
+                      <span
+                        className={cn(
+                          'block h-full rounded-full',
+                          isNegative(left) ? 'bg-err' : 'bg-primary',
+                        )}
+                        style={{ width: `${used}%` }}
+                      />
+                    </span>
+                  </th>
+                  <td className={cell}>{formatRupiah(budget.budget[type])}</td>
+                  <td className={cell}>{formatRupiah(data.costs[type])}</td>
+                  <td className={cn(cell, isNegative(left) ? 'text-err' : '')}>
+                    {formatRupiah(left)}
+                  </td>
+                </tr>
+              )
+            })}
+            <tr className="text-muted-foreground">
+              <th scope="row" className={cn(cell, 'font-normal')}>
+                Overhead
+              </th>
+              <td className={cell}>{formatRupiah(budget.overhead)}</td>
+              <td className={cell}>—</td>
+              <td className={cell}>—</td>
+            </tr>
+            <tr className="font-semibold">
+              <th scope="row" className={cell}>
+                Total
+              </th>
+              <td className={cell}>{formatRupiah(budget.hpp)}</td>
+              <td className={cell}>{formatRupiah(data.totalCost)}</td>
+              <td
+                className={cn(
+                  cell,
+                  isNegative(sumDecimals([budget.hpp, `-${data.totalCost}`])) ? 'text-err' : '',
+                )}
+              >
+                {formatRupiah(sumDecimals([budget.hpp, `-${data.totalCost}`]))}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-divider bg-subtle/60 px-5 py-3 text-sm">
-        <span>
-          Total biaya{' '}
-          <span className="font-semibold tabular-nums">{formatRupiah(data.totalCost)}</span>
+        <span className="text-muted-foreground">
+          Margin rencana{' '}
+          <span className="font-semibold text-foreground tabular-nums">
+            {formatRupiah(planned)}
+            {share(planned)}
+          </span>
         </span>
         <span className="text-muted-foreground">
-          Sisa dari nilai kontrak{' '}
+          Proyeksi margin{' '}
           <span
             className={cn(
               'font-semibold tabular-nums',
-              isNegative(margin) ? 'text-err' : 'text-ok',
+              isNegative(projected) ? 'text-err' : 'text-ok',
             )}
           >
-            {formatRupiah(margin)}
+            {formatRupiah(projected)}
+            {share(projected)}
           </span>
         </span>
       </div>

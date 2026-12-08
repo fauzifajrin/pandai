@@ -8,6 +8,7 @@ import { auth } from './auth'
 import { env } from './env'
 import { cash } from './routes/cash'
 import { customers } from './routes/customers'
+import { estimates, estimateTemplates, materials } from './routes/estimates'
 import { files } from './routes/files'
 import { basts, deliveries } from './routes/handovers'
 import { invoices } from './routes/invoices'
@@ -38,6 +39,9 @@ const routes = app
   .route('/api/invoices', invoices)
   .route('/api/deliveries', deliveries)
   .route('/api/basts', basts)
+  .route('/api/materials', materials)
+  .route('/api/estimates', estimates)
+  .route('/api/estimate-templates', estimateTemplates)
   .route('/api/settings', settings)
   .route('/api/team', team)
   .route('/api/invitations', invitations)

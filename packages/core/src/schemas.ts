@@ -1,6 +1,14 @@
 // Input schemas shared by the API (validation) and the web app (forms).
 // Browser-safe: no database imports.
 import { z } from 'zod'
+import {
+  costSections,
+  jobKinds,
+  lineBases,
+  materialCategories,
+  materialForms,
+  priceBases,
+} from './costing'
 import { constructionQualifications, invoiceKinds, withholdingKinds } from './invoicing'
 import {
   exceeds,
@@ -580,3 +588,151 @@ export const bastStatusInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('cancel'), reason: optionalText(500) }),
 ])
 export type BastStatusChange = z.output<typeof bastStatusInput>
+
+// ── HPP estimates ──
+
+/** An optional size or weight, more than 0 when given; empty → null. */
+const optionalMeasure = z
+  .union([z.string(), z.number()])
+  .nullish()
+  .transform((value, ctx) => {
+    if (value === null || value === undefined || value === '') return null
+    const parsed = parseDecimalInput(value)
+    if (parsed === null || !isPositive(parsed)) {
+      ctx.addIssue({ code: 'custom', message: 'Harus angka lebih dari 0' })
+      return z.NEVER
+    }
+    return parsed
+  })
+
+const percentInput = (max: number) =>
+  decimal('0')
+    .refine((v) => !exceeds(v, max), `Maksimal ${max}%`)
+    .default('0')
+
+export const materialInput = z
+  .object({
+    category: z.enum(materialCategories),
+    name: z.string().trim().min(1, 'Nama wajib diisi').max(200),
+    spec: optionalText(100),
+    form: z.enum(materialForms),
+    weightPerUnit: optionalMeasure,
+    stockLength: optionalMeasure,
+    sheetWidth: optionalMeasure,
+    sheetLength: optionalMeasure,
+    unit: z.string().trim().min(1, 'Satuan wajib diisi').max(20),
+    priceBasis: z.enum(priceBases),
+    price: decimal('0'),
+    active: z.boolean().default(true),
+  })
+  .superRefine((m, ctx) => {
+    const need = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message })
+    if (m.form !== 'unit' && !m.weightPerUnit) need('weightPerUnit', 'Isi berat')
+    if (m.form === 'length' && !m.stockLength) need('stockLength', 'Isi panjang batang')
+    if (m.form === 'sheet' && !m.sheetWidth) need('sheetWidth', 'Isi lebar lembar')
+    if (m.form === 'sheet' && !m.sheetLength) need('sheetLength', 'Isi panjang lembar')
+    if (m.form === 'unit' && m.priceBasis !== 'unit') {
+      need('priceBasis', 'Item satuan dihargai per satuan')
+    }
+    if (m.form !== 'unit' && m.priceBasis === 'unit') {
+      need('priceBasis', 'Pilih per kg atau per batang/lembar')
+    }
+  })
+  .transform((m) => ({
+    ...m,
+    stockLength: m.form === 'length' ? m.stockLength : null,
+    sheetWidth: m.form === 'sheet' ? m.sheetWidth : null,
+    sheetLength: m.form === 'sheet' ? m.sheetLength : null,
+  }))
+export type MaterialInput = z.input<typeof materialInput>
+export type MaterialData = z.output<typeof materialInput>
+
+export const materialPricesInput = z.object({
+  prices: z
+    .array(z.object({ id: z.uuid(), price: decimal() }))
+    .min(1)
+    .max(1000),
+})
+export type MaterialPricesData = z.output<typeof materialPricesInput>
+
+export const estimateLineInput = z
+  .object({
+    section: z.enum(costSections),
+    materialId: optionalId,
+    description: z.string().trim().min(1, 'Deskripsi wajib diisi').max(300),
+    basis: z.enum(lineBases),
+    length: optionalMeasure,
+    width: optionalMeasure,
+    qty: decimal(),
+    unit: z.string().trim().min(1, 'Wajib').max(20),
+    unitPrice: decimal('0').default('0'),
+    wastePercent: percentInput(100),
+  })
+  .superRefine((l, ctx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message })
+    // A per-kg line takes the total weight, so its qty isn't used.
+    if (l.basis !== 'per_kg' && !isPositive(l.qty)) issue('qty', 'Harus lebih dari 0')
+    if (l.basis === 'percent' && exceeds(l.qty, 100)) issue('qty', 'Maksimal 100%')
+    if ((l.basis === 'kg' || l.basis === 'stock') && !l.materialId) {
+      issue('materialId', 'Pilih material dari katalog')
+    }
+    if (l.section === 'material' && (l.basis === 'percent' || l.basis === 'per_kg')) {
+      issue('basis', 'Baris material dihitung per kg, batang/lembar, atau satuan')
+    }
+  })
+export type EstimateLineInput = z.input<typeof estimateLineInput>
+export type EstimateLineData = z.output<typeof estimateLineInput>
+
+const estimateHeader = {
+  name: z.string().trim().min(1, 'Nama pekerjaan wajib diisi').max(200),
+  kind: z.enum(jobKinds),
+  customerId: optionalId,
+}
+
+const costSettingsInput = {
+  overheadPercent: percentInput(100),
+  /** Profit on top of HPP. */
+  markupPercent: percentInput(1000),
+  roundingStep: wholeNumber(0, 10_000_000),
+}
+
+export const estimateCreateInput = z.object({ ...estimateHeader, templateId: optionalId })
+export type EstimateCreateInput = z.input<typeof estimateCreateInput>
+export type EstimateCreateData = z.output<typeof estimateCreateInput>
+
+/** Saves the header and the working (latest) version. */
+export const estimateInput = z.object({
+  ...estimateHeader,
+  ...costSettingsInput,
+  notes: optionalText(2000),
+  lines: z.array(estimateLineInput).max(300, 'Maksimal 300 baris'),
+})
+export type EstimateInput = z.input<typeof estimateInput>
+export type EstimateData = z.output<typeof estimateInput>
+
+export const estimateListQuery = z.object({ kind: z.enum(jobKinds).optional() })
+
+export const estimateVersionQuery = z.object({ version: z.coerce.number().int().min(1).optional() })
+
+/** Starts a new version from `fromVersion`, or from the latest. */
+export const estimateNewVersionInput = z.object({ fromVersion: z.number().int().min(1).optional() })
+
+/** The quote gets one lump-sum line at the selling price; HPP stays in the app. */
+export const estimateQuoteInput = z.object({
+  customerId: optionalId,
+  description: optionalText(500),
+})
+export type EstimateQuoteInput = z.input<typeof estimateQuoteInput>
+
+export const estimateTemplateInput = z.object({
+  name: z.string().trim().min(1, 'Nama template wajib diisi').max(200),
+  kind: z.enum(jobKinds),
+})
+export type EstimateTemplateInput = z.input<typeof estimateTemplateInput>
+
+/** Saves an estimate's version as a template. */
+export const estimateTemplateFromInput = estimateTemplateInput.extend({
+  version: z.number().int().min(1).optional(),
+})

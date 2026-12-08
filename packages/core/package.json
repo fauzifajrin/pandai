@@ -13,7 +13,8 @@
     "./auth-access": "./src/auth-access.ts",
     "./cashbook": "./src/cashbook.ts",
     "./invoicing": "./src/invoicing.ts",
-    "./handover": "./src/handover.ts"
+    "./handover": "./src/handover.ts",
+    "./costing": "./src/costing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

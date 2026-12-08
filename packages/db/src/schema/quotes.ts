@@ -14,6 +14,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import { user } from './auth'
+import { estimateVersions } from './costing'
 import { customers } from './customers'
 import { taxMode } from './settings'
 import { tenantId, tenantIsolation, timestamps } from './tenancy'
@@ -53,6 +54,8 @@ export const quotes = pgTable(
     customerId: uuid('customer_id').notNull(),
     customerSnapshot: jsonb('customer_snapshot').$type<CustomerSnapshot>().notNull(),
     attention: text('attention'),
+    /** The HPP estimate version this quote was priced from. Never shown to the customer. */
+    estimateVersionId: uuid('estimate_version_id'),
     subject: text('subject').notNull(),
     issueDate: date('issue_date').notNull(),
     validUntil: date('valid_until').notNull(),
@@ -89,6 +92,12 @@ export const quotes = pgTable(
       columns: [t.tenantId, t.customerId],
       foreignColumns: [customers.tenantId, customers.id],
     }).onDelete('restrict'),
+    foreignKey({
+      name: 'quotes_estimate_version_fk',
+      columns: [t.tenantId, t.estimateVersionId],
+      foreignColumns: [estimateVersions.tenantId, estimateVersions.id],
+    }).onDelete('restrict'),
+    index('quotes_estimate_version_idx').on(t.estimateVersionId),
     tenantIsolation('quotes'),
   ],
 )
