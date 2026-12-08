@@ -1,0 +1,327 @@
+import type { Tx } from '@fabrikasi/db'
+import { schema } from '@fabrikasi/db'
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { DomainError } from './errors'
+import { calculateTotals, splitByPercent, type TaxMode } from './money'
+import { quoteNumber, todayIn } from './numbering'
+import type { Actor } from './quotes'
+import type { ProjectData, ProjectStatus, ProjectStatusChange, ProjectView } from './schemas'
+import { allocateNumber, getTenantSettings } from './settings'
+
+const { customers, projectActivities, projectTerms, projects, quotes } = schema
+
+export const projectStatusLabel: Record<ProjectStatus, string> = {
+  preparation: 'Persiapan',
+  fabrication: 'Fabrikasi',
+  delivery: 'Kirim/Pasang',
+  completed: 'Selesai',
+  retention: 'Retensi',
+  closed: 'Tutup',
+  cancelled: 'Dibatalkan',
+}
+
+const viewStatuses: Record<ProjectView, ProjectStatus[] | null> = {
+  active: ['preparation', 'fabrication', 'delivery'],
+  done: ['completed', 'retention'],
+  closed: ['closed', 'cancelled'],
+  all: null,
+}
+
+export async function listProjects(tx: Tx, { view }: { view: ProjectView }) {
+  const statuses = viewStatuses[view]
+  return tx
+    .select({
+      id: projects.id,
+      number: projects.number,
+      name: projects.name,
+      status: projects.status,
+      customerName: customers.name,
+      location: projects.location,
+      startDate: projects.startDate,
+      targetDate: projects.targetDate,
+      total: projects.total,
+    })
+    .from(projects)
+    .innerJoin(customers, eq(customers.id, projects.customerId))
+    .where(statuses ? inArray(projects.status, statuses) : undefined)
+    .orderBy(
+      // Running work: nearest deadline first. Elsewhere: newest first.
+      ...(view === 'active' ? [sql`${projects.targetDate} asc nulls last`] : []),
+      desc(projects.createdAt),
+    )
+}
+
+export async function getProject(tx: Tx, id: string) {
+  const [row] = await tx
+    .select({
+      project: projects,
+      customer: {
+        id: customers.id,
+        name: customers.name,
+        phone: customers.phone,
+        email: customers.email,
+        address: customers.address,
+      },
+    })
+    .from(projects)
+    .innerJoin(customers, eq(customers.id, projects.customerId))
+    .where(eq(projects.id, id))
+  if (!row) throw new DomainError('not_found', 'Proyek tidak ditemukan')
+  const { project, customer } = row
+
+  const terms = await tx
+    .select({
+      id: projectTerms.id,
+      label: projectTerms.label,
+      percent: projectTerms.percent,
+      note: projectTerms.note,
+    })
+    .from(projectTerms)
+    .where(eq(projectTerms.projectId, id))
+    .orderBy(asc(projectTerms.position))
+  const amounts = splitByPercent(
+    project.total,
+    terms.map((t) => t.percent),
+  )
+
+  const activities = await tx
+    .select({
+      id: projectActivities.id,
+      kind: projectActivities.kind,
+      fromStatus: projectActivities.fromStatus,
+      toStatus: projectActivities.toStatus,
+      note: projectActivities.note,
+      actorName: projectActivities.actorName,
+      createdAt: projectActivities.createdAt,
+    })
+    .from(projectActivities)
+    .where(eq(projectActivities.projectId, id))
+    .orderBy(desc(projectActivities.createdAt))
+
+  const [quote] = project.quoteId
+    ? await tx
+        .select({
+          id: quotes.id,
+          baseNumber: quotes.baseNumber,
+          revision: quotes.revision,
+          status: quotes.status,
+          subject: quotes.subject,
+          issueDate: quotes.issueDate,
+          validUntil: quotes.validUntil,
+          subtotal: quotes.subtotal,
+          total: quotes.total,
+        })
+        .from(quotes)
+        .where(eq(quotes.id, project.quoteId))
+    : []
+
+  return {
+    ...project,
+    customer,
+    quote: quote
+      ? {
+          id: quote.id,
+          number: quoteNumber(quote.baseNumber, quote.revision),
+          status: quote.status,
+          subject: quote.subject,
+          issueDate: quote.issueDate,
+          validUntil: quote.validUntil,
+          subtotal: quote.subtotal,
+          total: quote.total,
+        }
+      : null,
+    terms: terms.map((t, i) => ({ ...t, amount: amounts[i] ?? '0.00' })),
+    activities,
+  }
+}
+
+/** Defaults for the new project form, prefilled from an accepted quote when one is given. */
+export async function projectDefaults(tx: Tx, { quoteId }: { quoteId?: string } = {}) {
+  const settings = await getTenantSettings(tx)
+  const base = {
+    startDate: todayIn(),
+    taxMode: settings.taxMode,
+    taxRate: settings.taxRate,
+    quote: null,
+  }
+  if (!quoteId) return base
+
+  const quote = await convertibleQuote(tx, quoteId)
+  return {
+    ...base,
+    taxMode: quote.taxMode,
+    taxRate: quote.taxRate,
+    quote: {
+      id: quote.id,
+      number: quoteNumber(quote.baseNumber, quote.revision),
+      subject: quote.subject,
+      customerId: quote.customerId,
+      customerName: quote.customerSnapshot.name,
+      paymentTerms: quote.paymentTerms,
+      subtotal: quote.subtotal,
+      total: quote.total,
+    },
+  }
+}
+
+/**
+ * New project, from an accepted quote (FR-QUO-6) or from a customer PO alone.
+ * A quote fixes the customer and the PPN rate it was priced with.
+ */
+export async function createProject(tx: Tx, data: ProjectData, actor: Actor) {
+  const settings = await getTenantSettings(tx)
+  const quote = data.quoteId ? await convertibleQuote(tx, data.quoteId, { lock: true }) : null
+  const customerId = quote?.customerId ?? data.customerId
+  if (!quote) await assertCustomer(tx, customerId)
+  const taxRate = quote?.taxRate ?? settings.taxRate
+
+  const number = await allocateNumber(tx, {
+    docType: 'project',
+    format: settings.projectNumberFormat,
+    reset: settings.projectNumberReset,
+    code: settings.documentCode,
+    date: todayIn(),
+    label: 'proyek',
+    isTaken: async (candidate) => {
+      const [taken] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.number, candidate))
+        .limit(1)
+      return Boolean(taken)
+    },
+  })
+
+  const { terms, quoteId: _quoteId, ...fields } = data
+  const [project] = await tx
+    .insert(projects)
+    .values({
+      ...fields,
+      ...contractColumns(data.contractValue, data.taxMode, taxRate),
+      number,
+      customerId,
+      quoteId: quote?.id ?? null,
+      taxRate,
+      createdBy: actor.userId,
+    })
+    .returning({ id: projects.id })
+  if (!project) throw new Error('createProject: insert returned no row')
+
+  await insertTerms(tx, project.id, terms)
+  await tx.insert(projectActivities).values({
+    projectId: project.id,
+    kind: 'created',
+    toStatus: 'preparation',
+    note: quote ? `Dari penawaran ${quoteNumber(quote.baseNumber, quote.revision)}` : null,
+    userId: actor.userId,
+    actorName: actor.name,
+    createdAt: new Date(),
+  })
+  return getProject(tx, project.id)
+}
+
+/** Replaces a project's details and payment schedule. The status changes separately. */
+export async function updateProject(tx: Tx, id: string, data: ProjectData) {
+  const project = await lockProject(tx, id)
+  if (project.quoteId && data.customerId !== project.customerId) {
+    throw new DomainError('invalid_input', 'Pelanggan proyek dari penawaran tidak bisa diganti')
+  }
+  await assertCustomer(tx, data.customerId)
+
+  const { terms, quoteId: _quoteId, ...fields } = data
+  await tx
+    .update(projects)
+    .set({ ...fields, ...contractColumns(data.contractValue, data.taxMode, project.taxRate) })
+    .where(eq(projects.id, id))
+  await tx.delete(projectTerms).where(eq(projectTerms.projectId, id))
+  await insertTerms(tx, id, terms)
+  return getProject(tx, id)
+}
+
+/**
+ * Moves a project to another stage. Any stage can be chosen, including going
+ * back or reopening, and each change is kept in the timeline.
+ */
+export async function setProjectStatus(
+  tx: Tx,
+  id: string,
+  change: ProjectStatusChange,
+  actor: Actor,
+) {
+  const project = await lockProject(tx, id)
+  if (project.status === change.status) {
+    throw new DomainError(
+      'invalid_state',
+      `Proyek sudah di tahap ${projectStatusLabel[change.status]}`,
+    )
+  }
+  const now = new Date()
+  await tx
+    .update(projects)
+    .set({ status: change.status, statusChangedAt: now })
+    .where(eq(projects.id, id))
+  await tx.insert(projectActivities).values({
+    projectId: id,
+    kind: 'status',
+    fromStatus: project.status,
+    toStatus: change.status,
+    note: change.note ?? null,
+    userId: actor.userId,
+    actorName: actor.name,
+    createdAt: now,
+  })
+  return getProject(tx, id)
+}
+
+/** An accepted quote that has no project yet. */
+async function convertibleQuote(tx: Tx, quoteId: string, { lock = false } = {}) {
+  const query = tx.select().from(quotes).where(eq(quotes.id, quoteId))
+  const [quote] = lock ? await query.for('update') : await query
+  if (!quote) throw new DomainError('not_found', 'Penawaran tidak ditemukan')
+  if (quote.status !== 'accepted') {
+    throw new DomainError(
+      'invalid_state',
+      'Hanya penawaran yang sudah disetujui yang bisa dijadikan proyek',
+    )
+  }
+  const [existing] = await tx
+    .select({ number: projects.number })
+    .from(projects)
+    .where(eq(projects.quoteId, quoteId))
+  if (existing) {
+    throw new DomainError('invalid_state', `Penawaran ini sudah jadi proyek ${existing.number}`)
+  }
+  return quote
+}
+
+async function lockProject(tx: Tx, id: string) {
+  const [project] = await tx.select().from(projects).where(eq(projects.id, id)).for('update')
+  if (!project) throw new DomainError('not_found', 'Proyek tidak ditemukan')
+  return project
+}
+
+async function assertCustomer(tx: Tx, customerId: string) {
+  const [customer] = await tx
+    .select({ id: customers.id })
+    .from(customers)
+    .where(eq(customers.id, customerId))
+  if (!customer) throw new DomainError('invalid_input', 'Pelanggan tidak ditemukan')
+}
+
+async function insertTerms(tx: Tx, projectId: string, terms: ProjectData['terms']) {
+  if (terms.length === 0) return
+  await tx
+    .insert(projectTerms)
+    .values(terms.map((term, index) => ({ ...term, projectId, position: index + 1 })))
+}
+
+/** Contract value before PPN, with the PPN worked out the same way as on a quote. */
+function contractColumns(value: string, mode: TaxMode, rate: string) {
+  const totals = calculateTotals([{ qty: 1, unitPrice: value }], { mode, rate })
+  return {
+    contractValue: totals.subtotal,
+    taxBase: totals.taxBase,
+    tax: totals.tax,
+    total: totals.total,
+  }
+}

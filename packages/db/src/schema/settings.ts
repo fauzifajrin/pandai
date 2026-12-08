@@ -46,6 +46,8 @@ export const tenantSettings = pgTable(
     quoteNumberReset: numberReset('quote_number_reset').notNull().default('never'),
     quoteValidityDays: integer('quote_validity_days').notNull().default(14),
     quoteTerms: blank('quote_terms'),
+    projectNumberFormat: text('project_number_format').notNull().default('PRJ-{YYYY}-{###}'),
+    projectNumberReset: numberReset('project_number_reset').notNull().default('yearly'),
     taxMode: taxMode('tax_mode').notNull().default('ppn_dpp_nilai_lain'),
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('12.00'),
     ...timestamps(),

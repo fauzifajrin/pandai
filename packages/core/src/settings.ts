@@ -2,7 +2,13 @@ import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import { eq, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
-import { counterPeriod, defaultDocumentCode, type NumberReset, todayIn } from './numbering'
+import {
+  counterPeriod,
+  defaultDocumentCode,
+  formatDocumentNumber,
+  type NumberReset,
+  todayIn,
+} from './numbering'
 import type { CompanyProfile, DocumentSettings } from './schemas'
 
 const { documentCounters, organization, tenantSettings } = schema
@@ -51,6 +57,34 @@ export async function nextSequence(tx: Tx, docType: string, period = '') {
   return row.value
 }
 
+/**
+ * Draws the next free document number for the document date. Numbers already
+ * in use (after the format or the next number was changed in settings) are skipped.
+ */
+export async function allocateNumber(
+  tx: Tx,
+  doc: {
+    docType: string
+    format: string
+    reset: NumberReset
+    code: string
+    date: string
+    isTaken: (number: string) => Promise<boolean>
+    label: string
+  },
+) {
+  const period = counterPeriod(doc.reset, doc.date)
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const seq = await nextSequence(tx, doc.docType, period)
+    const number = formatDocumentNumber(doc.format, { seq, date: doc.date, code: doc.code })
+    if (!(await doc.isTaken(number))) return number
+  }
+  throw new DomainError(
+    'invalid_state',
+    `Tidak ada nomor ${doc.label} yang kosong. Cek format dan nomor berikutnya di Pengaturan.`,
+  )
+}
+
 /** Last number drawn per reset mode for today's period, so the form can show what comes next. */
 async function lastNumbers(tx: Tx, docType: string, today: string) {
   const rows = await tx
@@ -67,6 +101,7 @@ export async function getSettings(tx: Tx) {
   const org = await currentOrganization(tx)
   const today = todayIn()
   const quoteLastNumbers = await lastNumbers(tx, 'quote', today)
+  const projectLastNumbers = await lastNumbers(tx, 'project', today)
 
   const company: CompanyProfile = {
     name: org.name,
@@ -91,8 +126,18 @@ export async function getSettings(tx: Tx) {
     quoteValidityDays: s.quoteValidityDays,
     quoteTerms: s.quoteTerms,
     taxMode: s.taxMode,
+    projectNumberFormat: s.projectNumberFormat,
+    projectNumberReset: s.projectNumberReset,
+    projectNextNumber: projectLastNumbers[s.projectNumberReset] + 1,
   }
-  return { company, documents, quoteLastNumbers, taxRate: s.taxRate, today }
+  return {
+    company,
+    documents,
+    quoteLastNumbers,
+    projectLastNumbers,
+    taxRate: s.taxRate,
+    today,
+  }
 }
 
 export async function updateCompanyProfile(tx: Tx, data: CompanyProfile) {
@@ -122,25 +167,34 @@ export async function updateCompanyProfile(tx: Tx, data: CompanyProfile) {
 
 /**
  * Saves numbering and quote defaults. The counter for today's period is set so
- * the next quote gets `quoteNextNumber`; numbers already taken are skipped when
- * a quote is created, so lowering it can't produce duplicates.
+ * the next document gets the chosen next number; numbers already taken are
+ * skipped when a document is created, so lowering it can't produce duplicates.
  */
 export async function updateDocumentSettings(tx: Tx, data: DocumentSettings) {
   await getTenantSettings(tx)
-  const { quoteNextNumber, ...fields } = data
+  const { quoteNextNumber, projectNextNumber, ...fields } = data
   await tx
     .update(tenantSettings)
     .set({ ...fields, updatedAt: new Date() })
     .where(eq(tenantSettings.tenantId, currentTenant))
 
-  const period = counterPeriod(data.quoteNumberReset, todayIn())
-  const lastValue = quoteNextNumber - 1
+  const today = todayIn()
+  await setCounter(tx, 'quote', counterPeriod(data.quoteNumberReset, today), quoteNextNumber - 1)
+  await setCounter(
+    tx,
+    'project',
+    counterPeriod(data.projectNumberReset, today),
+    projectNextNumber - 1,
+  )
+  return getSettings(tx)
+}
+
+async function setCounter(tx: Tx, docType: string, period: string, lastValue: number) {
   await tx
     .insert(documentCounters)
-    .values({ docType: 'quote', period, lastValue })
+    .values({ docType, period, lastValue })
     .onConflictDoUpdate({
       target: [documentCounters.tenantId, documentCounters.docType, documentCounters.period],
       set: { lastValue },
     })
-  return getSettings(tx)
 }

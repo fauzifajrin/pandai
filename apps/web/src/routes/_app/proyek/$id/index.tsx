@@ -1,0 +1,396 @@
+import { formatDecimalInput, formatRupiah } from '@fabrikasi/core/money'
+import { todayIn } from '@fabrikasi/core/numbering'
+import type { ProjectStatus } from '@fabrikasi/core/schemas'
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { ArrowRight, Ban, Check, FileText, Pencil, RotateCcw } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Breadcrumb } from '@/components/breadcrumb'
+import { PageHeader } from '@/components/page-header'
+import { TotalsTable } from '@/components/quote-editor'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { client, ok } from '@/lib/api'
+import { daysLate, projectQuery, projectStages, projectStatusMeta } from '@/lib/projects'
+import {
+  formatDate,
+  formatRelative,
+  formatTimestamp,
+  quoteStatusMeta,
+  taxModeLabel,
+} from '@/lib/quotes'
+import { cn } from '@/lib/utils'
+
+export const Route = createFileRoute('/_app/proyek/$id/')({
+  loader: ({ context: { queryClient }, params }) =>
+    queryClient.ensureQueryData(projectQuery(params.id)),
+  component: ProjectDetailPage,
+})
+
+function ProjectDetailPage() {
+  const { id } = Route.useParams()
+  const { data: project } = useSuspenseQuery(projectQuery(id))
+  const queryClient = useQueryClient()
+  const today = todayIn()
+  const meta = projectStatusMeta[project.status]
+  const late = daysLate(project, today)
+
+  const move = useMutation({
+    mutationFn: async (json: { status: ProjectStatus; note?: string | null }) =>
+      (await ok(client.api.projects[':id'].status.$post({ param: { id }, json }))).json(),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(projectQuery(id).queryKey, updated)
+      await queryClient.invalidateQueries({ queryKey: ['projects', 'list'] })
+    },
+  })
+
+  const stageIndex = projectStages.indexOf(project.status as (typeof projectStages)[number])
+  const next = stageIndex >= 0 ? projectStages[stageIndex + 1] : undefined
+  const cancelled = project.status === 'cancelled'
+
+  function goTo(status: ProjectStatus) {
+    if (status === project.status || move.isPending) return
+    const label = projectStatusMeta[status].label
+    if (!window.confirm(`Pindahkan proyek ke tahap ${label}?`)) return
+    move.mutate({ status })
+  }
+
+  function cancel() {
+    const reason = window.prompt('Batalkan proyek ini? Tulis alasannya (opsional).', '')
+    if (reason === null) return
+    move.mutate({ status: 'cancelled', note: reason })
+  }
+
+  function reopen() {
+    const before =
+      project.activities.find((a) => a.toStatus === 'cancelled')?.fromStatus ?? 'preparation'
+    if (!window.confirm(`Aktifkan lagi proyek ini di tahap ${projectStatusMeta[before].label}?`))
+      return
+    move.mutate({ status: before })
+  }
+
+  const actions: ReactNode[] = []
+  if (!cancelled && project.status !== 'closed') {
+    actions.push(
+      <Button key="cancel" variant="ghost" disabled={move.isPending} onClick={cancel}>
+        <Ban aria-hidden="true" />
+        Batalkan
+      </Button>,
+    )
+  }
+  actions.push(
+    <Link key="edit" to="/proyek/$id/edit" params={{ id }} className={buttonVariants()}>
+      <Pencil aria-hidden="true" />
+      Ubah
+    </Link>,
+  )
+  if (cancelled) {
+    actions.push(
+      <Button key="reopen" variant="primary" disabled={move.isPending} onClick={reopen}>
+        <RotateCcw aria-hidden="true" />
+        Aktifkan lagi
+      </Button>,
+    )
+  } else if (next) {
+    actions.push(
+      <Button key="next" variant="primary" disabled={move.isPending} onClick={() => goTo(next)}>
+        Lanjut ke {projectStatusMeta[next].label}
+        <ArrowRight aria-hidden="true" />
+      </Button>,
+    )
+  }
+
+  const { customer } = project
+
+  return (
+    <>
+      <Breadcrumb items={[{ label: 'Proyek', to: '/proyek' }, { label: project.number }]} />
+      <PageHeader
+        title={project.name}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <Badge tone={meta.tone}>{meta.label}</Badge>
+            <span className="tabular-nums">{project.number}</span>
+            <span>{customer.name}</span>
+          </span>
+        }
+        actions={actions}
+      />
+
+      {move.error ? (
+        <p role="alert" className="mb-4 rounded-lg bg-err-bg px-4 py-3 text-sm text-err">
+          {move.error.message}
+        </p>
+      ) : null}
+
+      {cancelled ? (
+        <p className="mb-5 rounded-lg bg-err-bg px-4 py-3 text-sm text-err">
+          Proyek ini dibatalkan {formatTimestamp(project.statusChangedAt)}.
+          {project.activities[0]?.toStatus === 'cancelled' && project.activities[0].note
+            ? ` Alasan: ${project.activities[0].note}`
+            : ''}
+        </p>
+      ) : (
+        <StageTrack current={project.status} pending={move.isPending} onSelect={goTo} />
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle>Nilai kontrak</CardTitle>
+              <span className="text-[13px] text-muted-foreground">
+                {taxModeLabel[project.taxMode]}
+              </span>
+            </CardHeader>
+            <div className="px-5 py-4">
+              <TotalsTable
+                totals={{ ...project, subtotal: project.contractValue }}
+                taxMode={project.taxMode}
+                taxRate={project.taxRate}
+                subtotalLabel="Nilai kontrak"
+              />
+            </div>
+            <TermsTable terms={project.terms} />
+          </Card>
+
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle>Dokumen</CardTitle>
+            </CardHeader>
+            <ul className="divide-y divide-divider">
+              {project.quote ? (
+                <li>
+                  <Link
+                    to="/penawaran/$id"
+                    params={{ id: project.quote.id }}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-subtle"
+                  >
+                    <FileText className="size-4 text-faint" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 basis-48">
+                      <span className="block text-sm font-medium tabular-nums">
+                        Penawaran {project.quote.number}
+                      </span>
+                      <span className="block truncate text-xs text-faint">
+                        {project.quote.subject} · {formatDate(project.quote.issueDate)}
+                      </span>
+                    </span>
+                    <QuoteBadge quote={project.quote} today={today} />
+                    <span className="text-sm tabular-nums">
+                      {formatRupiah(project.quote.total)}
+                    </span>
+                  </Link>
+                </li>
+              ) : null}
+              <li className="px-5 py-3 text-[13px] text-faint">
+                Surat jalan, BAST, invoice dan pembayaran proyek ini akan tampil di sini.
+              </li>
+            </ul>
+          </Card>
+        </div>
+
+        <aside className="flex flex-col gap-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>Detail</CardTitle>
+            </CardHeader>
+            <dl className="grid gap-3 px-5 py-4 text-sm">
+              <Field label="Pelanggan">
+                <div className="font-medium text-foreground">{customer.name}</div>
+                {customer.address ? (
+                  <div className="whitespace-pre-line">{customer.address}</div>
+                ) : null}
+                {customer.phone ? <div>{customer.phone}</div> : null}
+              </Field>
+              {project.location ? (
+                <Field label="Lokasi pekerjaan">
+                  <div className="whitespace-pre-line">{project.location}</div>
+                </Field>
+              ) : null}
+              {project.poNumber || project.poDate ? (
+                <Field label="PO / SPK">
+                  {project.poNumber ?? '—'}
+                  {project.poDate ? ` · ${formatDate(project.poDate)}` : ''}
+                </Field>
+              ) : null}
+              <Field label="Mulai">{project.startDate ? formatDate(project.startDate) : '—'}</Field>
+              <Field label="Target selesai">
+                {project.targetDate ? (
+                  <span className={cn(late > 0 && 'font-medium text-err')}>
+                    {formatDate(project.targetDate)}
+                    {late > 0 ? ` · lewat ${late} hari` : ''}
+                  </span>
+                ) : (
+                  '—'
+                )}
+              </Field>
+            </dl>
+          </Card>
+
+          {project.notes ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Catatan internal</CardTitle>
+              </CardHeader>
+              <p className="px-5 py-4 text-sm whitespace-pre-line text-muted-foreground">
+                {project.notes}
+              </p>
+            </Card>
+          ) : null}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Riwayat</CardTitle>
+            </CardHeader>
+            <ol className="grid gap-4 px-5 py-4">
+              {project.activities.map((a) => (
+                <li key={a.id} className="relative pl-5 text-[13px]">
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 left-0 size-2 rounded-full bg-primary/60"
+                  />
+                  <div className="font-medium text-foreground">
+                    {a.kind === 'created'
+                      ? 'Proyek dibuat'
+                      : `${a.toStatus ? projectStatusMeta[a.toStatus].label : ''}`}
+                    {a.kind === 'status' && a.fromStatus ? (
+                      <span className="font-normal text-faint">
+                        {' '}
+                        dari {projectStatusMeta[a.fromStatus].label}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="text-faint">
+                    {a.actorName} ·{' '}
+                    <time dateTime={a.createdAt} title={formatTimestamp(a.createdAt)}>
+                      {formatRelative(a.createdAt)}
+                    </time>
+                  </div>
+                  {a.note ? (
+                    <p className="mt-1 whitespace-pre-line text-muted-foreground">{a.note}</p>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </aside>
+      </div>
+    </>
+  )
+}
+
+/** The six working stages; each one can be picked to move the project there. */
+function StageTrack({
+  current,
+  pending,
+  onSelect,
+}: {
+  current: ProjectStatus
+  pending: boolean
+  onSelect: (status: ProjectStatus) => void
+}) {
+  const index = projectStages.indexOf(current as (typeof projectStages)[number])
+  return (
+    <Card className="mb-5 px-3 py-3 sm:px-4">
+      <p className="mb-2 px-1 text-[13px] text-muted-foreground sm:hidden">
+        Tahap {index + 1} dari {projectStages.length}:{' '}
+        <span className="font-medium text-foreground">{projectStatusMeta[current].label}</span>
+      </p>
+      <ol className="grid grid-cols-6 gap-1.5">
+        {projectStages.map((stage, i) => {
+          const done = i < index
+          const active = i === index
+          return (
+            <li key={stage}>
+              <button
+                type="button"
+                disabled={pending || active}
+                aria-current={active ? 'step' : undefined}
+                title={active ? undefined : `Pindah ke ${projectStatusMeta[stage].label}`}
+                onClick={() => onSelect(stage)}
+                className="group flex w-full cursor-pointer flex-col gap-1.5 rounded-md px-1 py-1 text-left disabled:cursor-default enabled:hover:bg-hover"
+              >
+                <span
+                  className={cn(
+                    'h-1.5 w-full rounded-full',
+                    done || active ? 'bg-primary' : 'bg-divider',
+                    active && 'ring-2 ring-primary/25',
+                  )}
+                />
+                <span
+                  className={cn(
+                    'hidden items-center gap-1 truncate text-xs sm:flex',
+                    active ? 'font-semibold text-foreground' : 'text-muted-foreground',
+                  )}
+                >
+                  {done ? (
+                    <Check className="size-3 shrink-0 text-primary" aria-hidden="true" />
+                  ) : null}
+                  {projectStatusMeta[stage].label}
+                </span>
+                <span className="sr-only sm:hidden">{projectStatusMeta[stage].label}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </Card>
+  )
+}
+
+function TermsTable({
+  terms,
+}: {
+  terms: { id: string; label: string; percent: string; note: string | null; amount: string }[]
+}) {
+  if (terms.length === 0) {
+    return (
+      <p className="border-t border-divider px-5 py-4 text-[13px] text-muted-foreground">
+        Belum ada jadwal termin. Atur lewat tombol Ubah.
+      </p>
+    )
+  }
+  return (
+    <div className="border-t border-divider">
+      <h3 className="px-5 pt-4 pb-2 text-[13px] font-semibold">Termin pembayaran</h3>
+      <ol className="divide-y divide-divider">
+        {terms.map((t, i) => (
+          <li key={t.id} className="flex items-baseline gap-3 px-5 py-2.5 text-sm">
+            <span className="w-5 text-faint tabular-nums">{i + 1}</span>
+            <span className="min-w-0 flex-1">
+              <span className="font-medium">{t.label}</span>{' '}
+              <span className="text-muted-foreground tabular-nums">
+                {formatDecimalInput(t.percent)}%
+              </span>
+              {t.note ? <span className="block truncate text-xs text-faint">{t.note}</span> : null}
+            </span>
+            <span className="font-medium whitespace-nowrap tabular-nums">
+              {formatRupiah(t.amount)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function QuoteBadge({
+  quote,
+  today,
+}: {
+  quote: { status: Parameters<typeof quoteStatusMeta>[0]; validUntil: string }
+  today: string
+}) {
+  const meta = quoteStatusMeta(quote.status, quote.validUntil, today)
+  return <Badge tone={meta.tone}>{meta.label}</Badge>
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-faint">{label}</dt>
+      <dd className="mt-0.5 text-muted-foreground">{children}</dd>
+    </div>
+  )
+}

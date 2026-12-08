@@ -347,15 +347,17 @@ export function TotalsTable({
   totals,
   taxMode,
   taxRate,
+  subtotalLabel = 'Subtotal',
 }: {
   totals: { subtotal: string; taxBase: string; tax: string; total: string }
   taxMode: (typeof taxModes)[number]
   taxRate: string
+  subtotalLabel?: string
 }) {
   const rate = formatDecimalInput(taxRate)
   return (
     <dl className="ml-auto grid w-full max-w-[360px] grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm tabular-nums">
-      <dt className="text-muted-foreground">Subtotal</dt>
+      <dt className="text-muted-foreground">{subtotalLabel}</dt>
       <dd className="text-right">{formatRupiah(totals.subtotal)}</dd>
       {taxMode === 'ppn_dpp_nilai_lain' ? (
         <>

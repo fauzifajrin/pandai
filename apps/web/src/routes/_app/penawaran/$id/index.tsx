@@ -3,10 +3,12 @@ import type { QuoteAction } from '@fabrikasi/core/schemas'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import {
+  ArrowRight,
   Check,
   CopyPlus,
   ExternalLink,
   Eye,
+  FolderKanban,
   Link2,
   MessageCircle,
   Pencil,
@@ -127,6 +129,31 @@ function QuoteDetailPage() {
       </Button>,
     )
   }
+  if (quote.status === 'accepted') {
+    actions.push(
+      quote.project ? (
+        <Link
+          key="project"
+          to="/proyek/$id"
+          params={{ id: quote.project.id }}
+          className={buttonVariants()}
+        >
+          <FolderKanban aria-hidden="true" />
+          Lihat proyek
+        </Link>
+      ) : (
+        <Link
+          key="project"
+          to="/proyek/baru"
+          search={{ quote: id }}
+          className={buttonVariants({ variant: 'primary' })}
+        >
+          Jadikan proyek
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      ),
+    )
+  }
   if (quote.status === 'rejected') {
     actions.push(
       <Button key="revise" variant="primary" disabled={pending} onClick={() => revise.mutate()}>
@@ -232,6 +259,17 @@ function QuoteDetailPage() {
               <Field label="Tanggal">{formatDate(quote.issueDate)}</Field>
               <Field label="Berlaku s.d.">{formatDate(quote.validUntil)}</Field>
               {quote.paymentTerms ? <Field label="Pembayaran">{quote.paymentTerms}</Field> : null}
+              {quote.project ? (
+                <Field label="Proyek">
+                  <Link
+                    to="/proyek/$id"
+                    params={{ id: quote.project.id }}
+                    className="font-medium text-accent-foreground tabular-nums hover:underline"
+                  >
+                    {quote.project.number}
+                  </Link>
+                </Field>
+              ) : null}
               {quote.customerViewedAt ? (
                 <Field label="Dibuka pelanggan">{formatTimestamp(quote.customerViewedAt)}</Field>
               ) : null}

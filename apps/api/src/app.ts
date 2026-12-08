@@ -8,6 +8,7 @@ import { auth } from './auth'
 import { env } from './env'
 import { customers } from './routes/customers'
 import { notifications } from './routes/notifications'
+import { projects } from './routes/projects'
 import { publicQuotes } from './routes/public'
 import { quotes } from './routes/quotes'
 import { settings } from './routes/settings'
@@ -25,6 +26,7 @@ const routes = app
   .get('/api/health', (c) => c.json({ ok: true }))
   .route('/api/customers', customers)
   .route('/api/quotes', quotes)
+  .route('/api/projects', projects)
   .route('/api/settings', settings)
   .route('/api/team', team)
   .route('/api/invitations', invitations)

@@ -1,7 +1,15 @@
 // Input schemas shared by the API (validation) and the web app (forms).
 // Browser-safe: no database imports.
 import { z } from 'zod'
-import { exceeds, isNegative, isPositive, lineAmount, parseDecimalInput } from './money'
+import {
+  exceeds,
+  isEqual,
+  isNegative,
+  isPositive,
+  lineAmount,
+  parseDecimalInput,
+  sumDecimals,
+} from './money'
 import { numberFormatProblem, numberResets } from './numbering'
 
 const optionalText = (max: number) =>
@@ -11,6 +19,12 @@ const optionalText = (max: number) =>
     .max(max)
     .transform((v) => (v === '' ? null : v))
     .nullish()
+
+/** An optional date (YYYY-MM-DD); empty → null. */
+const optionalDate = z
+  .union([z.literal(''), z.iso.date('Tanggal tidak valid')])
+  .transform((v) => (v === '' ? null : v))
+  .nullish()
 
 /** A non-negative decimal typed as text ("1.250.000", "2,5"). Empty → `empty` when given. */
 const decimal = (empty?: string) =>
@@ -154,11 +168,84 @@ export const documentSettingsInput = z
     quoteValidityDays: wholeNumber(1, 365),
     quoteTerms: blankText(5000),
     taxMode: z.enum(taxModes),
+    projectNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
+    projectNumberReset: z.enum(numberResets),
+    projectNextNumber: wholeNumber(1, 99_999_999),
   })
   .superRefine((s, ctx) => {
-    const problem = numberFormatProblem(s.quoteNumberFormat, s.quoteNumberReset)
-    if (problem) ctx.addIssue({ code: 'custom', path: ['quoteNumberFormat'], message: problem })
+    const quote = numberFormatProblem(s.quoteNumberFormat, s.quoteNumberReset)
+    if (quote) ctx.addIssue({ code: 'custom', path: ['quoteNumberFormat'], message: quote })
+    const project = numberFormatProblem(s.projectNumberFormat, s.projectNumberReset)
+    if (project) ctx.addIssue({ code: 'custom', path: ['projectNumberFormat'], message: project })
   })
 
 export type DocumentSettingsInput = z.input<typeof documentSettingsInput>
 export type DocumentSettings = z.output<typeof documentSettingsInput>
+
+export const projectStatuses = [
+  'preparation',
+  'fabrication',
+  'delivery',
+  'completed',
+  'retention',
+  'closed',
+  'cancelled',
+] as const
+export type ProjectStatus = (typeof projectStatuses)[number]
+
+/** List tabs: running work, finished (incl. retention), closed or cancelled, everything. */
+export const projectViews = ['active', 'done', 'closed', 'all'] as const
+export type ProjectView = (typeof projectViews)[number]
+export const projectListQuery = z.object({ view: z.enum(projectViews).default('active') })
+
+export const projectTermInput = z.object({
+  label: z.string().trim().min(1, 'Nama termin wajib diisi').max(80),
+  percent: decimal()
+    .refine(isPositive, 'Harus lebih dari 0')
+    .refine((v) => !exceeds(v, 100), 'Maksimal 100'),
+  note: optionalText(200),
+})
+
+export const projectInput = z
+  .object({
+    /** The accepted quote to start from. Only read when the project is created. */
+    quoteId: z.uuid().nullish(),
+    name: z.string().trim().min(1, 'Nama proyek wajib diisi').max(300),
+    customerId: z.uuid('Pilih pelanggan'),
+    location: optionalText(500),
+    poNumber: optionalText(100),
+    poDate: optionalDate,
+    startDate: optionalDate,
+    targetDate: optionalDate,
+    /** Before PPN. */
+    contractValue: decimal(),
+    taxMode: z.enum(taxModes),
+    terms: z.array(projectTermInput).max(12, 'Maksimal 12 termin'),
+    notes: optionalText(5000),
+  })
+  .superRefine((p, ctx) => {
+    if (p.startDate && p.targetDate && p.targetDate < p.startDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['targetDate'],
+        message: 'Tidak boleh sebelum tanggal mulai',
+      })
+    }
+    const total = sumDecimals(p.terms.map((t) => t.percent))
+    if (p.terms.length > 0 && !isEqual(total, 100)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['terms'],
+        message: `Total termin harus 100% (sekarang ${total.replace('.', ',')}%)`,
+      })
+    }
+  })
+
+export type ProjectInput = z.input<typeof projectInput>
+export type ProjectData = z.output<typeof projectInput>
+
+export const projectStatusInput = z.object({
+  status: z.enum(projectStatuses),
+  note: optionalText(500),
+})
+export type ProjectStatusChange = z.output<typeof projectStatusInput>
