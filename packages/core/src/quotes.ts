@@ -1,0 +1,271 @@
+import type { Tx } from '@fabrikasi/db'
+import { schema } from '@fabrikasi/db'
+import { desc, eq, max, ne, sql } from 'drizzle-orm'
+import { DomainError } from './errors'
+import { calculateTotals, lineAmount } from './money'
+import { addDays, formatDocumentNumber, quoteNumber, todayIn } from './numbering'
+import type { QuoteAction, QuoteData } from './schemas'
+import { getTenantSettings, nextSequence } from './settings'
+
+const { customers, quoteItems, quotes } = schema
+
+type QuoteStatus = (typeof quotes.$inferSelect)['status']
+
+/** Allowed status changes. Anything else is refused. */
+const transitions: Record<QuoteAction, { from: QuoteStatus[]; to: QuoteStatus }> = {
+  send: { from: ['draft'], to: 'sent' },
+  accept: { from: ['sent'], to: 'accepted' },
+  reject: { from: ['sent'], to: 'rejected' },
+  cancel: { from: ['draft', 'sent'], to: 'cancelled' },
+}
+
+const statusLabel: Record<QuoteStatus, string> = {
+  draft: 'draft',
+  sent: 'terkirim',
+  accepted: 'disetujui',
+  rejected: 'ditolak',
+  cancelled: 'dibatalkan',
+  superseded: 'sudah direvisi',
+}
+
+const actionLabel: Record<QuoteAction, string> = {
+  send: 'dikirim',
+  accept: 'disetujui',
+  reject: 'ditolak',
+  cancel: 'dibatalkan',
+}
+
+/** A sent or rejected quote can be revised; the revision starts as a draft. */
+const revisable: QuoteStatus[] = ['sent', 'rejected']
+
+export async function listQuotes(tx: Tx, filter: { status?: QuoteStatus } = {}) {
+  const rows = await tx
+    .select({
+      id: quotes.id,
+      baseNumber: quotes.baseNumber,
+      revision: quotes.revision,
+      status: quotes.status,
+      subject: quotes.subject,
+      customerName: sql<string>`${quotes.customerSnapshot}->>'name'`,
+      issueDate: quotes.issueDate,
+      validUntil: quotes.validUntil,
+      total: quotes.total,
+    })
+    .from(quotes)
+    .where(filter.status ? eq(quotes.status, filter.status) : ne(quotes.status, 'superseded'))
+    .orderBy(desc(quotes.issueDate), desc(quotes.createdAt))
+  return rows.map(({ baseNumber, revision, ...row }) => ({
+    ...row,
+    revision,
+    number: quoteNumber(baseNumber, revision),
+  }))
+}
+
+export async function getQuote(tx: Tx, id: string) {
+  const [quote] = await tx.select().from(quotes).where(eq(quotes.id, id))
+  if (!quote) throw new DomainError('not_found', 'Penawaran tidak ditemukan')
+
+  const [items, revisions] = await Promise.all([
+    tx.select().from(quoteItems).where(eq(quoteItems.quoteId, id)).orderBy(quoteItems.position),
+    tx
+      .select({
+        id: quotes.id,
+        revision: quotes.revision,
+        status: quotes.status,
+        createdAt: quotes.createdAt,
+      })
+      .from(quotes)
+      .where(eq(quotes.baseNumber, quote.baseNumber))
+      .orderBy(desc(quotes.revision)),
+  ])
+
+  return {
+    ...quote,
+    number: quoteNumber(quote.baseNumber, quote.revision),
+    items,
+    revisions: revisions.map((r) => ({ ...r, number: quoteNumber(quote.baseNumber, r.revision) })),
+  }
+}
+
+export async function createQuote(tx: Tx, data: QuoteData, { userId }: { userId: string }) {
+  const settings = await getTenantSettings(tx)
+  const customerSnapshot = await loadCustomerSnapshot(tx, data.customerId)
+  const seq = await nextSequence(tx, 'quote')
+  const baseNumber = formatDocumentNumber(settings.quoteNumberFormat, {
+    seq,
+    date: data.issueDate,
+    code: settings.documentCode,
+  })
+
+  const { items, ...fields } = data
+  const totals = calculateTotals(items, { mode: data.taxMode, rate: settings.taxRate })
+  const [quote] = await tx
+    .insert(quotes)
+    .values({
+      ...fields,
+      ...totalsColumns(totals),
+      baseNumber,
+      customerSnapshot,
+      taxRate: settings.taxRate,
+      createdBy: userId,
+    })
+    .returning({ id: quotes.id })
+  if (!quote) throw new Error('createQuote: insert returned no row')
+
+  await insertItems(tx, quote.id, items)
+  return getQuote(tx, quote.id)
+}
+
+/** Replaces a draft's fields and items. Sent quotes are immutable; revise them instead. */
+export async function updateQuote(tx: Tx, id: string, data: QuoteData) {
+  const quote = await lockQuote(tx, id)
+  if (quote.status !== 'draft') {
+    throw new DomainError(
+      'invalid_state',
+      'Hanya draft yang bisa diubah. Buat revisi untuk mengubah.',
+    )
+  }
+
+  const customerSnapshot = await loadCustomerSnapshot(tx, data.customerId)
+  const { items, ...fields } = data
+  const totals = calculateTotals(items, { mode: data.taxMode, rate: quote.taxRate })
+  await tx
+    .update(quotes)
+    .set({ ...fields, ...totalsColumns(totals), customerSnapshot })
+    .where(eq(quotes.id, id))
+  await tx.delete(quoteItems).where(eq(quoteItems.quoteId, id))
+  await insertItems(tx, id, items)
+  return getQuote(tx, id)
+}
+
+export async function transitionQuote(tx: Tx, id: string, action: QuoteAction) {
+  const quote = await lockQuote(tx, id)
+  const rule = transitions[action]
+  if (!rule.from.includes(quote.status)) {
+    throw new DomainError(
+      'invalid_state',
+      `Penawaran ${statusLabel[quote.status]} tidak bisa ${actionLabel[action]}`,
+    )
+  }
+
+  const now = new Date()
+  await tx
+    .update(quotes)
+    .set({
+      status: rule.to,
+      ...(action === 'send' ? { sentAt: now } : {}),
+      ...(action === 'accept' || action === 'reject' ? { decidedAt: now } : {}),
+    })
+    .where(eq(quotes.id, id))
+  return getQuote(tx, id)
+}
+
+/**
+ * New revision with the same base number: a draft copy dated today. The old one
+ * becomes `superseded` and stays in the history.
+ */
+export async function reviseQuote(tx: Tx, id: string, { userId }: { userId: string }) {
+  const quote = await lockQuote(tx, id)
+  if (!revisable.includes(quote.status)) {
+    throw new DomainError(
+      'invalid_state',
+      'Hanya penawaran terkirim atau ditolak yang bisa direvisi',
+    )
+  }
+
+  const settings = await getTenantSettings(tx)
+  const [latest] = await tx
+    .select({ revision: max(quotes.revision) })
+    .from(quotes)
+    .where(eq(quotes.baseNumber, quote.baseNumber))
+  const issueDate = todayIn()
+
+  const {
+    id: _id,
+    tenantId: _tenantId,
+    createdAt: _createdAt,
+    updatedAt: _updatedAt,
+    sentAt: _sentAt,
+    decidedAt: _decidedAt,
+    ...copy
+  } = quote
+  const [revision] = await tx
+    .insert(quotes)
+    .values({
+      ...copy,
+      revision: (latest?.revision ?? quote.revision) + 1,
+      status: 'draft',
+      issueDate,
+      validUntil: addDays(issueDate, settings.quoteValidityDays),
+      createdBy: userId,
+    })
+    .returning({ id: quotes.id })
+  if (!revision) throw new Error('reviseQuote: insert returned no row')
+
+  const items = await tx.select().from(quoteItems).where(eq(quoteItems.quoteId, id))
+  if (items.length > 0) {
+    await tx.insert(quoteItems).values(
+      items.map(({ id: _itemId, tenantId: _t, quoteId: _q, ...item }) => ({
+        ...item,
+        quoteId: revision.id,
+      })),
+    )
+  }
+  await tx.update(quotes).set({ status: 'superseded' }).where(eq(quotes.id, id))
+  return getQuote(tx, revision.id)
+}
+
+/** Defaults for a new quote form. */
+export async function quoteDefaults(tx: Tx) {
+  const settings = await getTenantSettings(tx)
+  const issueDate = todayIn()
+  return {
+    issueDate,
+    validUntil: addDays(issueDate, settings.quoteValidityDays),
+    terms: settings.quoteTerms,
+    taxMode: settings.taxMode,
+    taxRate: settings.taxRate,
+  }
+}
+
+async function lockQuote(tx: Tx, id: string) {
+  const [quote] = await tx.select().from(quotes).where(eq(quotes.id, id)).for('update')
+  if (!quote) throw new DomainError('not_found', 'Penawaran tidak ditemukan')
+  return quote
+}
+
+async function loadCustomerSnapshot(tx: Tx, customerId: string) {
+  const [customer] = await tx
+    .select({
+      name: customers.name,
+      phone: customers.phone,
+      email: customers.email,
+      address: customers.address,
+      npwp: customers.npwp,
+    })
+    .from(customers)
+    .where(eq(customers.id, customerId))
+  if (!customer) throw new DomainError('invalid_input', 'Customer tidak ditemukan')
+  return customer
+}
+
+async function insertItems(tx: Tx, quoteId: string, items: QuoteData['items']) {
+  await tx.insert(quoteItems).values(
+    items.map((item, index) => ({
+      ...item,
+      quoteId,
+      position: index + 1,
+      amount: lineAmount(item),
+    })),
+  )
+}
+
+function totalsColumns(totals: ReturnType<typeof calculateTotals>) {
+  return {
+    subtotal: totals.subtotal,
+    discount: totals.discount,
+    taxBase: totals.taxBase,
+    tax: totals.tax,
+    total: totals.total,
+  }
+}

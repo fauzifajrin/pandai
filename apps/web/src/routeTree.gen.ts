@@ -14,6 +14,10 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppPelangganRouteImport } from './routes/_app/pelanggan'
+import { Route as AppPenawaranIndexRouteImport } from './routes/_app/penawaran/index'
+import { Route as AppPenawaranBaruRouteImport } from './routes/_app/penawaran/baru'
+import { Route as AppPenawaranIdIndexRouteImport } from './routes/_app/penawaran/$id/index'
+import { Route as AppPenawaranIdEditRouteImport } from './routes/_app/penawaran/$id/edit'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -39,18 +43,46 @@ const AppPelangganRoute = AppPelangganRouteImport.update({
   path: '/pelanggan',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPenawaranIndexRoute = AppPenawaranIndexRouteImport.update({
+  id: '/penawaran/',
+  path: '/penawaran/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPenawaranBaruRoute = AppPenawaranBaruRouteImport.update({
+  id: '/penawaran/baru',
+  path: '/penawaran/baru',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPenawaranIdIndexRoute = AppPenawaranIdIndexRouteImport.update({
+  id: '/penawaran/$id/',
+  path: '/penawaran/$id/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPenawaranIdEditRoute = AppPenawaranIdEditRouteImport.update({
+  id: '/penawaran/$id/edit',
+  path: '/penawaran/$id/edit',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/pelanggan': typeof AppPelangganRoute
+  '/penawaran/baru': typeof AppPenawaranBaruRoute
+  '/penawaran/': typeof AppPenawaranIndexRoute
+  '/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
+  '/penawaran/$id/': typeof AppPenawaranIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/pelanggan': typeof AppPelangganRoute
   '/': typeof AppIndexRoute
+  '/penawaran/baru': typeof AppPenawaranBaruRoute
+  '/penawaran': typeof AppPenawaranIndexRoute
+  '/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
+  '/penawaran/$id': typeof AppPenawaranIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,12 +91,32 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/_app/pelanggan': typeof AppPelangganRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/penawaran/baru': typeof AppPenawaranBaruRoute
+  '/_app/penawaran/': typeof AppPenawaranIndexRoute
+  '/_app/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
+  '/_app/penawaran/$id/': typeof AppPenawaranIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/onboarding' | '/pelanggan'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/onboarding'
+    | '/pelanggan'
+    | '/penawaran/baru'
+    | '/penawaran/'
+    | '/penawaran/$id/edit'
+    | '/penawaran/$id/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/onboarding' | '/pelanggan' | '/'
+  to:
+    | '/login'
+    | '/onboarding'
+    | '/pelanggan'
+    | '/'
+    | '/penawaran/baru'
+    | '/penawaran'
+    | '/penawaran/$id/edit'
+    | '/penawaran/$id'
   id:
     | '__root__'
     | '/_app'
@@ -72,6 +124,10 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/_app/pelanggan'
     | '/_app/'
+    | '/_app/penawaran/baru'
+    | '/_app/penawaran/'
+    | '/_app/penawaran/$id/edit'
+    | '/_app/penawaran/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -117,17 +173,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPelangganRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/penawaran/': {
+      id: '/_app/penawaran/'
+      path: '/penawaran'
+      fullPath: '/penawaran/'
+      preLoaderRoute: typeof AppPenawaranIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/penawaran/baru': {
+      id: '/_app/penawaran/baru'
+      path: '/penawaran/baru'
+      fullPath: '/penawaran/baru'
+      preLoaderRoute: typeof AppPenawaranBaruRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/penawaran/$id/': {
+      id: '/_app/penawaran/$id/'
+      path: '/penawaran/$id'
+      fullPath: '/penawaran/$id/'
+      preLoaderRoute: typeof AppPenawaranIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/penawaran/$id/edit': {
+      id: '/_app/penawaran/$id/edit'
+      path: '/penawaran/$id/edit'
+      fullPath: '/penawaran/$id/edit'
+      preLoaderRoute: typeof AppPenawaranIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppPelangganRoute: typeof AppPelangganRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppPenawaranBaruRoute: typeof AppPenawaranBaruRoute
+  AppPenawaranIndexRoute: typeof AppPenawaranIndexRoute
+  AppPenawaranIdEditRoute: typeof AppPenawaranIdEditRoute
+  AppPenawaranIdIndexRoute: typeof AppPenawaranIdIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppPelangganRoute: AppPelangganRoute,
   AppIndexRoute: AppIndexRoute,
+  AppPenawaranBaruRoute: AppPenawaranBaruRoute,
+  AppPenawaranIndexRoute: AppPenawaranIndexRoute,
+  AppPenawaranIdEditRoute: AppPenawaranIdEditRoute,
+  AppPenawaranIdIndexRoute: AppPenawaranIdIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

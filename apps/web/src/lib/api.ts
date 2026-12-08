@@ -13,9 +13,18 @@ export class ApiError extends Error {
   }
 }
 
-/** Throws on non-2xx so TanStack Query treats it as an error. */
-export async function ok<T extends Response>(res: T | Promise<T>) {
+/**
+ * Throws on non-2xx, with the server's message when it sent one. The result is
+ * narrowed to the success responses, so `.json()` is typed as the success body.
+ */
+export async function ok<T extends Response>(
+  res: T | Promise<T>,
+): Promise<Exclude<T, { ok: false }>> {
   const r = await res
-  if (!r.ok) throw new ApiError(r.status, `${r.status} ${r.statusText}`)
-  return r
+  if (r.ok) return r as Exclude<T, { ok: false }>
+  const body = (await r
+    .clone()
+    .json()
+    .catch(() => null)) as { message?: string } | null
+  throw new ApiError(r.status, body?.message ?? `Permintaan gagal (${r.status})`)
 }

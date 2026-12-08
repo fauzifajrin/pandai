@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schemas": "./src/schemas.ts",
-    "./money": "./src/money.ts"
+    "./money": "./src/money.ts",
+    "./numbering": "./src/numbering.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
