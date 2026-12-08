@@ -12,7 +12,7 @@ import { Field, FormActions } from '@/components/form-field'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
 import { client, ok } from '@/lib/api'
-import { authClient } from '@/lib/auth'
+import { meQuery } from '@/lib/me'
 import { settingsQuery } from '@/lib/settings'
 
 export const Route = createFileRoute('/_app/pengaturan/')({
@@ -35,7 +35,7 @@ function CompanyProfilePage() {
       queryClient.setQueryData(settingsQuery.queryKey, saved)
       form.reset({ ...saved.company, pkpDate: saved.company.pkpDate ?? '' })
       // The company name is the organization name shown in the sidebar.
-      authClient.$store.notify('$activeOrgSignal')
+      queryClient.invalidateQueries({ queryKey: meQuery.queryKey })
     },
   })
 

@@ -19,6 +19,7 @@ import { invoices } from './routes/invoices'
 import { me } from './routes/me'
 import { notifications } from './routes/notifications'
 import { onboarding } from './routes/onboarding'
+import { platform } from './routes/platform'
 import { projects } from './routes/projects'
 import { publicQuotes } from './routes/public'
 import { quotes } from './routes/quotes'
@@ -63,6 +64,7 @@ const routes = app
   .route('/api/audit', audit)
   .route('/api/billing', billing)
   .route('/api/webhooks', paymentWebhooks)
+  .route('/api/platform', platform)
   .route('/api/public/quotes', publicQuotes)
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))

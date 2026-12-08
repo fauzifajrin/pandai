@@ -2,7 +2,7 @@ import { formatRupiah } from '@fabrikasi/core/money'
 import { infiniteQueryOptions } from '@tanstack/react-query'
 import type { InferResponseType } from 'hono/client'
 import { client, ok } from './api'
-import { formatDate } from './quotes'
+import { formatDate, formatTimestamp } from './quotes'
 
 export type AuditPage = InferResponseType<typeof client.api.audit.$get, 200>
 export type AuditRow = AuditPage['rows'][number]
@@ -53,6 +53,7 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage }> =
   invitation: { label: 'Undangan' },
   subscriptions: { label: 'Langganan' },
   subscription_invoices: { label: 'Tagihan langganan' },
+  support_access: { label: 'Sesi support' },
 }
 
 export const auditActionLabel = { insert: 'membuat', update: 'mengubah', delete: 'menghapus' }
@@ -128,6 +129,19 @@ const fieldLabels: Record<string, string> = {
   section: 'Bagian',
   basis: 'Dihitung',
   unit: 'Satuan',
+  kind: 'Jenis',
+  archived: 'Diarsipkan',
+  position: 'Urutan',
+  opening_balance: 'Saldo awal',
+  plan: 'Paket',
+  cycle: 'Siklus',
+  cancel_at_period_end: 'Berhenti di akhir periode',
+  paid_through: 'Dibayar sampai',
+  trial_ends_on: 'Masa coba sampai',
+  last_reminder: 'Pengingat terakhir',
+  suspend_reason: 'Alasan penangguhan',
+  support_access_until: 'Izin support sampai',
+  until: 'Sampai',
 }
 
 const moneyFields = new Set([
@@ -177,15 +191,15 @@ const valueLabels: Record<string, string> = {
   bisnis: 'Bisnis',
   monthly: 'Bulanan',
   yearly: 'Tahunan',
-  cancel_at_period_end: 'Berhenti di akhir periode',
-  paid_through: 'Dibayar sampai',
-  trial_ends_on: 'Masa coba sampai',
+  cash: 'Tunai',
+  bank: 'Bank',
 }
 
 export const fieldLabel = (key: string) => fieldLabels[key] ?? key.replaceAll('_', ' ')
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const isoDate = /^\d{4}-\d{2}-\d{2}$/
+const isoTimestamp = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/
 
 /** Ids and timestamps say nothing to a person reading the log. */
 export const isHiddenField = (key: string, value: unknown) =>
@@ -198,6 +212,7 @@ export function formatAuditValue(key: string, value: unknown): string {
     const text = String(value)
     if (moneyFields.has(key) && /^-?\d+(\.\d+)?$/.test(text)) return formatRupiah(text)
     if (isoDate.test(text)) return formatDate(text)
+    if (isoTimestamp.test(text)) return formatTimestamp(text)
     if (uuid.test(text)) return 'diubah'
     return valueLabels[text] ?? text
   }

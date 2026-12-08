@@ -134,6 +134,20 @@
       "when": 1796750582293,
       "tag": "0018_billing_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796750796662,
+      "tag": "0019_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796750797270,
+      "tag": "0020_platform_tenants",
+      "breakpoints": true
     }
   ]
 }

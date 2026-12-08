@@ -40,3 +40,13 @@ export function useFeature(feature: PlanFeature) {
   const subscription = useSubscription()
   return subscription ? subscription.features.includes(feature) : true
 }
+
+/** The active tenant's name and head count; refetch `meQuery` after renaming or changing the team. */
+export function useTenant() {
+  return useQuery(meQuery).data?.tenant
+}
+
+/** A platform admin's support visit in this tenant, when that is who is signed in. */
+export function useSupportVisit() {
+  return useQuery(meQuery).data?.support ?? null
+}

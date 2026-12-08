@@ -1,3 +1,4 @@
+import { setSupportAccess } from '@fabrikasi/core'
 import { schema } from '@fabrikasi/db'
 import { zValidator } from '@hono/zod-validator'
 import { and, asc, eq, gt } from 'drizzle-orm'
@@ -5,59 +6,85 @@ import { alias } from 'drizzle-orm/pg-core'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { db } from '../db'
-import { allowed, requireTenant } from '../middleware/tenant'
+import { allowed, requirePermission, requireTenant } from '../middleware/tenant'
 import type { AppEnv } from '../types'
 
-const { invitation, member, organization, user } = schema
+const { invitation, member, organization, subscriptions, user } = schema
 const inviter = alias(user, 'inviter')
 
 /** Members and pending invitations of the active tenant. Changes go through Better Auth. */
-export const team = new Hono<AppEnv>().use(requireTenant).get('/', async (c) => {
-  const tenantId = c.var.tenantId
-  // Sequential: the transaction's single connection runs one query at a time.
-  const [org] = await c.var.tx
-    .select({ name: organization.name })
-    .from(organization)
-    .where(eq(organization.id, tenantId))
-  const members = await c.var.tx
-    .select({
-      id: member.id,
-      userId: member.userId,
-      role: member.role,
-      joinedAt: member.createdAt,
-      name: user.name,
-      email: user.email,
+export const team = new Hono<AppEnv>()
+  .use(requireTenant)
+  .get('/', async (c) => {
+    const tenantId = c.var.tenantId
+    // Sequential: the transaction's single connection runs one query at a time.
+    const [org] = await c.var.tx
+      .select({ name: organization.name })
+      .from(organization)
+      .where(eq(organization.id, tenantId))
+    const members = await c.var.tx
+      .select({
+        id: member.id,
+        userId: member.userId,
+        role: member.role,
+        joinedAt: member.createdAt,
+        name: user.name,
+        email: user.email,
+      })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(eq(member.organizationId, tenantId))
+      .orderBy(asc(member.createdAt))
+    const invitations = await c.var.tx
+      .select({
+        id: invitation.id,
+        email: invitation.email,
+        role: invitation.role,
+        expiresAt: invitation.expiresAt,
+        invitedBy: inviter.name,
+      })
+      .from(invitation)
+      .innerJoin(inviter, eq(inviter.id, invitation.inviterId))
+      .where(
+        and(
+          eq(invitation.organizationId, tenantId),
+          eq(invitation.status, 'pending'),
+          gt(invitation.expiresAt, new Date()),
+        ),
+      )
+      .orderBy(asc(invitation.createdAt))
+    const [sub] = await c.var.tx
+      .select({ until: subscriptions.supportAccessUntil })
+      .from(subscriptions)
+      .where(eq(subscriptions.tenantId, tenantId))
+    const supportUntil = sub?.until && sub.until > new Date() ? sub.until.toISOString() : null
+    return c.json({
+      organizationName: org?.name ?? '',
+      members,
+      invitations,
+      me: c.var.user.id,
+      canManage: allowed(c, 'team.manage'),
+      supportAccessUntil: supportUntil,
+      /** Who is looking: a support visit can't extend its own access. */
+      isSupport: c.var.support !== null,
     })
-    .from(member)
-    .innerJoin(user, eq(user.id, member.userId))
-    .where(eq(member.organizationId, tenantId))
-    .orderBy(asc(member.createdAt))
-  const invitations = await c.var.tx
-    .select({
-      id: invitation.id,
-      email: invitation.email,
-      role: invitation.role,
-      expiresAt: invitation.expiresAt,
-      invitedBy: inviter.name,
-    })
-    .from(invitation)
-    .innerJoin(inviter, eq(inviter.id, invitation.inviterId))
-    .where(
-      and(
-        eq(invitation.organizationId, tenantId),
-        eq(invitation.status, 'pending'),
-        gt(invitation.expiresAt, new Date()),
-      ),
-    )
-    .orderBy(asc(invitation.createdAt))
-  return c.json({
-    organizationName: org?.name ?? '',
-    members,
-    invitations,
-    me: c.var.user.id,
-    canManage: allowed(c, 'team.manage'),
   })
-})
+  // The tenant lets the platform's support team in for a day or a week, or withdraws it.
+  .put(
+    '/support-access',
+    requirePermission('team.manage'),
+    zValidator('json', z.object({ hours: z.union([z.literal(0), z.literal(24), z.literal(168)]) })),
+    async (c) => {
+      if (c.var.support) {
+        return c.json(
+          { error: 'forbidden' as const, message: 'Izin akses support diatur oleh tenant' },
+          403,
+        )
+      }
+      const until = await setSupportAccess(c.var.tx, c.var.tenantId, c.req.valid('json').hours)
+      return c.json({ supportAccessUntil: until?.toISOString() ?? null })
+    },
+  )
 
 /**
  * What an invitation link shows before the invitee signs in. The random id in

@@ -21,9 +21,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
-import { authClient } from '@/lib/auth'
 import { type Billing, billingQuery, exportAllData, type SubscriptionInvoice } from '@/lib/billing'
-import { requireCan } from '@/lib/me'
+import { requireCan, useTenant } from '@/lib/me'
 import { formatDate, formatTimestampDate } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
 
@@ -421,7 +420,7 @@ function History({ invoices }: { invoices: SubscriptionInvoice[] }) {
 
 function Leave({ data }: { data: Billing }) {
   const queryClient = useQueryClient()
-  const { data: org } = authClient.useActiveOrganization()
+  const org = useTenant()
   const toggle = useMutation({
     mutationFn: async (cancel: boolean) =>
       cancel

@@ -8,7 +8,7 @@ import type { AuditQuery } from './schemas'
 const { auditLog } = schema
 
 export interface AuditEntry {
-  actor: { id: string; name: string } | null
+  actor: { id: string; name: string; impersonatorId?: string | null } | null
   action: 'insert' | 'update' | 'delete'
   entity: string
   entityId: string | null
@@ -21,6 +21,7 @@ export async function recordAudit(tx: Tx, entry: AuditEntry) {
   await tx.insert(auditLog).values({
     actorId: entry.actor?.id ?? null,
     actorName: entry.actor?.name ?? null,
+    impersonatorId: entry.actor?.impersonatorId ?? null,
     action: entry.action,
     entity: entry.entity,
     entityId: entry.entityId,

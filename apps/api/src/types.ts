@@ -13,5 +13,7 @@ export type AppEnv = {
     tx: Tx
     /** The tenant's subscription today: plan, phase, read-only. */
     subscription: SubscriptionState
+    /** A platform admin's support visit, when that is who is acting. */
+    support: { endsAt: Date } | null
   }
 }

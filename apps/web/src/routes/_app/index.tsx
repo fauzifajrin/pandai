@@ -17,10 +17,9 @@ import { PlanNotice } from '@/components/plan-notice'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { authClient } from '@/lib/auth'
 import { type Dashboard, dashboardQuery, type ProfitRow } from '@/lib/dashboard'
 import { downloadXlsx } from '@/lib/excel'
-import { useCan, useFeature } from '@/lib/me'
+import { useCan, useFeature, useTenant } from '@/lib/me'
 import { onboardingQuery } from '@/lib/onboarding'
 import { projectStatusMeta } from '@/lib/projects'
 import { formatDate } from '@/lib/quotes'
@@ -32,7 +31,7 @@ export const Route = createFileRoute('/_app/')({
 })
 
 function DashboardPage() {
-  const { data: org } = authClient.useActiveOrganization()
+  const org = useTenant()
   const { data } = useQuery(dashboardQuery)
   const can = useCan()
   const projectProfit = useFeature('projectProfit')

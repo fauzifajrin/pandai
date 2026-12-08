@@ -1,4 +1,4 @@
-import { featureMissing, loadSubscription } from '@fabrikasi/core'
+import { activeSupportSession, featureMissing, loadSubscription } from '@fabrikasi/core'
 import { can, type Permission } from '@fabrikasi/core/permissions'
 import type { PlanFeature } from '@fabrikasi/core/plans'
 import { schema, withTenant } from '@fabrikasi/db'
@@ -38,15 +38,21 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
     .where(
       and(eq(schema.member.organizationId, tenantId), eq(schema.member.userId, result.user.id)),
     )
-  if (!membership) return c.json({ error: 'not_a_member' }, 403)
+  // A platform admin on a support visit the tenant allowed works as an admin.
+  const support = membership
+    ? null
+    : await activeSupportSession(db, {
+        sessionId: result.session.id,
+        tenantId,
+        userId: result.user.id,
+      })
+  if (!membership && !support) return c.json({ error: 'not_a_member' }, 403)
 
   c.set('user', result.user)
   c.set('session', result.session)
   c.set('tenantId', tenantId)
-  c.set(
-    'roles',
-    membership.role.split(',').map((r) => r.trim()),
-  )
+  c.set('support', support)
+  c.set('roles', membership ? membership.role.split(',').map((r) => r.trim()) : ['admin'])
 
   let refused: Response | null = null
   try {
@@ -55,8 +61,22 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
       tenantId,
       async (tx) => {
         c.set('tx', tx)
-        const { state } = await loadSubscription(tx, tenantId)
+        const { subscription, state } = await loadSubscription(tx, tenantId)
         c.set('subscription', state)
+        // The tenant can take its permission back at any time.
+        if (
+          support &&
+          !(subscription.supportAccessUntil && subscription.supportAccessUntil > new Date())
+        ) {
+          refused = c.json(
+            {
+              error: 'not_a_member' as const,
+              message: 'Izin akses support dari tenant sudah berakhir',
+            },
+            403,
+          )
+          return
+        }
         const path = c.req.path
         if (state.phase === 'suspended' && !(reads.has(c.req.method) && openWhenSuspended(path))) {
           refused = c.json(
@@ -83,7 +103,13 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
         // Hono has already turned the error into a response; rethrow to roll back.
         if (c.error) throw c.error
       },
-      { id: result.user.id, name: result.user.name },
+      support
+        ? {
+            id: result.user.id,
+            name: `${result.user.name} (support Fabrikasi)`,
+            impersonatorId: result.user.id,
+          }
+        : { id: result.user.id, name: result.user.name },
     )
   } catch (err) {
     if (err !== c.error) throw err

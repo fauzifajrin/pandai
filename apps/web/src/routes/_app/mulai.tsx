@@ -26,7 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { client, ok } from '@/lib/api'
 import { authClient } from '@/lib/auth'
-import { requireCan } from '@/lib/me'
+import { meQuery, requireCan, useTenant } from '@/lib/me'
 import { type Onboarding, onboardingQuery } from '@/lib/onboarding'
 import { formatTimestamp, quoteLinkUrl, quoteWhatsappText } from '@/lib/quotes'
 import { cn, whatsappUrl } from '@/lib/utils'
@@ -142,6 +142,8 @@ function useSave() {
     queryClient.setQueryData(onboardingQuery.queryKey, next)
     await queryClient.invalidateQueries({ queryKey: ['settings'] })
     await queryClient.invalidateQueries({ queryKey: ['costing'] })
+    // The business name is the tenant name in the sidebar.
+    await queryClient.invalidateQueries({ queryKey: meQuery.queryKey })
   }
 }
 
@@ -175,7 +177,6 @@ function BusinessStep({ data, onSaved }: { data: Onboarding; onSaved: () => void
       (await ok(client.api.onboarding.business.$put({ json }))).json(),
     onSuccess: async (next) => {
       await saved(next)
-      authClient.$store.notify('$activeOrgSignal')
       onSaved()
     },
   })
@@ -377,7 +378,7 @@ function CatalogStep({ data }: { data: Onboarding }) {
 function FirstQuoteStep({ data }: { data: Onboarding }) {
   const quote = data.firstQuote
   const queryClient = useQueryClient()
-  const { data: org } = authClient.useActiveOrganization()
+  const org = useTenant()
   const [phone, setPhone] = useState('')
   const tested = useMutation({
     mutationFn: async () => (await ok(client.api.onboarding['whatsapp-test'].$post())).json(),
