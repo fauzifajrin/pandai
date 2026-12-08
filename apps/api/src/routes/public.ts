@@ -1,10 +1,18 @@
-import { decideQuote, getPublicQuote, quoteDecisionInput, resolveQuoteLink } from '@fabrikasi/core'
+import {
+  decideQuote,
+  getPublicQuote,
+  publicLogo,
+  quoteDecisionInput,
+  resolveQuoteLink,
+} from '@fabrikasi/core'
 import { withTenant } from '@fabrikasi/db'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { db } from '../db'
 import { isMemberRequest } from '../middleware/tenant'
+import { storage } from '../storage'
+import { fileResponse } from './files'
 
 const tokenParam = zValidator('param', z.object({ token: z.string().max(128) }))
 
@@ -23,6 +31,14 @@ export const publicQuotes = new Hono()
         getPublicQuote(tx, link.baseNumber, { recordView }),
       ),
     )
+  })
+  .get('/:token/logo', tokenParam, async (c) => {
+    const link = await resolveQuoteLink(db, c.req.valid('param').token)
+    const logo = link ? await withTenant(db, link.tenantId, publicLogo) : null
+    const body = logo ? await storage.get(logo.storageKey) : null
+    if (!logo || !body) return c.json({ error: 'not_found' }, 404)
+    // Public, but the URL changes with the token, so caching it is safe.
+    return fileResponse(logo, body, 'public')
   })
   .post('/:token/decision', tokenParam, zValidator('json', quoteDecisionInput), async (c) => {
     const link = await resolveQuoteLink(db, c.req.valid('param').token)

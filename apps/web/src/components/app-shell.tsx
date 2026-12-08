@@ -13,12 +13,14 @@ import {
   Users,
 } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { fileUrl } from '@/components/file-upload'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
 import { authClient } from '@/lib/auth'
 import { notificationsQuery } from '@/lib/notifications'
 import { formatRelative } from '@/lib/quotes'
+import { settingsQuery } from '@/lib/settings'
 import { cn, initials } from '@/lib/utils'
 
 type NavItem = {
@@ -89,6 +91,8 @@ function TenantBadge() {
 
   const name = org?.name ?? 'Memuat…'
   const members = org?.members?.length ?? 0
+  const { data: settings } = useQuery({ ...settingsQuery, enabled: Boolean(org) })
+  const logo = settings?.company.logoFileId
   return (
     <div ref={menu} className="relative">
       <button
@@ -98,9 +102,17 @@ function TenantBadge() {
         onClick={() => setOpen(!open)}
         className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-chrome bg-subtle px-2 py-1.5 text-left hover:bg-hover"
       >
-        <span className="flex size-[26px] flex-none items-center justify-center rounded-md bg-foreground text-[11px] font-bold text-white">
-          {org ? initials(org.name) : ''}
-        </span>
+        {logo ? (
+          <img
+            src={fileUrl(logo)}
+            alt=""
+            className="size-[26px] flex-none rounded-md bg-card object-contain"
+          />
+        ) : (
+          <span className="flex size-[26px] flex-none items-center justify-center rounded-md bg-foreground text-[11px] font-bold text-white">
+            {org ? initials(org.name) : ''}
+          </span>
+        )}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[13px] font-semibold">{name}</span>
           <span className="text-xs text-faint">{members} pengguna</span>

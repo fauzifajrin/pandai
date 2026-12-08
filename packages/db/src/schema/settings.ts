@@ -1,4 +1,15 @@
-import { integer, numeric, pgEnum, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import {
+  date,
+  foreignKey,
+  integer,
+  numeric,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import { files } from './files'
 import { tenantId, tenantIsolation, timestamps } from './tenancy'
 
 /**
@@ -32,10 +43,19 @@ export const tenantSettings = pgTable(
     bankName: blank('bank_name'),
     bankAccountName: blank('bank_account_name'),
     bankAccountNumber: blank('bank_account_number'),
+    bankBranch: blank('bank_branch'),
     npwp: blank('npwp'),
     pkpNumber: blank('pkp_number'),
+    pkpDate: date('pkp_date'),
     signerName: blank('signer_name'),
     signerTitle: blank('signer_title'),
+    /** City printed before the document date: "Bekasi, 8 Desember 2026". */
+    documentCity: blank('document_city'),
+
+    // Images on documents
+    logoFileId: uuid('logo_file_id'),
+    signatureFileId: uuid('signature_file_id'),
+    stampFileId: uuid('stamp_file_id'),
 
     // Documents
     /** Short company code used in document numbers, e.g. "LPF". */
@@ -52,7 +72,24 @@ export const tenantSettings = pgTable(
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('12.00'),
     ...timestamps(),
   },
-  () => [tenantIsolation('tenant_settings')],
+  (t) => [
+    foreignKey({
+      name: 'tenant_settings_logo_fk',
+      columns: [t.tenantId, t.logoFileId],
+      foreignColumns: [files.tenantId, files.id],
+    }),
+    foreignKey({
+      name: 'tenant_settings_signature_fk',
+      columns: [t.tenantId, t.signatureFileId],
+      foreignColumns: [files.tenantId, files.id],
+    }),
+    foreignKey({
+      name: 'tenant_settings_stamp_fk',
+      columns: [t.tenantId, t.stampFileId],
+      foreignColumns: [files.tenantId, files.id],
+    }),
+    tenantIsolation('tenant_settings'),
+  ],
 )
 
 /**

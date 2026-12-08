@@ -100,10 +100,13 @@ describe('settings', () => {
       bankName: 'Bank Mandiri',
       bankAccountName: 'CV Logam Prima',
       bankAccountNumber: '123-00-0987654-3',
+      bankBranch: 'KCP Cikarang',
       npwp: '0123 4567 8431 0000',
       pkpNumber: 'PEM-00123/WPJ.22/KP.1603/2024',
+      pkpDate: '2024-03-18',
       signerName: 'Rudi Hartono',
       signerTitle: 'Direktur',
+      documentCity: 'Bekasi',
     })
     const s = await asTenant((tx) => updateCompanyProfile(tx, profile))
     expect(s.company).toEqual(profile)

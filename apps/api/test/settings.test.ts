@@ -6,7 +6,7 @@ import { call, cleanup, json, signUp, signUpWithTenantInfo } from './helpers'
 
 type Settings = {
   canEdit: boolean
-  company: Record<string, string>
+  company: Record<string, string | null>
   documents: Record<string, string | number>
 }
 
@@ -24,10 +24,16 @@ const profile = {
   bankName: 'Bank Mandiri',
   bankAccountName: 'CV Baja Sentosa',
   bankAccountNumber: '123-00-0987654-3',
+  bankBranch: 'KCP Cikarang',
   npwp: '0123 4567 8431 0000',
   pkpNumber: '',
+  pkpDate: null,
   signerName: 'Rudi',
   signerTitle: 'Direktur',
+  documentCity: 'Bekasi',
+  logoFileId: null,
+  signatureFileId: null,
+  stampFileId: null,
 }
 
 beforeAll(async () => {

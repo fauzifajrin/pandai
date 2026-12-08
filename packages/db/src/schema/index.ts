@@ -1,5 +1,6 @@
 export * from './auth'
 export * from './customers'
+export * from './files'
 export * from './notifications'
 export * from './projects'
 export * from './quotes'

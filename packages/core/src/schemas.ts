@@ -126,6 +126,9 @@ export type QuoteDecision = z.output<typeof quoteDecisionInput>
 /** Text that is stored as '' when empty (settings columns are NOT NULL). */
 const blankText = (max: number) => z.string().trim().max(max, `Maksimal ${max} karakter`)
 
+/** An uploaded file's id, or null for none. */
+const fileId = z.uuid().nullable().default(null)
+
 const wholeNumber = (min: number, max: number) =>
   z.coerce
     .number({ message: 'Harus angka' })
@@ -147,9 +150,15 @@ export const companyProfileInput = z.object({
     (v) => v === '' || [15, 16].includes(v.replace(/\D/g, '').length),
     'NPWP harus 15 atau 16 digit',
   ),
+  bankBranch: blankText(80),
   pkpNumber: blankText(160),
+  pkpDate: optionalDate,
   signerName: blankText(120),
   signerTitle: blankText(80),
+  documentCity: blankText(60),
+  logoFileId: fileId,
+  signatureFileId: fileId,
+  stampFileId: fileId,
 })
 
 export type CompanyProfileInput = z.input<typeof companyProfileInput>
@@ -215,6 +224,7 @@ export const projectInput = z
     location: optionalText(500),
     poNumber: optionalText(100),
     poDate: optionalDate,
+    poFileId: fileId,
     startDate: optionalDate,
     targetDate: optionalDate,
     /** Before PPN. */

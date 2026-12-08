@@ -19,6 +19,7 @@
     "@fabrikasi/db": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
+    "aws4fetch": "1.0.20",
     "better-auth": "^1.7.29",
     "hono": "^4.13.23",
     "pg-boss": "^12.40.0",

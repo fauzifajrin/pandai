@@ -6,7 +6,8 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
+import { ImageUpload } from '@/components/file-upload'
 import { Field, FormActions } from '@/components/form-field'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
@@ -23,7 +24,7 @@ function CompanyProfilePage() {
   const queryClient = useQueryClient()
   const form = useForm<CompanyProfileInput, unknown, CompanyProfile>({
     resolver: zodResolver(companyProfileInput),
-    defaultValues: data.company,
+    defaultValues: { ...data.company, pkpDate: data.company.pkpDate ?? '' },
   })
   const { errors, isDirty } = form.formState
 
@@ -32,7 +33,7 @@ function CompanyProfilePage() {
       (await ok(client.api.settings.company.$put({ json }))).json(),
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsQuery.queryKey, saved)
-      form.reset(saved.company)
+      form.reset({ ...saved.company, pkpDate: saved.company.pkpDate ?? '' })
       // The company name is the organization name shown in the sidebar.
       authClient.$store.notify('$activeOrgSignal')
     },
@@ -73,6 +74,40 @@ function CompanyProfilePage() {
 
         <Card>
           <CardHeader className="block">
+            <CardTitle>Logo, tanda tangan &amp; stempel</CardTitle>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Gambar di kop dan blok tanda tangan dokumen. PNG transparan paling rapi.
+            </p>
+          </CardHeader>
+          <div className="grid gap-5 p-5 sm:grid-cols-3">
+            {(
+              [
+                ['logoFileId', 'logo', 'Logo', 'Juga tampil di link penawaran untuk pelanggan.'],
+                ['signatureFileId', 'signature', 'Tanda tangan', undefined],
+                ['stampFileId', 'stamp', 'Stempel', undefined],
+              ] as const
+            ).map(([name, kind, label, hint]) => (
+              <Controller
+                key={name}
+                control={form.control}
+                name={name}
+                render={({ field }) => (
+                  <ImageUpload
+                    kind={kind}
+                    label={label}
+                    hint={hint}
+                    value={field.value ?? null}
+                    onChange={(id) => field.onChange(id)}
+                    disabled={!data.canEdit}
+                  />
+                )}
+              />
+            ))}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader className="block">
             <CardTitle>Rekening, pajak &amp; tanda tangan</CardTitle>
             <p className="mt-0.5 text-[13px] text-muted-foreground">
               Dipakai di penawaran, invoice dan kwitansi.
@@ -82,17 +117,15 @@ function CompanyProfilePage() {
             {text('bankName', 'Bank', { placeholder: 'Bank Mandiri' })}
             {text('bankAccountName', 'Atas nama')}
             {text('bankAccountNumber', 'Nomor rekening', { inputMode: 'numeric' })}
+            {text('bankBranch', 'Cabang', { placeholder: 'KCP Cikarang' })}
             {text('npwp', 'NPWP', { inputMode: 'numeric', placeholder: '15 atau 16 digit' })}
-            <Field
-              id="pkpNumber"
-              label="No. SP PKP & tanggal"
-              error={errors.pkpNumber?.message}
-              className="sm:col-span-2"
-            >
-              <Input id="pkpNumber" {...form.register('pkpNumber')} />
+            {text('pkpNumber', 'No. SP PKP')}
+            <Field id="pkpDate" label="Tanggal SP PKP" error={errors.pkpDate?.message}>
+              <Input id="pkpDate" type="date" {...form.register('pkpDate')} />
             </Field>
             {text('signerName', 'Penandatangan')}
             {text('signerTitle', 'Jabatan', { placeholder: 'Direktur' })}
+            {text('documentCity', 'Kota di tanggal dokumen', { placeholder: 'Bekasi' })}
           </div>
         </Card>
 

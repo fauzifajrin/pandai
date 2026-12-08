@@ -7,6 +7,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth'
 import { env } from './env'
 import { customers } from './routes/customers'
+import { files } from './routes/files'
 import { notifications } from './routes/notifications'
 import { projects } from './routes/projects'
 import { publicQuotes } from './routes/public'
@@ -25,6 +26,7 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 const routes = app
   .get('/api/health', (c) => c.json({ ok: true }))
   .route('/api/customers', customers)
+  .route('/api/files', files)
   .route('/api/quotes', quotes)
   .route('/api/projects', projects)
   .route('/api/settings', settings)

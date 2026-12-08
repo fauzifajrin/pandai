@@ -43,6 +43,13 @@
       "when": 1796736097799,
       "tag": "0005_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796738185556,
+      "tag": "0006_files",
+      "breakpoints": true
     }
   ]
 }

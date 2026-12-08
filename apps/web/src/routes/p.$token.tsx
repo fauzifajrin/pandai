@@ -97,11 +97,20 @@ function Notice({
 }
 
 function CompanyMark({ company }: { company: Company }) {
+  const { token } = Route.useParams()
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span className="flex size-10 flex-none items-center justify-center rounded-lg bg-foreground text-sm font-bold text-white">
-        {initials(company.name)}
-      </span>
+      {company.logoVersion ? (
+        <img
+          src={`/api/public/quotes/${encodeURIComponent(token)}/logo?v=${company.logoVersion}`}
+          alt=""
+          className="size-10 flex-none rounded-lg object-contain"
+        />
+      ) : (
+        <span className="flex size-10 flex-none items-center justify-center rounded-lg bg-foreground text-sm font-bold text-white">
+          {initials(company.name)}
+        </span>
+      )}
       <span className="min-w-0">
         <span className="block truncate text-[15px] font-semibold">{company.name}</span>
         {company.tagline ? (

@@ -3,6 +3,7 @@ import type { Db, Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
+import { getFile } from './files'
 import { notify } from './notifications'
 import { quoteNumber, todayIn } from './numbering'
 import type { QuoteDecision } from './schemas'
@@ -40,7 +41,15 @@ async function publicCompany(tx: Tx) {
     contact: s.companyContact,
     signerName: s.signerName,
     signerTitle: s.signerTitle,
+    /** Changes when the logo is replaced, so the logo URL can be cached for good. */
+    logoVersion: s.logoFileId,
   }
+}
+
+/** The tenant's logo file for the public page, or null. */
+export async function publicLogo(tx: Tx) {
+  const s = await getTenantSettings(tx)
+  return s.logoFileId ? getFile(tx, s.logoFileId) : null
 }
 
 /** The newest revision of a base number. A draft means a revision is being prepared. */

@@ -2,6 +2,7 @@ import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
+import { assertFileKind, fileSummary } from './files'
 import { calculateTotals, splitByPercent, type TaxMode } from './money'
 import { quoteNumber, todayIn } from './numbering'
 import type { Actor } from './quotes'
@@ -68,6 +69,7 @@ export async function getProject(tx: Tx, id: string) {
     .where(eq(projects.id, id))
   if (!row) throw new DomainError('not_found', 'Proyek tidak ditemukan')
   const { project, customer } = row
+  const poFile = await fileSummary(tx, project.poFileId)
 
   const terms = await tx
     .select({
@@ -118,6 +120,7 @@ export async function getProject(tx: Tx, id: string) {
   return {
     ...project,
     customer,
+    poFile,
     quote: quote
       ? {
           id: quote.id,
@@ -173,6 +176,7 @@ export async function createProject(tx: Tx, data: ProjectData, actor: Actor) {
   const quote = data.quoteId ? await convertibleQuote(tx, data.quoteId, { lock: true }) : null
   const customerId = quote?.customerId ?? data.customerId
   if (!quote) await assertCustomer(tx, customerId)
+  await assertFileKind(tx, data.poFileId, 'po')
   const taxRate = quote?.taxRate ?? settings.taxRate
 
   const number = await allocateNumber(tx, {
@@ -227,6 +231,7 @@ export async function updateProject(tx: Tx, id: string, data: ProjectData) {
     throw new DomainError('invalid_input', 'Pelanggan proyek dari penawaran tidak bisa diganti')
   }
   await assertCustomer(tx, data.customerId)
+  await assertFileKind(tx, data.poFileId, 'po')
 
   const { terms, quoteId: _quoteId, ...fields } = data
   await tx
