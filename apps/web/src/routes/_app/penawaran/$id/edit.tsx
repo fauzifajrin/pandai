@@ -9,9 +9,11 @@ import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
 import { customersQuery } from '@/lib/customers'
+import { requireCan } from '@/lib/me'
 import { quoteQuery } from '@/lib/quotes'
 
 export const Route = createFileRoute('/_app/penawaran/$id/edit')({
+  beforeLoad: ({ context }) => requireCan(context.queryClient, 'quotes.edit'),
   loader: ({ context: { queryClient }, params }) =>
     Promise.all([
       queryClient.ensureQueryData(quoteQuery(params.id)),

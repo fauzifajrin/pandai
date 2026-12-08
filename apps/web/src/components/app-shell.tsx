@@ -1,3 +1,4 @@
+import type { Permission } from '@fabrikasi/core/permissions'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
@@ -18,6 +19,7 @@ import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
 import { authClient } from '@/lib/auth'
+import { useCan } from '@/lib/me'
 import { notificationsQuery } from '@/lib/notifications'
 import { formatRelative } from '@/lib/quotes'
 import { settingsQuery } from '@/lib/settings'
@@ -28,14 +30,18 @@ type NavItem = {
   label: string
   icon: LucideIcon
   exact?: boolean
+  /** Hidden from members whose role lacks it. */
+  permission?: Permission
 }
 
 const main: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-  { to: '/penawaran', label: 'Penawaran', icon: FileText },
-  { to: '/proyek', label: 'Proyek', icon: FolderKanban },
+  { to: '/penawaran', label: 'Penawaran', icon: FileText, permission: 'quotes.view' },
+  { to: '/proyek', label: 'Proyek', icon: FolderKanban, permission: 'projects.view' },
 ]
-const masterData: NavItem[] = [{ to: '/pelanggan', label: 'Pelanggan', icon: Users }]
+const masterData: NavItem[] = [
+  { to: '/pelanggan', label: 'Pelanggan', icon: Users, permission: 'customers.view' },
+]
 const system: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Settings }]
 
 const navLink =
@@ -281,7 +287,15 @@ function UserMenu() {
   )
 }
 
+/** The menu without the items the member's role can't open. */
+function useNav() {
+  const can = useCan()
+  const visible = (items: NavItem[]) => items.filter((i) => !i.permission || can(i.permission))
+  return { main: visible(main), masterData: visible(masterData), system: visible(system) }
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
+  const { main, masterData, system } = useNav()
   return (
     <div className="flex min-h-dvh bg-background">
       <aside className="sticky top-0 hidden h-dvh w-[232px] flex-none flex-col gap-4 border-r border-chrome bg-card px-3 py-4 md:flex">
@@ -291,8 +305,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <TenantBadge />
         <nav aria-label="Menu utama" className="flex flex-col gap-px">
           <NavLinks items={main} />
-          <div className="px-2.5 pt-4 pb-1 text-xs font-medium text-faint">Master data</div>
-          <NavLinks items={masterData} />
+          {masterData.length > 0 && (
+            <>
+              <div className="px-2.5 pt-4 pb-1 text-xs font-medium text-faint">Master data</div>
+              <NavLinks items={masterData} />
+            </>
+          )}
         </nav>
         <nav aria-label="Sistem" className="mt-auto flex flex-col gap-px">
           <NavLinks items={system} />

@@ -15,25 +15,29 @@ import {
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { requireTenant } from '../middleware/tenant'
+import { requirePermission, requireTenant } from '../middleware/tenant'
 import type { AppEnv } from '../types'
 
 const idParam = zValidator('param', z.object({ id: z.uuid() }))
+const view = requirePermission('quotes.view')
+const edit = requirePermission('quotes.edit')
 
 export const quotes = new Hono<AppEnv>()
   .use(requireTenant)
-  .get('/', zValidator('query', quoteListQuery), async (c) =>
+  .get('/', view, zValidator('query', quoteListQuery), async (c) =>
     c.json(await listQuotes(c.var.tx, c.req.valid('query'))),
   )
-  .get('/defaults', async (c) => c.json(await quoteDefaults(c.var.tx)))
-  .get('/:id', idParam, async (c) => c.json(await getQuote(c.var.tx, c.req.valid('param').id)))
-  .post('/', zValidator('json', quoteInput), async (c) =>
+  .get('/defaults', edit, async (c) => c.json(await quoteDefaults(c.var.tx)))
+  .get('/:id', view, idParam, async (c) =>
+    c.json(await getQuote(c.var.tx, c.req.valid('param').id)),
+  )
+  .post('/', edit, zValidator('json', quoteInput), async (c) =>
     c.json(await createQuote(c.var.tx, c.req.valid('json'), { userId: c.var.user.id }), 201),
   )
-  .put('/:id', idParam, zValidator('json', quoteInput), async (c) =>
+  .put('/:id', edit, idParam, zValidator('json', quoteInput), async (c) =>
     c.json(await updateQuote(c.var.tx, c.req.valid('param').id, c.req.valid('json'))),
   )
-  .post('/:id/transition', idParam, zValidator('json', quoteTransitionInput), async (c) =>
+  .post('/:id/transition', edit, idParam, zValidator('json', quoteTransitionInput), async (c) =>
     c.json(
       await transitionQuote(c.var.tx, c.req.valid('param').id, c.req.valid('json').action, {
         userId: c.var.user.id,
@@ -41,7 +45,7 @@ export const quotes = new Hono<AppEnv>()
       }),
     ),
   )
-  .post('/:id/link', idParam, zValidator('json', quoteLinkInput), async (c) =>
+  .post('/:id/link', edit, idParam, zValidator('json', quoteLinkInput), async (c) =>
     c.json(
       await createQuoteLink(c.var.tx, c.req.valid('param').id, {
         userId: c.var.user.id,
@@ -49,6 +53,6 @@ export const quotes = new Hono<AppEnv>()
       }),
     ),
   )
-  .post('/:id/revise', idParam, async (c) =>
+  .post('/:id/revise', edit, idParam, async (c) =>
     c.json(await reviseQuote(c.var.tx, c.req.valid('param').id, { userId: c.var.user.id }), 201),
   )

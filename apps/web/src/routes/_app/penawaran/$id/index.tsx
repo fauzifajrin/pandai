@@ -28,6 +28,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { client, ok } from '@/lib/api'
 import { authClient } from '@/lib/auth'
+import { useCan } from '@/lib/me'
 import {
   formatDate,
   formatTimestamp,
@@ -58,6 +59,8 @@ function QuoteDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const status = quoteStatusMeta(quote.status, quote.validUntil, todayIn())
+  const can = useCan()
+  const canEdit = can('quotes.edit')
 
   const transition = useMutation({
     mutationFn: async (action: QuoteAction) =>
@@ -95,7 +98,7 @@ function QuoteDetailPage() {
   const error = transition.error?.message ?? revise.error?.message ?? link.error?.message
 
   const actions: ReactNode[] = []
-  if (quote.status === 'draft') {
+  if (canEdit && quote.status === 'draft') {
     actions.push(
       <Button key="cancel" variant="ghost" disabled={pending} onClick={() => run('cancel')}>
         Batalkan
@@ -110,7 +113,7 @@ function QuoteDetailPage() {
       </Button>,
     )
   }
-  if (quote.status === 'sent') {
+  if (canEdit && quote.status === 'sent') {
     actions.push(
       <Button key="cancel" variant="ghost" disabled={pending} onClick={() => run('cancel')}>
         Batalkan
@@ -129,7 +132,7 @@ function QuoteDetailPage() {
       </Button>,
     )
   }
-  if (quote.status === 'accepted') {
+  if (quote.status === 'accepted' && (quote.project || can('projects.edit'))) {
     actions.push(
       quote.project ? (
         <Link
@@ -154,7 +157,7 @@ function QuoteDetailPage() {
       ),
     )
   }
-  if (quote.status === 'rejected') {
+  if (canEdit && quote.status === 'rejected') {
     actions.push(
       <Button key="revise" variant="primary" disabled={pending} onClick={() => revise.mutate()}>
         <CopyPlus aria-hidden="true" />
@@ -202,6 +205,7 @@ function QuoteDetailPage() {
       {quote.status === 'sent' || quote.status === 'accepted' || quote.status === 'rejected' ? (
         <QuoteLinkCard
           quote={quote}
+          canEdit={canEdit}
           pending={pending}
           onCreate={() => link.mutate(false)}
           onReset={() => {
@@ -358,11 +362,13 @@ type LinkedQuote = {
 /** The customer's link: share it, see whether it was opened, or replace it. */
 function QuoteLinkCard({
   quote,
+  canEdit,
   pending,
   onCreate,
   onReset,
 }: {
   quote: LinkedQuote
+  canEdit: boolean
   pending: boolean
   onCreate: () => void
   onReset: () => void
@@ -370,6 +376,7 @@ function QuoteLinkCard({
   const { data: org } = authClient.useActiveOrganization()
 
   if (!quote.link) {
+    if (!canEdit) return null
     return (
       <Card className="mb-5 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
@@ -433,10 +440,12 @@ function QuoteLinkCard({
           <ExternalLink aria-hidden="true" />
           Lihat
         </a>
-        <Button size="sm" variant="ghost" disabled={pending} onClick={onReset}>
-          <RefreshCw aria-hidden="true" />
-          Ganti link
-        </Button>
+        {canEdit && (
+          <Button size="sm" variant="ghost" disabled={pending} onClick={onReset}>
+            <RefreshCw aria-hidden="true" />
+            Ganti link
+          </Button>
+        )}
       </div>
     </Card>
   )

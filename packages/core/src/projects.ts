@@ -28,9 +28,14 @@ const viewStatuses: Record<ProjectView, ProjectStatus[] | null> = {
   all: null,
 }
 
-export async function listProjects(tx: Tx, { view }: { view: ProjectView }) {
+/** `showValue: false` leaves out the contract value, for roles that may not see money. */
+export async function listProjects(
+  tx: Tx,
+  { view }: { view: ProjectView },
+  { showValue = true }: { showValue?: boolean } = {},
+) {
   const statuses = viewStatuses[view]
-  return tx
+  const rows = await tx
     .select({
       id: projects.id,
       number: projects.number,
@@ -50,6 +55,7 @@ export async function listProjects(tx: Tx, { view }: { view: ProjectView }) {
       ...(view === 'active' ? [sql`${projects.targetDate} asc nulls last`] : []),
       desc(projects.createdAt),
     )
+  return rows.map((r) => ({ ...r, total: showValue ? r.total : null }))
 }
 
 export async function getProject(tx: Tx, id: string) {
@@ -135,6 +141,29 @@ export async function getProject(tx: Tx, id: string) {
       : null,
     terms: terms.map((t, i) => ({ ...t, amount: amounts[i] ?? '0.00' })),
     activities,
+    valueHidden: false as const,
+  }
+}
+
+export type ProjectDetail = Awaited<ReturnType<typeof getProject>>
+
+/** A project without its money (contract value, tax, termin amounts, the quote), for field staff. */
+export function hideProjectValue(detail: ProjectDetail) {
+  const {
+    contractValue: _value,
+    taxBase: _taxBase,
+    tax: _tax,
+    total: _total,
+    quote: _quote,
+    terms,
+    ...rest
+  } = detail
+  return {
+    ...rest,
+    // A PO shows prices too.
+    poFile: null,
+    terms: terms.map(({ amount: _amount, ...t }) => t),
+    valueHidden: true as const,
   }
 }
 
@@ -252,8 +281,12 @@ export async function setProjectStatus(
   id: string,
   change: ProjectStatusChange,
   actor: Actor,
+  { canCancel = true }: { canCancel?: boolean } = {},
 ) {
   const project = await lockProject(tx, id)
+  if (!canCancel && (change.status === 'cancelled' || project.status === 'cancelled')) {
+    throw new DomainError('forbidden', 'Membatalkan atau membuka lagi proyek hanya oleh admin')
+  }
   if (project.status === change.status) {
     throw new DomainError(
       'invalid_state',

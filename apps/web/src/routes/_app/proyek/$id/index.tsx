@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
+import { useCan } from '@/lib/me'
 import { daysLate, projectQuery, projectStages, projectStatusMeta } from '@/lib/projects'
 import {
   formatDate,
@@ -36,6 +37,9 @@ function ProjectDetailPage() {
   const today = todayIn()
   const meta = projectStatusMeta[project.status]
   const late = daysLate(project, today)
+  const can = useCan()
+  const canEdit = can('projects.edit')
+  const canProgress = can('projects.progress')
 
   const move = useMutation({
     mutationFn: async (json: { status: ProjectStatus; note?: string | null }) =>
@@ -72,7 +76,7 @@ function ProjectDetailPage() {
   }
 
   const actions: ReactNode[] = []
-  if (!cancelled && project.status !== 'closed') {
+  if (canEdit && !cancelled && project.status !== 'closed') {
     actions.push(
       <Button key="cancel" variant="ghost" disabled={move.isPending} onClick={cancel}>
         <Ban aria-hidden="true" />
@@ -80,20 +84,22 @@ function ProjectDetailPage() {
       </Button>,
     )
   }
-  actions.push(
-    <Link key="edit" to="/proyek/$id/edit" params={{ id }} className={buttonVariants()}>
-      <Pencil aria-hidden="true" />
-      Ubah
-    </Link>,
-  )
-  if (cancelled) {
+  if (canEdit) {
+    actions.push(
+      <Link key="edit" to="/proyek/$id/edit" params={{ id }} className={buttonVariants()}>
+        <Pencil aria-hidden="true" />
+        Ubah
+      </Link>,
+    )
+  }
+  if (cancelled && canEdit) {
     actions.push(
       <Button key="reopen" variant="primary" disabled={move.isPending} onClick={reopen}>
         <RotateCcw aria-hidden="true" />
         Aktifkan lagi
       </Button>,
     )
-  } else if (next) {
+  } else if (next && !cancelled && canProgress) {
     actions.push(
       <Button key="next" variant="primary" disabled={move.isPending} onClick={() => goTo(next)}>
         Lanjut ke {projectStatusMeta[next].label}
@@ -133,35 +139,41 @@ function ProjectDetailPage() {
             : ''}
         </p>
       ) : (
-        <StageTrack current={project.status} pending={move.isPending} onSelect={goTo} />
+        <StageTrack
+          current={project.status}
+          pending={move.isPending}
+          onSelect={canProgress ? goTo : undefined}
+        />
       )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Card className="overflow-hidden">
-            <CardHeader>
-              <CardTitle>Nilai kontrak</CardTitle>
-              <span className="text-[13px] text-muted-foreground">
-                {taxModeLabel[project.taxMode]}
-              </span>
-            </CardHeader>
-            <div className="px-5 py-4">
-              <TotalsTable
-                totals={{ ...project, subtotal: project.contractValue }}
-                taxMode={project.taxMode}
-                taxRate={project.taxRate}
-                subtotalLabel="Nilai kontrak"
-              />
-            </div>
-            <TermsTable terms={project.terms} />
-          </Card>
+          {project.valueHidden ? null : (
+            <Card className="overflow-hidden">
+              <CardHeader>
+                <CardTitle>Nilai kontrak</CardTitle>
+                <span className="text-[13px] text-muted-foreground">
+                  {taxModeLabel[project.taxMode]}
+                </span>
+              </CardHeader>
+              <div className="px-5 py-4">
+                <TotalsTable
+                  totals={{ ...project, subtotal: project.contractValue }}
+                  taxMode={project.taxMode}
+                  taxRate={project.taxRate}
+                  subtotalLabel="Nilai kontrak"
+                />
+              </div>
+              <TermsTable terms={project.terms} />
+            </Card>
+          )}
 
           <Card className="overflow-hidden">
             <CardHeader>
               <CardTitle>Dokumen</CardTitle>
             </CardHeader>
             <ul className="divide-y divide-divider">
-              {project.quote ? (
+              {!project.valueHidden && project.quote ? (
                 <li>
                   <Link
                     to="/penawaran/$id"
@@ -300,7 +312,8 @@ function StageTrack({
 }: {
   current: ProjectStatus
   pending: boolean
-  onSelect: (status: ProjectStatus) => void
+  /** Left out for members who can't move the project. */
+  onSelect?: (status: ProjectStatus) => void
 }) {
   const index = projectStages.indexOf(current as (typeof projectStages)[number])
   return (
@@ -317,10 +330,12 @@ function StageTrack({
             <li key={stage}>
               <button
                 type="button"
-                disabled={pending || active}
+                disabled={pending || active || !onSelect}
                 aria-current={active ? 'step' : undefined}
-                title={active ? undefined : `Pindah ke ${projectStatusMeta[stage].label}`}
-                onClick={() => onSelect(stage)}
+                title={
+                  active || !onSelect ? undefined : `Pindah ke ${projectStatusMeta[stage].label}`
+                }
+                onClick={() => onSelect?.(stage)}
                 className="group flex w-full cursor-pointer flex-col gap-1.5 rounded-md px-1 py-1 text-left disabled:cursor-default enabled:hover:bg-hover"
               >
                 <span

@@ -8,6 +8,7 @@ import { auth } from './auth'
 import { env } from './env'
 import { customers } from './routes/customers'
 import { files } from './routes/files'
+import { me } from './routes/me'
 import { notifications } from './routes/notifications'
 import { projects } from './routes/projects'
 import { publicQuotes } from './routes/public'
@@ -25,6 +26,7 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 
 const routes = app
   .get('/api/health', (c) => c.json({ ok: true }))
+  .route('/api/me', me)
   .route('/api/customers', customers)
   .route('/api/files', files)
   .route('/api/quotes', quotes)
@@ -41,6 +43,7 @@ const domainStatus = {
   not_found: 404,
   invalid_state: 409,
   invalid_input: 422,
+  forbidden: 403,
 } as const satisfies Record<DomainErrorCode, number>
 
 app.onError((err, c) => {

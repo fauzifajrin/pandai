@@ -12,6 +12,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { FieldError, Label } from '@/components/ui/label'
 import { client, ok } from '@/lib/api'
 import { customersQuery } from '@/lib/customers'
+import { useCan } from '@/lib/me'
 
 export const Route = createFileRoute('/_app/pelanggan')({
   loader: ({ context }) => context.queryClient.ensureQueryData(customersQuery),
@@ -23,6 +24,7 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' })
 function CustomersPage() {
   const { data: customers } = useSuspenseQuery(customersQuery)
   const [adding, setAdding] = useState(false)
+  const canEdit = useCan()('customers.edit')
 
   return (
     <>
@@ -30,7 +32,7 @@ function CustomersPage() {
         title="Pelanggan"
         description={`${customers.length} pelanggan terdaftar`}
         actions={
-          adding ? null : (
+          adding || !canEdit ? null : (
             <Button variant="primary" onClick={() => setAdding(true)}>
               <Plus aria-hidden="true" />
               Tambah pelanggan

@@ -7,9 +7,11 @@ import { emptyItem, QuoteEditor } from '@/components/quote-editor'
 import { buttonVariants } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
 import { customersQuery } from '@/lib/customers'
+import { requireCan } from '@/lib/me'
 import { quoteDefaultsQuery, quoteQuery } from '@/lib/quotes'
 
 export const Route = createFileRoute('/_app/penawaran/baru')({
+  beforeLoad: ({ context }) => requireCan(context.queryClient, 'quotes.edit'),
   loader: ({ context: { queryClient } }) =>
     Promise.all([
       queryClient.ensureQueryData(quoteDefaultsQuery),

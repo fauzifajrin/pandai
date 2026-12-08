@@ -5,7 +5,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { db } from '../db'
-import { canManage, requireTenant } from '../middleware/tenant'
+import { allowed, requireTenant } from '../middleware/tenant'
 import type { AppEnv } from '../types'
 
 const { invitation, member, organization, user } = schema
@@ -55,7 +55,7 @@ export const team = new Hono<AppEnv>().use(requireTenant).get('/', async (c) => 
     members,
     invitations,
     me: c.var.user.id,
-    canManage: canManage(c.var.roles),
+    canManage: allowed(c, 'team.manage'),
   })
 })
 

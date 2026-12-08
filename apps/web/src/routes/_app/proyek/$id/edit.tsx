@@ -6,11 +6,13 @@ import { Breadcrumb } from '@/components/breadcrumb'
 import { PageHeader } from '@/components/page-header'
 import { ProjectEditor } from '@/components/project-editor'
 import { buttonVariants } from '@/components/ui/button'
-import { client, ok } from '@/lib/api'
+import { ApiError, client, ok } from '@/lib/api'
 import { customersQuery } from '@/lib/customers'
+import { requireCan } from '@/lib/me'
 import { projectQuery } from '@/lib/projects'
 
 export const Route = createFileRoute('/_app/proyek/$id/edit')({
+  beforeLoad: ({ context }) => requireCan(context.queryClient, 'projects.edit'),
   loader: ({ context: { queryClient }, params }) =>
     Promise.all([
       queryClient.ensureQueryData(projectQuery(params.id)),
@@ -22,6 +24,8 @@ export const Route = createFileRoute('/_app/proyek/$id/edit')({
 function EditProjectPage() {
   const { id } = Route.useParams()
   const { data: project } = useSuspenseQuery(projectQuery(id))
+  // Only roles that may edit see the contract value; the route error explains the rest.
+  if (project.valueHidden) throw new ApiError(403, 'Peranmu tidak punya akses untuk ini')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 

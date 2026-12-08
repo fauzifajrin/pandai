@@ -9,11 +9,12 @@ import {
   sniffType,
   uploadProblem,
 } from '@fabrikasi/core'
+import type { Permission } from '@fabrikasi/core/permissions'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
-import { requireTenant } from '../middleware/tenant'
+import { allowed, requireTenant } from '../middleware/tenant'
 import { type Bytes, storage } from '../storage'
 import type { AppEnv } from '../types'
 
@@ -21,6 +22,27 @@ const uploadForm = z.object({
   file: z.instanceof(File, { message: 'Pilih file' }),
   kind: z.enum(fileKinds),
 })
+
+/** Who may upload each kind of file. */
+const uploadPermission: Record<FileKind, Permission> = {
+  logo: 'settings.edit',
+  signature: 'settings.edit',
+  stamp: 'settings.edit',
+  po: 'projects.edit',
+  receipt: 'cash.record',
+  withholding_slip: 'invoices.edit',
+  // Site photos and similar, added while working on a project.
+  attachment: 'projects.progress',
+}
+
+/** Kinds that show money, so only some roles may open them. Any of the permissions will do. */
+const readPermissions: Partial<Record<FileKind, Permission[]>> = {
+  po: ['projects.value'],
+  receipt: ['cash.view', 'cash.record'],
+  withholding_slip: ['invoices.view'],
+}
+
+const forbidden = { error: 'forbidden' as const, message: 'Peranmu tidak punya akses untuk ini' }
 
 /** Serves a stored file. Files never change, so they can be cached for good. */
 export function fileResponse(
@@ -50,6 +72,7 @@ export const files = new Hono<AppEnv>()
     zValidator('form', uploadForm),
     async (c) => {
       const { file, kind } = c.req.valid('form')
+      if (!allowed(c, uploadPermission[kind])) return c.json(forbidden, 403)
       const bytes = new Uint8Array(await file.arrayBuffer())
       // Trust the content, not the name or the browser's type.
       const type = sniffType(bytes)
@@ -81,6 +104,8 @@ export const files = new Hono<AppEnv>()
   )
   .get('/:id', zValidator('param', z.object({ id: z.uuid() })), async (c) => {
     const file = await getFile(c.var.tx, c.req.valid('param').id)
+    const needs = readPermissions[file.kind]
+    if (needs && !needs.some((p) => allowed(c, p))) return c.json(forbidden, 403)
     const body = await storage.get(file.storageKey)
     if (!body) return c.json({ error: 'not_found', message: 'File tidak ditemukan' }, 404)
     return fileResponse(file, body)

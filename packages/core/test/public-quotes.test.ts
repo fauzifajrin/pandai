@@ -136,7 +136,7 @@ describe('public quote links', () => {
     expect(after.link?.viewCount).toBe(2)
     expect(after.customerViewedAt).not.toBeNull()
 
-    const { items } = await asA((tx) => listNotifications(tx, userId, 100))
+    const { items } = await asA((tx) => listNotifications(tx, { userId, roles: ['owner'] }, 100))
     expect(items.filter((n) => n.quoteId === quote.id).map((n) => n.kind)).toEqual(['quote_viewed'])
   })
 
@@ -187,7 +187,7 @@ describe('public quote links', () => {
     const rev1 = await asA((tx) => reviseQuote(tx, quote.id, { userId }))
     expect(rev1).toMatchObject({ decisionSource: null, decidedByName: null, decisionNote: null })
 
-    const { items } = await asA((tx) => listNotifications(tx, userId, 100))
+    const { items } = await asA((tx) => listNotifications(tx, { userId, roles: ['owner'] }, 100))
     const rejected = items.find((n) => n.quoteId === quote.id && n.kind === 'quote_rejected')
     expect(rejected?.body).toContain('oleh Budi Santoso: “Harga di atas budget”')
   })
@@ -205,16 +205,16 @@ describe('public quote links', () => {
   })
 
   it('counts unread notifications per member and tenant', async () => {
-    const before = await asA((tx) => listNotifications(tx, userId))
+    const before = await asA((tx) => listNotifications(tx, { userId, roles: ['owner'] }))
     expect(before.unreadCount).toBeGreaterThan(0)
     expect(before.items.every((n) => n.unread)).toBe(true)
 
     await asA((tx) => markNotificationsSeen(tx, userId))
-    const after = await asA((tx) => listNotifications(tx, userId))
+    const after = await asA((tx) => listNotifications(tx, { userId, roles: ['owner'] }))
     expect(after.unreadCount).toBe(0)
     expect(after.items.some((n) => n.unread)).toBe(false)
 
-    const other = await asB((tx) => listNotifications(tx, userId))
+    const other = await asB((tx) => listNotifications(tx, { userId, roles: ['owner'] }))
     expect(other).toEqual({ items: [], unreadCount: 0 })
   })
 })

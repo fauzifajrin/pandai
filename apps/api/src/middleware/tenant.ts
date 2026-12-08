@@ -1,5 +1,7 @@
+import { can, type Permission } from '@fabrikasi/core/permissions'
 import { schema, withTenant } from '@fabrikasi/db'
 import { and, eq } from 'drizzle-orm'
+import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { auth } from '../auth'
 import { db } from '../db'
@@ -59,18 +61,17 @@ export async function isMemberRequest(headers: Headers, tenantId: string) {
   return Boolean(membership)
 }
 
-export const managerRoles = ['owner', 'admin']
+/** Whether the signed-in member holds `permission` in the active tenant. */
+export const allowed = (c: Context<AppEnv>, permission: Permission) => can(c.var.roles, permission)
 
-/** Whether the user may change tenant-wide settings. */
-export const canManage = (roles: string[]) => roles.some((r) => managerRoles.includes(r))
-
-/** Refuses the request unless the user is an owner or admin of the tenant. */
-export const requireManager = createMiddleware<AppEnv>(async (c, next) => {
-  if (!canManage(c.var.roles)) {
-    return c.json(
-      { error: 'forbidden', message: 'Hanya owner atau admin yang bisa mengubah ini' },
-      403,
-    )
-  }
-  await next()
-})
+/** Refuses the request unless the member's role grants `permission`. */
+export const requirePermission = (permission: Permission) =>
+  createMiddleware<AppEnv>(async (c, next) => {
+    if (!allowed(c, permission)) {
+      return c.json(
+        { error: 'forbidden' as const, message: 'Peranmu tidak punya akses untuk ini' },
+        403,
+      )
+    }
+    await next()
+  })

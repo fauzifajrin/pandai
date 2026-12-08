@@ -73,6 +73,17 @@ export const quotes = pgTable(
 
 Di worker, handler yang menyentuh data tenant wajib memakai `withTenant(db, job.data.tenantId, ...)`.
 
+## Peran dan izin
+
+Peran anggota (Pemilik, Admin, Keuangan, Estimator, Lapangan, Viewer) dipetakan ke izin di `packages/core/src/permissions.ts`, satu sumber untuk API dan web:
+
+- API menolak dengan 403 lewat `requirePermission('quotes.edit')` atau `allowed(c, ...)`. Ini yang benar-benar menjaga data.
+- Web memakai `useCan()` dan `requireCan()` (`apps/web/src/lib/me.ts`) hanya untuk menyembunyikan menu dan tombol.
+- Role Lapangan tidak melihat uang: nilai kontrak, termin, penawaran dan file PO dibuang di API (`hideProjectValue`).
+- Better Auth hanya perlu tahu nama perannya (`packages/core/src/auth-access.ts`) supaya undangan dan ganti peran menerima peran baru.
+
+Menambah modul baru: tambah izinnya di `permissions`, beri ke peran yang sesuai, lalu pasang di route API dan menu.
+
 ## Deploy
 
 Satu image untuk dua proses:

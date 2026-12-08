@@ -87,6 +87,27 @@ export async function signUpWithTenant(label: string) {
   return (await signUpWithTenantInfo(label)).cookie
 }
 
+/** Invites a new user to the owner's tenant with `role` and accepts. Returns their cookie. */
+export async function addMember(ownerCookie: string, label: string, role: string) {
+  const email = `${label}-${run}@example.test`
+  const invitation = await json<{ id: string }>(
+    call('/api/auth/organization/invite-member', {
+      method: 'POST',
+      cookie: ownerCookie,
+      body: { email, role },
+    }),
+  )
+  const { cookie } = await signUp(label, email)
+  await json(
+    call('/api/auth/organization/accept-invitation', {
+      method: 'POST',
+      cookie,
+      body: { invitationId: invitation.id },
+    }),
+  )
+  return cookie
+}
+
 export async function cleanup() {
   const admin = createDb(process.env.DATABASE_URL_ADMIN ?? '')
   await admin.delete(schema.organization).where(inArray(schema.organization.id, created.orgs))
