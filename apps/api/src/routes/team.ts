@@ -14,43 +14,42 @@ const inviter = alias(user, 'inviter')
 /** Members and pending invitations of the active tenant. Changes go through Better Auth. */
 export const team = new Hono<AppEnv>().use(requireTenant).get('/', async (c) => {
   const tenantId = c.var.tenantId
-  const [[org], members, invitations] = await Promise.all([
-    c.var.tx
-      .select({ name: organization.name })
-      .from(organization)
-      .where(eq(organization.id, tenantId)),
-    c.var.tx
-      .select({
-        id: member.id,
-        userId: member.userId,
-        role: member.role,
-        joinedAt: member.createdAt,
-        name: user.name,
-        email: user.email,
-      })
-      .from(member)
-      .innerJoin(user, eq(user.id, member.userId))
-      .where(eq(member.organizationId, tenantId))
-      .orderBy(asc(member.createdAt)),
-    c.var.tx
-      .select({
-        id: invitation.id,
-        email: invitation.email,
-        role: invitation.role,
-        expiresAt: invitation.expiresAt,
-        invitedBy: inviter.name,
-      })
-      .from(invitation)
-      .innerJoin(inviter, eq(inviter.id, invitation.inviterId))
-      .where(
-        and(
-          eq(invitation.organizationId, tenantId),
-          eq(invitation.status, 'pending'),
-          gt(invitation.expiresAt, new Date()),
-        ),
-      )
-      .orderBy(asc(invitation.createdAt)),
-  ])
+  // Sequential: the transaction's single connection runs one query at a time.
+  const [org] = await c.var.tx
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, tenantId))
+  const members = await c.var.tx
+    .select({
+      id: member.id,
+      userId: member.userId,
+      role: member.role,
+      joinedAt: member.createdAt,
+      name: user.name,
+      email: user.email,
+    })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(eq(member.organizationId, tenantId))
+    .orderBy(asc(member.createdAt))
+  const invitations = await c.var.tx
+    .select({
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      expiresAt: invitation.expiresAt,
+      invitedBy: inviter.name,
+    })
+    .from(invitation)
+    .innerJoin(inviter, eq(inviter.id, invitation.inviterId))
+    .where(
+      and(
+        eq(invitation.organizationId, tenantId),
+        eq(invitation.status, 'pending'),
+        gt(invitation.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(asc(invitation.createdAt))
   return c.json({
     organizationName: org?.name ?? '',
     members,

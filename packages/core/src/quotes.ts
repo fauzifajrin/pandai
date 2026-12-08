@@ -4,11 +4,11 @@ import { schema } from '@fabrikasi/db'
 import { desc, eq, max, ne, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
 import { calculateTotals, lineAmount } from './money'
-import { addDays, counterPeriod, formatDocumentNumber, quoteNumber, todayIn } from './numbering'
+import { addDays, quoteNumber, todayIn } from './numbering'
 import type { QuoteAction, QuoteData } from './schemas'
-import { getTenantSettings, nextSequence } from './settings'
+import { allocateNumber, getTenantSettings } from './settings'
 
-const { customers, quoteItems, quoteLinks, quotes } = schema
+const { customers, projects, quoteItems, quoteLinks, quotes } = schema
 
 type QuoteStatus = (typeof quotes.$inferSelect)['status']
 
@@ -54,8 +54,10 @@ export async function listQuotes(tx: Tx, filter: { status?: QuoteStatus } = {}) 
       issueDate: quotes.issueDate,
       validUntil: quotes.validUntil,
       total: quotes.total,
+      projectId: projects.id,
     })
     .from(quotes)
+    .leftJoin(projects, eq(projects.quoteId, quotes.id))
     .where(filter.status ? eq(quotes.status, filter.status) : ne(quotes.status, 'superseded'))
     .orderBy(desc(quotes.issueDate), desc(quotes.createdAt))
   return rows.map(({ baseNumber, revision, ...row }) => ({
@@ -69,32 +71,40 @@ export async function getQuote(tx: Tx, id: string) {
   const [quote] = await tx.select().from(quotes).where(eq(quotes.id, id))
   if (!quote) throw new DomainError('not_found', 'Penawaran tidak ditemukan')
 
-  const [items, revisions, [link]] = await Promise.all([
-    tx.select().from(quoteItems).where(eq(quoteItems.quoteId, id)).orderBy(quoteItems.position),
-    tx
-      .select({
-        id: quotes.id,
-        revision: quotes.revision,
-        status: quotes.status,
-        createdAt: quotes.createdAt,
-      })
-      .from(quotes)
-      .where(eq(quotes.baseNumber, quote.baseNumber))
-      .orderBy(desc(quotes.revision)),
-    tx
-      .select({
-        token: quoteLinks.token,
-        viewCount: quoteLinks.viewCount,
-        lastViewedAt: quoteLinks.lastViewedAt,
-      })
-      .from(quoteLinks)
-      .where(eq(quoteLinks.baseNumber, quote.baseNumber)),
-  ])
+  // Sequential on purpose: one transaction is one connection, which runs one query at a time.
+  const items = await tx
+    .select()
+    .from(quoteItems)
+    .where(eq(quoteItems.quoteId, id))
+    .orderBy(quoteItems.position)
+  const revisions = await tx
+    .select({
+      id: quotes.id,
+      revision: quotes.revision,
+      status: quotes.status,
+      createdAt: quotes.createdAt,
+    })
+    .from(quotes)
+    .where(eq(quotes.baseNumber, quote.baseNumber))
+    .orderBy(desc(quotes.revision))
+  const [link] = await tx
+    .select({
+      token: quoteLinks.token,
+      viewCount: quoteLinks.viewCount,
+      lastViewedAt: quoteLinks.lastViewedAt,
+    })
+    .from(quoteLinks)
+    .where(eq(quoteLinks.baseNumber, quote.baseNumber))
+  const [project] = await tx
+    .select({ id: projects.id, number: projects.number, status: projects.status })
+    .from(projects)
+    .where(eq(projects.quoteId, id))
 
   return {
     ...quote,
     number: quoteNumber(quote.baseNumber, quote.revision),
     link: link ?? null,
+    project: project ?? null,
     items,
     revisions: revisions.map((r) => ({ ...r, number: quoteNumber(quote.baseNumber, r.revision) })),
   }
@@ -266,34 +276,28 @@ export async function createQuoteLink(
   return getQuote(tx, id)
 }
 
-/**
- * Draws the next free quote number for the document date. Numbers already in
- * use (after the format or the next number was changed in settings) are skipped.
- */
-async function allocateQuoteNumber(
+/** Next free quote number for the document date. */
+function allocateQuoteNumber(
   tx: Tx,
   settings: Awaited<ReturnType<typeof getTenantSettings>>,
   date: string,
 ) {
-  const period = counterPeriod(settings.quoteNumberReset, date)
-  for (let attempt = 0; attempt < 1000; attempt++) {
-    const seq = await nextSequence(tx, 'quote', period)
-    const baseNumber = formatDocumentNumber(settings.quoteNumberFormat, {
-      seq,
-      date,
-      code: settings.documentCode,
-    })
-    const [taken] = await tx
-      .select({ id: quotes.id })
-      .from(quotes)
-      .where(eq(quotes.baseNumber, baseNumber))
-      .limit(1)
-    if (!taken) return baseNumber
-  }
-  throw new DomainError(
-    'invalid_state',
-    'Tidak ada nomor penawaran yang kosong. Cek format dan nomor berikutnya di Pengaturan.',
-  )
+  return allocateNumber(tx, {
+    docType: 'quote',
+    format: settings.quoteNumberFormat,
+    reset: settings.quoteNumberReset,
+    code: settings.documentCode,
+    date,
+    label: 'penawaran',
+    isTaken: async (baseNumber) => {
+      const [taken] = await tx
+        .select({ id: quotes.id })
+        .from(quotes)
+        .where(eq(quotes.baseNumber, baseNumber))
+        .limit(1)
+      return Boolean(taken)
+    },
+  })
 }
 
 /** Defaults for a new quote form. */

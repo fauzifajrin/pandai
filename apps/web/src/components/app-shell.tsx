@@ -4,6 +4,7 @@ import {
   Bell,
   ChevronsUpDown,
   FileText,
+  FolderKanban,
   LayoutDashboard,
   LogOut,
   type LucideIcon,
@@ -21,7 +22,7 @@ import { formatRelative } from '@/lib/quotes'
 import { cn, initials } from '@/lib/utils'
 
 type NavItem = {
-  to: '/' | '/penawaran' | '/pelanggan' | '/pengaturan'
+  to: '/' | '/penawaran' | '/proyek' | '/pelanggan' | '/pengaturan'
   label: string
   icon: LucideIcon
   exact?: boolean
@@ -30,6 +31,7 @@ type NavItem = {
 const main: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { to: '/penawaran', label: 'Penawaran', icon: FileText },
+  { to: '/proyek', label: 'Proyek', icon: FolderKanban },
 ]
 const masterData: NavItem[] = [{ to: '/pelanggan', label: 'Pelanggan', icon: Users }]
 const system: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Settings }]

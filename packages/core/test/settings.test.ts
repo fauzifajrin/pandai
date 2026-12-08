@@ -6,9 +6,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   companyProfileInput,
   createCustomer,
+  createProject,
   createQuote,
   documentSettingsInput,
   getSettings,
+  projectInput,
   quoteDefaults,
   quoteInput,
   todayIn,
@@ -47,6 +49,9 @@ const documents = (overrides: Record<string, unknown> = {}) =>
     quoteValidityDays: '30',
     quoteTerms: 'DP 30%',
     taxMode: 'ppn',
+    projectNumberFormat: 'PRJ-{YYYY}-{###}',
+    projectNumberReset: 'yearly',
+    projectNextNumber: '1',
     ...overrides,
   })
 
@@ -78,6 +83,9 @@ describe('settings', () => {
       quoteNumberReset: 'never',
       quoteNextNumber: 1,
       quoteValidityDays: 14,
+      projectNumberFormat: 'PRJ-{YYYY}-{###}',
+      projectNumberReset: 'yearly',
+      projectNextNumber: 1,
     })
   })
 
@@ -144,6 +152,37 @@ describe('settings', () => {
     })
     expect(yearlyWithoutYear.success).toBe(false)
     expect(yearlyWithoutYear.error?.issues[0]?.path).toEqual(['quoteNumberFormat'])
+  })
+
+  it('numbers projects with their own format and next number', async () => {
+    const s = await asTenant((tx) =>
+      updateDocumentSettings(
+        tx,
+        documents({ projectNumberFormat: 'P/{KODE}/{YY}/{####}', projectNextNumber: '7' }),
+      ),
+    )
+    expect(s.documents).toMatchObject({ projectNextNumber: 7, projectNumberReset: 'yearly' })
+
+    const project = await asTenant((tx) =>
+      createProject(
+        tx,
+        projectInput.parse({
+          name: 'Rangka atap',
+          customerId,
+          contractValue: '1000000',
+          taxMode: 'none',
+          terms: [],
+        }),
+        { userId, name: 'Settings Tester' },
+      ),
+    )
+    expect(project.number).toBe(`P/LPF/${today.slice(2, 4)}/0007`)
+
+    const projectWithoutYear = documentSettingsInput.safeParse({
+      ...documents(),
+      projectNumberFormat: 'PRJ-{###}',
+    })
+    expect(projectWithoutYear.error?.issues[0]?.path).toEqual(['projectNumberFormat'])
   })
 })
 

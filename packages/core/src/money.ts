@@ -114,3 +114,23 @@ export const formatDecimalInput = (value: DecimalInput) =>
 
 /** "1.250" or "2,5" */
 export const formatQty = (value: DecimalInput) => quantity.format(new D(value).toNumber())
+
+/** Sum of decimals, exact. */
+export const sumDecimals = (values: DecimalInput[]) =>
+  values.reduce<Decimal>((sum, v) => sum.plus(v), new D(0)).toFixed()
+
+export const isEqual = (a: DecimalInput, b: DecimalInput) => new D(a).eq(b)
+
+/**
+ * Splits a total by percentages, in whole rupiah. When the percentages add up
+ * to 100 the last share takes the rounding remainder, so the shares add up to
+ * the total exactly.
+ */
+export function splitByPercent(total: DecimalInput, percents: DecimalInput[]) {
+  const shares = percents.map((p) => new D(toRupiah(new D(total).times(p).dividedBy(100))))
+  if (shares.length > 0 && new D(sumDecimals(percents)).eq(100)) {
+    const others = shares.slice(0, -1).reduce((sum, s) => sum.plus(s), new D(0))
+    shares[shares.length - 1] = new D(total).minus(others)
+  }
+  return shares.map(toAmount)
+}

@@ -19,24 +19,22 @@ export async function listNotifications(tx: Tx, userId: string, limit = 20) {
     .where(eq(notificationCursors.userId, userId))
   const seenAt = cursor?.seenAt
 
-  const [items, [unread]] = await Promise.all([
-    tx
-      .select({
-        id: notifications.id,
-        kind: notifications.kind,
-        title: notifications.title,
-        body: notifications.body,
-        quoteId: notifications.quoteId,
-        createdAt: notifications.createdAt,
-      })
-      .from(notifications)
-      .orderBy(desc(notifications.createdAt))
-      .limit(limit),
-    tx
-      .select({ count: count() })
-      .from(notifications)
-      .where(seenAt ? gt(notifications.createdAt, seenAt) : undefined),
-  ])
+  const items = await tx
+    .select({
+      id: notifications.id,
+      kind: notifications.kind,
+      title: notifications.title,
+      body: notifications.body,
+      quoteId: notifications.quoteId,
+      createdAt: notifications.createdAt,
+    })
+    .from(notifications)
+    .orderBy(desc(notifications.createdAt))
+    .limit(limit)
+  const [unread] = await tx
+    .select({ count: count() })
+    .from(notifications)
+    .where(seenAt ? gt(notifications.createdAt, seenAt) : undefined)
 
   return {
     items: items.map((n) => ({ ...n, unread: !seenAt || n.createdAt > seenAt })),
