@@ -110,6 +110,7 @@ export const quoteItems = pgTable(
   },
   (t) => [
     index('quote_items_quote_id_idx').on(t.quoteId, t.position),
+    unique('quote_items_tenant_id_uq').on(t.tenantId, t.id),
     foreignKey({
       name: 'quote_items_quote_fk',
       columns: [t.tenantId, t.quoteId],

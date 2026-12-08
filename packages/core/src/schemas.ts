@@ -188,6 +188,12 @@ export const documentSettingsInput = z
     receiptNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
     receiptNumberReset: z.enum(numberResets),
     receiptNextNumber: wholeNumber(1, 99_999_999),
+    deliveryNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
+    deliveryNumberReset: z.enum(numberResets),
+    deliveryNextNumber: wholeNumber(1, 99_999_999),
+    bastNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
+    bastNumberReset: z.enum(numberResets),
+    bastNextNumber: wholeNumber(1, 99_999_999),
     constructionQualification: z
       .union([z.literal(''), z.enum(constructionQualifications)])
       .nullish()
@@ -199,6 +205,8 @@ export const documentSettingsInput = z
       ['projectNumberFormat', s.projectNumberFormat, s.projectNumberReset],
       ['invoiceNumberFormat', s.invoiceNumberFormat, s.invoiceNumberReset],
       ['receiptNumberFormat', s.receiptNumberFormat, s.receiptNumberReset],
+      ['deliveryNumberFormat', s.deliveryNumberFormat, s.deliveryNumberReset],
+      ['bastNumberFormat', s.bastNumberFormat, s.bastNumberReset],
     ] as const
     for (const [path, format, reset] of formats) {
       const problem = numberFormatProblem(format, reset)
@@ -233,6 +241,8 @@ export const projectTermInput = z.object({
     .refine(isPositive, 'Harus lebih dari 0')
     .refine((v) => !exceeds(v, 100), 'Maksimal 100'),
   note: optionalText(200),
+  /** Billed only with a signed BAST attached. */
+  requiresBast: z.boolean().default(false),
 })
 
 export const projectInput = z
@@ -405,6 +415,8 @@ export const invoiceInput = z
     projectId: optionalId,
     termId: optionalId,
     quoteId: optionalId,
+    /** A signed BAST of the same project, sent along with the invoice. */
+    bastId: optionalId,
     attention: optionalText(200),
     subject: z.string().trim().min(1, 'Perihal wajib diisi').max(300),
     issueDate: z.iso.date('Tanggal tidak valid'),
@@ -501,3 +513,70 @@ export const invoicePaymentInput = z
   )
 export type InvoicePaymentInput = z.input<typeof invoicePaymentInput>
 export type InvoicePaymentData = z.output<typeof invoicePaymentInput>
+
+// ── Surat jalan & BAST ──
+
+export const deliveryItemInput = z.object({
+  /** Set when the line comes from the project's quote, so partial deliveries add up. */
+  quoteItemId: optionalId,
+  description: z.string().trim().min(1, 'Uraian wajib diisi').max(500),
+  qty: decimal().refine(isPositive, 'Harus lebih dari 0'),
+  unit: z.string().trim().min(1, 'Wajib').max(20),
+  notes: optionalText(300),
+})
+
+export const deliveryOrderInput = z.object({
+  projectId: z.uuid('Pilih proyek'),
+  date: z.iso.date('Tanggal tidak valid'),
+  shipTo: z.string().trim().min(1, 'Alamat kirim wajib diisi').max(500),
+  recipientName: optionalText(120),
+  recipientPhone: optionalText(40),
+  vehicle: optionalText(120),
+  driverName: optionalText(120),
+  notes: optionalText(1000),
+  items: z.array(deliveryItemInput).min(1, 'Minimal satu barang').max(200),
+})
+export type DeliveryOrderInput = z.input<typeof deliveryOrderInput>
+export type DeliveryOrderData = z.output<typeof deliveryOrderInput>
+
+export const deliveryStatusInput = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('send') }),
+  z.object({
+    action: z.literal('deliver'),
+    receivedBy: z.string().trim().min(1, 'Nama penerima wajib diisi').max(120),
+    receivedDate: z.iso.date('Tanggal tidak valid'),
+    signedFileId: fileId,
+  }),
+  z.object({ action: z.literal('cancel'), reason: optionalText(500) }),
+])
+export type DeliveryStatusChange = z.output<typeof deliveryStatusInput>
+
+export const handoverListQuery = z.object({ project: z.uuid().optional() })
+
+export const deliveryDefaultsQuery = z.object({ project: z.uuid() })
+
+export const bastInput = z.object({
+  projectId: z.uuid('Pilih proyek'),
+  date: z.iso.date('Tanggal tidak valid'),
+  scopeOfWork: z.string().trim().min(1, 'Pekerjaan wajib diisi').max(300),
+  reference: optionalText(100),
+  progress: wholeNumber(1, 100),
+  location: z.string().trim().min(1, 'Kota wajib diisi').max(60),
+  party1Name: z.string().trim().min(1, 'Nama wajib diisi').max(120),
+  party1Title: optionalText(120),
+  party1Company: z.string().trim().min(1, 'Perusahaan wajib diisi').max(200),
+  party1Address: z.string().trim().min(1, 'Alamat wajib diisi').max(500),
+  party2Name: z.string().trim().min(1, 'Nama wajib diisi').max(120),
+  party2Title: optionalText(120),
+  party2Company: z.string().trim().min(1, 'Perusahaan wajib diisi').max(200),
+  party2Address: z.string().trim().min(1, 'Alamat wajib diisi').max(500),
+  notes: optionalText(1000),
+})
+export type BastInput = z.input<typeof bastInput>
+export type BastData = z.output<typeof bastInput>
+
+export const bastStatusInput = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('sign'), signedFileId: fileId }),
+  z.object({ action: z.literal('cancel'), reason: optionalText(500) }),
+])
+export type BastStatusChange = z.output<typeof bastStatusInput>

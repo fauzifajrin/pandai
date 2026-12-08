@@ -63,6 +63,7 @@ function EditProjectPage() {
             label: t.label,
             percent: formatDecimalInput(t.percent),
             note: t.note ?? '',
+            requiresBast: t.requiresBast,
           })),
           notes: project.notes ?? '',
         }}

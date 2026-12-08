@@ -31,6 +31,7 @@ const uploadPermission: Record<FileKind, Permission> = {
   po: 'projects.edit',
   receipt: 'cash.record',
   withholding_slip: 'invoices.edit',
+  signed_document: 'documents.edit',
   // Site photos and similar, added while working on a project.
   attachment: 'projects.progress',
 }

@@ -83,6 +83,7 @@ export async function getProject(tx: Tx, id: string) {
       label: projectTerms.label,
       percent: projectTerms.percent,
       note: projectTerms.note,
+      requiresBast: projectTerms.requiresBast,
     })
     .from(projectTerms)
     .where(eq(projectTerms.projectId, id))

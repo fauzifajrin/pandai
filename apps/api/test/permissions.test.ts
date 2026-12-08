@@ -41,7 +41,12 @@ describe('roles and permissions', () => {
       call('/api/me', { cookie: field }),
     )
     expect(me.roles).toEqual(['field'])
-    expect(me.permissions).toEqual(['projects.view', 'projects.progress', 'cash.record'])
+    expect(me.permissions).toEqual([
+      'projects.view',
+      'projects.progress',
+      'documents.edit',
+      'cash.record',
+    ])
     const mine = await json<{ permissions: string[] }>(call('/api/me', { cookie: owner }))
     expect(mine.permissions).toContain('billing.manage')
   })

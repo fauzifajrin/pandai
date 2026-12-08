@@ -20,6 +20,7 @@ import { user } from './auth'
 import { cashAccounts, cashTransactions } from './cash'
 import { customers } from './customers'
 import { files } from './files'
+import { basts } from './handovers'
 import { projects, projectTerms } from './projects'
 import { type CustomerSnapshot, quotes } from './quotes'
 import { taxMode } from './settings'
@@ -65,6 +66,8 @@ export const invoices = pgTable(
     /** Null for a termin invoice only when it was cancelled and its termin removed later. */
     termId: uuid('term_id'),
     quoteId: uuid('quote_id'),
+    /** Signed BAST sent along with the invoice, required by some termin. */
+    bastId: uuid('bast_id'),
     /** Printed under "Catatan". */
     notes: text('notes'),
     taxMode: taxMode('tax_mode').notNull(),
@@ -128,6 +131,11 @@ export const invoices = pgTable(
       name: 'invoices_quote_fk',
       columns: [t.tenantId, t.quoteId],
       foreignColumns: [quotes.tenantId, quotes.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'invoices_bast_fk',
+      columns: [t.tenantId, t.bastId],
+      foreignColumns: [basts.tenantId, basts.id],
     }).onDelete('restrict'),
     tenantIsolation('invoices'),
   ],

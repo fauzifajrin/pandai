@@ -12,7 +12,8 @@
     "./permissions": "./src/permissions.ts",
     "./auth-access": "./src/auth-access.ts",
     "./cashbook": "./src/cashbook.ts",
-    "./invoicing": "./src/invoicing.ts"
+    "./invoicing": "./src/invoicing.ts",
+    "./handover": "./src/handover.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

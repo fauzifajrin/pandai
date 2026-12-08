@@ -105,6 +105,20 @@ function DocumentSettingsPage() {
             lastNumbers={data.receiptLastNumbers}
             today={data.today}
           />
+          <NumberFormatFields
+            doc="delivery"
+            title="Surat jalan"
+            form={form}
+            lastNumbers={data.deliveryLastNumbers}
+            today={data.today}
+          />
+          <NumberFormatFields
+            doc="bast"
+            title="BAST"
+            form={form}
+            lastNumbers={data.bastLastNumbers}
+            today={data.today}
+          />
         </Card>
 
         <Card>
@@ -225,6 +239,12 @@ const fieldNames = {
     reset: 'receiptNumberReset',
     next: 'receiptNextNumber',
   },
+  delivery: {
+    format: 'deliveryNumberFormat',
+    reset: 'deliveryNumberReset',
+    next: 'deliveryNextNumber',
+  },
+  bast: { format: 'bastNumberFormat', reset: 'bastNumberReset', next: 'bastNextNumber' },
 } as const
 
 /** Format, reset and next number for one document type, with a live preview. */

@@ -69,21 +69,21 @@ export const termPresets: { label: string; terms: Term[] }[] = [
   {
     label: 'DP 30 · Progres 40 · Pelunasan 25 · Retensi 5',
     terms: [
-      { label: 'DP', percent: '30', note: 'sebelum pekerjaan dimulai' },
-      { label: 'Progres', percent: '40', note: 'saat barang dikirim' },
-      { label: 'Pelunasan', percent: '25', note: 'setelah BAST' },
-      { label: 'Retensi', percent: '5', note: 'setelah masa pemeliharaan' },
+      { label: 'DP', percent: '30', note: 'sebelum pekerjaan dimulai', requiresBast: false },
+      { label: 'Progres', percent: '40', note: 'saat barang dikirim', requiresBast: false },
+      { label: 'Pelunasan', percent: '25', note: 'setelah BAST', requiresBast: true },
+      { label: 'Retensi', percent: '5', note: 'setelah masa pemeliharaan', requiresBast: false },
     ],
   },
   {
     label: 'DP 50 · Pelunasan 50',
     terms: [
-      { label: 'DP', percent: '50', note: 'sebelum pekerjaan dimulai' },
-      { label: 'Pelunasan', percent: '50', note: 'setelah BAST' },
+      { label: 'DP', percent: '50', note: 'sebelum pekerjaan dimulai', requiresBast: false },
+      { label: 'Pelunasan', percent: '50', note: 'setelah BAST', requiresBast: true },
     ],
   },
   {
     label: 'Lunas 100%',
-    terms: [{ label: 'Pelunasan', percent: '100', note: 'setelah BAST' }],
+    terms: [{ label: 'Pelunasan', percent: '100', note: 'setelah BAST', requiresBast: true }],
   },
 ]

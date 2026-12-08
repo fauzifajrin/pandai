@@ -262,6 +262,19 @@ function InvoiceDetailPage() {
                   ) : null}
                 </Field>
               ) : null}
+              {invoice.bast ? (
+                <Field label="Lampiran BAST">
+                  <Link
+                    to="/bast/$id"
+                    params={{ id: invoice.bast.id }}
+                    className="font-medium text-accent-foreground tabular-nums hover:underline"
+                  >
+                    {invoice.bast.number}
+                  </Link>{' '}
+                  · progres {invoice.bast.progress}%
+                  {invoice.bast.status === 'cancelled' ? ' (dibatalkan)' : ''}
+                </Field>
+              ) : null}
               {invoice.quote ? (
                 <Field label="Penawaran">
                   <Link

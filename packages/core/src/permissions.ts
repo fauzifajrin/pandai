@@ -13,6 +13,8 @@ export const permissions = [
   /** Move a project between stages and report progress. */
   'projects.progress',
   'projects.edit',
+  /** Surat jalan and BAST. */
+  'documents.edit',
   'cash.view',
   /** Record a cost spent on a project (field staff). */
   'cash.record',
@@ -41,6 +43,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'quotes.view',
     'projects.view',
     'projects.value',
+    'documents.edit',
     'cash.view',
     'cash.record',
     'cash.edit',
@@ -60,7 +63,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'customers.view',
     'customers.edit',
   ],
-  field: ['projects.view', 'projects.progress', 'cash.record'],
+  field: ['projects.view', 'projects.progress', 'documents.edit', 'cash.record'],
   viewer: [
     'costing.view',
     'quotes.view',
@@ -80,6 +83,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'projects.value',
     'projects.progress',
     'projects.edit',
+    'documents.edit',
     'customers.view',
     'customers.edit',
   ],
@@ -98,9 +102,15 @@ export const can = (roles: readonly string[], permission: Permission) =>
 export const roleInfo: Record<Role, { label: string; hint: string }> = {
   owner: { label: 'Pemilik', hint: 'Akses penuh, termasuk langganan' },
   admin: { label: 'Admin', hint: 'Semua modul, pengaturan dan pengguna' },
-  finance: { label: 'Keuangan', hint: 'Kas, invoice dan pembayaran; lihat penawaran & proyek' },
+  finance: {
+    label: 'Keuangan',
+    hint: 'Kas, invoice, pembayaran, surat jalan & BAST; lihat penawaran & proyek',
+  },
   estimator: { label: 'Estimator', hint: 'Estimasi HPP dan penawaran; lihat proyek' },
-  field: { label: 'Lapangan', hint: 'Update tahap proyek dan catat biaya proyek' },
+  field: {
+    label: 'Lapangan',
+    hint: 'Update tahap proyek, surat jalan & BAST, catat biaya proyek',
+  },
   viewer: { label: 'Viewer', hint: 'Lihat semua data tanpa mengubah, misalnya akuntan' },
   member: { label: 'Staf', hint: 'Penawaran, proyek dan pelanggan' },
 }

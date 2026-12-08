@@ -59,6 +59,12 @@ const documents = (overrides: Record<string, unknown> = {}) =>
     receiptNumberFormat: 'KW/{YYYY}/{####}',
     receiptNumberReset: 'never',
     receiptNextNumber: '1',
+    deliveryNumberFormat: 'SJ/{YYYY}/{MM}/{####}',
+    deliveryNumberReset: 'monthly',
+    deliveryNextNumber: '1',
+    bastNumberFormat: 'BAST/{YYYY}/{####}',
+    bastNumberReset: 'yearly',
+    bastNextNumber: '1',
     constructionQualification: '',
     ...overrides,
   })
@@ -98,6 +104,10 @@ describe('settings', () => {
       invoiceNumberReset: 'never',
       invoiceDueDays: 30,
       receiptNumberFormat: 'KW/{YYYY}/{####}',
+      deliveryNumberFormat: 'SJ/{YYYY}/{MM}/{####}',
+      deliveryNumberReset: 'monthly',
+      bastNumberFormat: 'BAST/{YYYY}/{####}',
+      bastNumberReset: 'yearly',
       constructionQualification: null,
     })
   })

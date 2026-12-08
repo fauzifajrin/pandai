@@ -98,6 +98,7 @@ export function invoiceToInput(invoice: InvoiceDetail): InvoiceInput {
     projectId: invoice.project?.id ?? null,
     termId: invoice.termId,
     quoteId: invoice.quote?.id ?? null,
+    bastId: invoice.bastId ?? '',
     attention: invoice.attention ?? '',
     subject: invoice.subject,
     issueDate: invoice.issueDate,
