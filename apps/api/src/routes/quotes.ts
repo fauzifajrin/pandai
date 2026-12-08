@@ -1,9 +1,11 @@
 import {
   createQuote,
+  createQuoteLink,
   getQuote,
   listQuotes,
   quoteDefaults,
   quoteInput,
+  quoteLinkInput,
   quoteListQuery,
   quoteTransitionInput,
   reviseQuote,
@@ -32,7 +34,20 @@ export const quotes = new Hono<AppEnv>()
     c.json(await updateQuote(c.var.tx, c.req.valid('param').id, c.req.valid('json'))),
   )
   .post('/:id/transition', idParam, zValidator('json', quoteTransitionInput), async (c) =>
-    c.json(await transitionQuote(c.var.tx, c.req.valid('param').id, c.req.valid('json').action)),
+    c.json(
+      await transitionQuote(c.var.tx, c.req.valid('param').id, c.req.valid('json').action, {
+        userId: c.var.user.id,
+        name: c.var.user.name,
+      }),
+    ),
+  )
+  .post('/:id/link', idParam, zValidator('json', quoteLinkInput), async (c) =>
+    c.json(
+      await createQuoteLink(c.var.tx, c.req.valid('param').id, {
+        userId: c.var.user.id,
+        reset: c.req.valid('json').reset,
+      }),
+    ),
   )
   .post('/:id/revise', idParam, async (c) =>
     c.json(await reviseQuote(c.var.tx, c.req.valid('param').id, { userId: c.var.user.id }), 201),

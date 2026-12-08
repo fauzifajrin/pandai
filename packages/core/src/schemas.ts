@@ -94,6 +94,21 @@ export const quoteActions = ['send', 'accept', 'reject', 'cancel'] as const
 export type QuoteAction = (typeof quoteActions)[number]
 export const quoteTransitionInput = z.object({ action: z.enum(quoteActions) })
 
+/** `reset` replaces the token, so the old link stops working. */
+export const quoteLinkInput = z.object({ reset: z.boolean().default(false) })
+
+/** A customer's answer through the public link. */
+export const quoteDecisionInput = z.object({
+  decision: z.enum(['accept', 'reject']),
+  /** The revision the customer was looking at; a newer one must be read first. */
+  revision: z.number().int().min(0),
+  name: z.string().trim().min(2, 'Nama wajib diisi').max(120, 'Maksimal 120 karakter'),
+  note: optionalText(1000),
+})
+
+export type QuoteDecisionInput = z.input<typeof quoteDecisionInput>
+export type QuoteDecision = z.output<typeof quoteDecisionInput>
+
 /** Text that is stored as '' when empty (settings columns are NOT NULL). */
 const blankText = (max: number) => z.string().trim().max(max, `Maksimal ${max} karakter`)
 

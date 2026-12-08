@@ -46,6 +46,19 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
   }
 })
 
+/** Whether the request comes from a signed-in member of `tenantId`, e.g. staff previewing a public link. */
+export async function isMemberRequest(headers: Headers, tenantId: string) {
+  const result = await auth.api.getSession({ headers })
+  if (!result) return false
+  const [membership] = await db
+    .select({ id: schema.member.id })
+    .from(schema.member)
+    .where(
+      and(eq(schema.member.organizationId, tenantId), eq(schema.member.userId, result.user.id)),
+    )
+  return Boolean(membership)
+}
+
 export const managerRoles = ['owner', 'admin']
 
 /** Whether the user may change tenant-wide settings. */

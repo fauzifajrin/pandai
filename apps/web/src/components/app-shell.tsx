@@ -1,6 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
+  Bell,
   ChevronsUpDown,
   FileText,
   LayoutDashboard,
@@ -10,11 +11,14 @@ import {
   Settings,
   Users,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
+import { client, ok } from '@/lib/api'
 import { authClient } from '@/lib/auth'
-import { initials } from '@/lib/utils'
+import { notificationsQuery } from '@/lib/notifications'
+import { formatRelative } from '@/lib/quotes'
+import { cn, initials } from '@/lib/utils'
 
 type NavItem = {
   to: '/' | '/penawaran' | '/pelanggan' | '/pengaturan'
@@ -42,6 +46,25 @@ function NavLinks({ items }: { items: NavItem[] }) {
   ))
 }
 
+/** Closes a popover on Escape or a click outside `ref`. */
+function useDismiss(open: boolean, close: () => void, ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!open) return
+    const onEvent = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)
+      )
+        close()
+    }
+    document.addEventListener('mousedown', onEvent)
+    document.addEventListener('keydown', onEvent)
+    return () => {
+      document.removeEventListener('mousedown', onEvent)
+      document.removeEventListener('keydown', onEvent)
+    }
+  }, [open, close, ref])
+}
+
 function TenantBadge() {
   const { data: org } = authClient.useActiveOrganization()
   const { data: orgs } = authClient.useListOrganizations()
@@ -51,21 +74,7 @@ function TenantBadge() {
   const menu = useRef<HTMLDivElement>(null)
   const others = (orgs ?? []).filter((o) => o.id !== org?.id)
 
-  useEffect(() => {
-    if (!open) return
-    const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent ? e.key === 'Escape' : !menu.current?.contains(e.target as Node)
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [open])
+  useDismiss(open, () => setOpen(false), menu)
 
   async function switchTo(organizationId: string) {
     setOpen(false)
@@ -131,6 +140,105 @@ function TenantBadge() {
   )
 }
 
+function NotificationBell() {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const { data } = useQuery(notificationsQuery)
+  const [open, setOpen] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
+  const unread = data?.unreadCount ?? 0
+
+  const markSeen = useMutation({
+    mutationFn: async () => (await ok(client.api.notifications.seen.$post())).json(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationsQuery.queryKey }),
+  })
+
+  // A customer answer changes quote statuses: refresh them when something new arrives.
+  const newest = data?.items[0]?.id
+  const lastNewest = useRef(newest)
+  useEffect(() => {
+    if (lastNewest.current !== undefined && newest !== lastNewest.current) {
+      void queryClient.invalidateQueries({ queryKey: ['quotes'] })
+    }
+    lastNewest.current = newest
+  }, [newest, queryClient])
+
+  // Unread items stay highlighted while the panel is open; closing it marks them seen.
+  const close = () => {
+    setOpen(false)
+    if (unread > 0 && !markSeen.isPending) markSeen.mutate()
+  }
+  useDismiss(open, close, panel)
+
+  return (
+    <div ref={panel} className="relative">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'}
+        aria-expanded={open}
+        onClick={() => (open ? close() : setOpen(true))}
+        className="relative"
+      >
+        <Bell />
+        {unread > 0 ? (
+          <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
+            {unread > 9 ? '9+' : unread}
+          </span>
+        ) : null}
+      </Button>
+      {open ? (
+        <div className="fixed inset-x-4 top-14 z-30 overflow-hidden rounded-xl border border-chrome bg-card shadow-card sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[360px]">
+          <div className="border-b border-divider px-4 py-3 text-sm font-semibold">Notifikasi</div>
+          {data && data.items.length > 0 ? (
+            <ul className="max-h-[min(420px,70dvh)] divide-y divide-divider overflow-y-auto">
+              {data.items.map((n) => (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    disabled={!n.quoteId}
+                    onClick={async () => {
+                      close()
+                      if (n.quoteId)
+                        await navigate({ to: '/penawaran/$id', params: { id: n.quoteId } })
+                    }}
+                    className={cn(
+                      'flex w-full cursor-pointer gap-3 px-4 py-3 text-left hover:bg-hover disabled:cursor-default',
+                      n.unread && 'bg-accent/40',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'mt-1.5 size-2 flex-none rounded-full',
+                        n.unread ? 'bg-primary' : 'bg-transparent',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-semibold">{n.title}</span>
+                      <span className="mt-0.5 line-clamp-2 block text-[13px] text-muted-foreground">
+                        {n.body}
+                      </span>
+                      <span className="mt-1 block text-xs text-faint">
+                        {formatRelative(n.createdAt)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">
+              Belum ada notifikasi. Kabar muncul di sini saat pelanggan membuka atau menanggapi
+              penawaran.
+            </p>
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function UserMenu() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -183,6 +291,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Logo />
           </div>
           <span className="flex-1" />
+          <NotificationBell />
           <UserMenu />
         </header>
         <nav

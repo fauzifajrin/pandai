@@ -7,6 +7,8 @@ import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth'
 import { env } from './env'
 import { customers } from './routes/customers'
+import { notifications } from './routes/notifications'
+import { publicQuotes } from './routes/public'
 import { quotes } from './routes/quotes'
 import { settings } from './routes/settings'
 import { invitations, team } from './routes/team'
@@ -26,6 +28,8 @@ const routes = app
   .route('/api/settings', settings)
   .route('/api/team', team)
   .route('/api/invitations', invitations)
+  .route('/api/notifications', notifications)
+  .route('/api/public/quotes', publicQuotes)
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 

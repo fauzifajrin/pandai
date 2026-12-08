@@ -30,6 +30,9 @@ export const quoteStatus = pgEnum('quote_status', [
   'superseded',
 ])
 
+/** Who recorded the accept/reject: a staff member in the app, or the customer through the public link. */
+export const quoteDecisionSource = pgEnum('quote_decision_source', ['staff', 'customer'])
+
 /** Customer details frozen on the document, so later edits to the customer don't change it. */
 export type CustomerSnapshot = {
   name: string
@@ -67,6 +70,12 @@ export const quotes = pgTable(
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionSource: quoteDecisionSource('decision_source'),
+    /** Name typed by the customer, or the staff member's name. */
+    decidedByName: text('decided_by_name'),
+    decisionNote: text('decision_note'),
+    /** First time the customer opened this revision through the public link. */
+    customerViewedAt: timestamp('customer_viewed_at', { withTimezone: true }),
     ...timestamps(),
   },
   (t) => [
@@ -107,5 +116,28 @@ export const quoteItems = pgTable(
       foreignColumns: [quotes.tenantId, quotes.id],
     }).onDelete('cascade'),
     tenantIsolation('quote_items'),
+  ],
+)
+
+/**
+ * Public link a customer uses to view and answer a quote without an account.
+ * One link per base number: it always shows the newest revision that was sent.
+ * The token is the secret. Without a tenant set, RLS hides every row, so a
+ * token is resolved through the `resolve_quote_link` SQL function (0004).
+ */
+export const quoteLinks = pgTable(
+  'quote_links',
+  {
+    token: text('token').primaryKey(),
+    tenantId: tenantId(),
+    baseNumber: text('base_number').notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    viewCount: integer('view_count').notNull().default(0),
+    lastViewedAt: timestamp('last_viewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('quote_links_tenant_base_uq').on(t.tenantId, t.baseNumber),
+    tenantIsolation('quote_links'),
   ],
 )
