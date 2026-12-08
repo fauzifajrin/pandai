@@ -8,6 +8,7 @@ import { auth } from './auth'
 import { env } from './env'
 import { cash } from './routes/cash'
 import { customers } from './routes/customers'
+import { dashboard } from './routes/dashboard'
 import { estimates, estimateTemplates, materials } from './routes/estimates'
 import { files } from './routes/files'
 import { basts, deliveries } from './routes/handovers'
@@ -31,6 +32,7 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 const routes = app
   .get('/api/health', (c) => c.json({ ok: true }))
   .route('/api/me', me)
+  .route('/api/dashboard', dashboard)
   .route('/api/customers', customers)
   .route('/api/files', files)
   .route('/api/quotes', quotes)

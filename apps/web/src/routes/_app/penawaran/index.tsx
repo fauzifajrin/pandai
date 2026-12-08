@@ -3,14 +3,15 @@ import { todayIn } from '@fabrikasi/core/numbering'
 import { type QuoteStatus, quoteStatuses } from '@fabrikasi/core/schemas'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { FileSpreadsheet, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { downloadXlsx } from '@/lib/excel'
 import { useCan } from '@/lib/me'
-import { formatDate, quoteStatusMeta, quotesQuery } from '@/lib/quotes'
+import { formatDate, type QuoteList, quoteStatusMeta, quotesQuery } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
 
 const tabs: { status?: QuoteStatus; label: string }[] = [
@@ -47,12 +48,18 @@ function QuotesPage() {
         title="Penawaran"
         description={`${quotes.length} penawaran${status ? '' : ' aktif'}`}
         actions={
-          can('quotes.edit') && (
-            <Link to="/penawaran/baru" className={buttonVariants({ variant: 'primary' })}>
-              <Plus aria-hidden="true" />
-              Buat penawaran
-            </Link>
-          )
+          <>
+            <Button variant="ghost" onClick={() => void exportQuotes(quotes, today)}>
+              <FileSpreadsheet aria-hidden="true" />
+              Export Excel
+            </Button>
+            {can('quotes.edit') ? (
+              <Link to="/penawaran/baru" className={buttonVariants({ variant: 'primary' })}>
+                <Plus aria-hidden="true" />
+                Buat penawaran
+              </Link>
+            ) : null}
+          </>
         }
       />
 
@@ -174,5 +181,32 @@ function QuotesPage() {
         </>
       )}
     </>
+  )
+}
+
+type QuoteRow = QuoteList[number]
+
+function exportQuotes(rows: QuoteRow[], today: string) {
+  const date = (value: string) => new Date(`${value}T00:00:00Z`)
+  return downloadXlsx(
+    'Penawaran.xlsx',
+    [
+      { header: 'Nomor', width: 26 },
+      { header: 'Tanggal', width: 12 },
+      { header: 'Berlaku sampai', width: 12 },
+      { header: 'Customer', width: 30 },
+      { header: 'Perihal', width: 36 },
+      { header: 'Total', width: 16 },
+      { header: 'Status', width: 14 },
+    ],
+    rows.map((q) => [
+      q.number,
+      date(q.issueDate),
+      date(q.validUntil),
+      q.customerName,
+      q.subject,
+      Number(q.total),
+      quoteStatusMeta(q.status, q.validUntil, today).label,
+    ]),
   )
 }

@@ -15,7 +15,7 @@ import {
 import type { ReactNode } from 'react'
 import { CashTabs } from '@/components/cash-tabs'
 import { PageHeader } from '@/components/page-header'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
   type CashBook,
@@ -27,6 +27,7 @@ import {
   shiftMonth,
   shortDate,
 } from '@/lib/cash'
+import { downloadXlsx } from '@/lib/excel'
 import { useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
 
@@ -89,6 +90,10 @@ function Ledger() {
         actions={
           canEdit ? (
             <>
+              <Button variant="ghost" onClick={() => void exportBook(book.rows, single?.name)}>
+                <FileSpreadsheet aria-hidden="true" />
+                Export
+              </Button>
               <Link to="/kas/impor" className={buttonVariants({ variant: 'ghost' })}>
                 <FileSpreadsheet aria-hidden="true" />
                 Impor Excel
@@ -106,7 +111,12 @@ function Ledger() {
                 Catat transaksi
               </Link>
             </>
-          ) : null
+          ) : (
+            <Button variant="ghost" onClick={() => void exportBook(book.rows, single?.name)}>
+              <FileSpreadsheet aria-hidden="true" />
+              Export Excel
+            </Button>
+          )
         }
       />
       {canEdit ? <CashTabs /> : null}
@@ -496,5 +506,42 @@ function Transactions({
         </div>
       </Card>
     </>
+  )
+}
+
+function exportBook(rows: Row[], accountName?: string) {
+  const showBalance = rows.some((r) => r.balance !== null)
+  return downloadXlsx(
+    accountName ? `Kas ${accountName}.xlsx` : 'Kas & bank.xlsx',
+    [
+      { header: 'Tanggal', width: 12 },
+      { header: 'Akun', width: 18 },
+      { header: 'Keterangan', width: 36 },
+      { header: 'Kategori', width: 20 },
+      { header: 'Proyek', width: 14 },
+      { header: 'Jenis biaya', width: 14 },
+      { header: 'Masuk', width: 16 },
+      { header: 'Keluar', width: 16 },
+      ...(showBalance ? [{ header: 'Saldo', width: 16 }] : []),
+      { header: 'Dicatat oleh', width: 18 },
+    ],
+    [...rows]
+      .reverse()
+      .map((r) => [
+        new Date(`${r.date}T00:00:00Z`),
+        r.account.name,
+        r.description,
+        r.transferId
+          ? r.direction === 'out'
+            ? `Transfer ke ${r.transferAccountName ?? ''}`
+            : `Transfer dari ${r.transferAccountName ?? ''}`
+          : (r.category?.name ?? null),
+        r.project?.number ?? null,
+        r.costType ? projectCostTypeLabel[r.costType] : null,
+        r.direction === 'in' ? Number(r.amount) : null,
+        r.direction === 'out' ? Number(r.amount) : null,
+        ...(showBalance ? [r.balance === null ? null : Number(r.balance)] : []),
+        r.createdByName,
+      ]),
   )
 }
