@@ -259,3 +259,115 @@ export const projectStatusInput = z.object({
   note: optionalText(500),
 })
 export type ProjectStatusChange = z.output<typeof projectStatusInput>
+
+// ── Kas & biaya ──
+
+export const cashDirections = ['in', 'out'] as const
+export type CashDirection = (typeof cashDirections)[number]
+export const cashAccountKinds = ['cash', 'bank'] as const
+export type CashAccountKind = (typeof cashAccountKinds)[number]
+/** What a project cost was spent on: material, upah, subkon, lain-lain. */
+export const projectCostTypes = ['material', 'labor', 'subcontract', 'other'] as const
+export type ProjectCostType = (typeof projectCostTypes)[number]
+
+/** An optional reference picked from a list; empty → null. */
+const optionalId = z
+  .union([z.literal(''), z.uuid()])
+  .nullish()
+  .transform((v) => v || null)
+
+const positiveAmount = decimal().refine(isPositive, 'Harus lebih dari 0')
+
+export const cashAccountInput = z.object({
+  name: z.string().trim().min(1, 'Nama akun wajib diisi').max(80),
+  kind: z.enum(cashAccountKinds),
+  bankName: optionalText(80),
+  accountNumber: optionalText(40),
+  openingBalance: decimal('0').default('0'),
+  archived: z.boolean().default(false),
+})
+export type CashAccountInput = z.input<typeof cashAccountInput>
+export type CashAccountData = z.output<typeof cashAccountInput>
+
+export const cashCategoryInput = z.object({
+  direction: z.enum(cashDirections),
+  name: z.string().trim().min(1, 'Nama kategori wajib diisi').max(60),
+  archived: z.boolean().default(false),
+})
+export type CashCategoryInput = z.input<typeof cashCategoryInput>
+export type CashCategoryData = z.output<typeof cashCategoryInput>
+
+export const cashTransactionInput = z
+  .object({
+    direction: z.enum(cashDirections),
+    accountId: z.uuid('Pilih akun'),
+    date: z.iso.date('Tanggal tidak valid'),
+    amount: positiveAmount,
+    description: z.string().trim().min(1, 'Keterangan wajib diisi').max(300),
+    categoryId: z.uuid('Pilih kategori'),
+    projectId: optionalId,
+    costType: z.enum(projectCostTypes).nullish(),
+    receiptFileId: fileId,
+  })
+  .superRefine((t, ctx) => {
+    if (t.direction === 'out' && t.projectId && !t.costType) {
+      ctx.addIssue({ code: 'custom', path: ['costType'], message: 'Pilih jenis biaya' })
+    }
+  })
+  // A cost type only means something for money spent on a project.
+  .transform((t) => ({
+    ...t,
+    costType: t.direction === 'out' && t.projectId ? (t.costType ?? null) : null,
+  }))
+export type CashTransactionInput = z.input<typeof cashTransactionInput>
+export type CashTransactionData = z.output<typeof cashTransactionInput>
+
+export const cashTransferInput = z
+  .object({
+    fromAccountId: z.uuid('Pilih akun asal'),
+    toAccountId: z.uuid('Pilih akun tujuan'),
+    date: z.iso.date('Tanggal tidak valid'),
+    amount: positiveAmount,
+    description: optionalText(300),
+  })
+  .refine((t) => t.fromAccountId !== t.toAccountId, {
+    path: ['toAccountId'],
+    message: 'Akun tujuan harus berbeda',
+  })
+export type CashTransferInput = z.input<typeof cashTransferInput>
+export type CashTransferData = z.output<typeof cashTransferInput>
+
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Bulan tidak valid')
+
+export const cashListQuery = z.object({
+  account: z.uuid().optional(),
+  /** YYYY-MM. Without it: the current month, or all time when filtering by project. */
+  month: month.optional(),
+  project: z.uuid().optional(),
+  category: z.uuid().optional(),
+})
+export type CashListQuery = z.output<typeof cashListQuery>
+
+export const maxImportRows = 5000
+
+export const cashImportInput = z.object({
+  accountId: z.uuid('Pilih akun'),
+  fileName: z.string().trim().min(1).max(200),
+  /** Sets the account's opening balance, e.g. "Sisa kas 2024" from the old books. */
+  openingBalance: decimal().nullish(),
+  rows: z
+    .array(
+      z.object({
+        date: z.iso.date(),
+        direction: z.enum(cashDirections),
+        amount: positiveAmount,
+        description: z.string().trim().min(1).max(300),
+        /** A category name; unknown or empty → guessed, else "Lain-lain". */
+        category: z.string().trim().max(60).nullish(),
+      }),
+    )
+    .min(1, 'Tidak ada transaksi untuk diimpor')
+    .max(maxImportRows, `Maksimal ${maxImportRows} baris sekali impor`),
+})
+export type CashImportInput = z.input<typeof cashImportInput>
+export type CashImportData = z.output<typeof cashImportInput>

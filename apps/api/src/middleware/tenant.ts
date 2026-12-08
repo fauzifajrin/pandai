@@ -64,10 +64,10 @@ export async function isMemberRequest(headers: Headers, tenantId: string) {
 /** Whether the signed-in member holds `permission` in the active tenant. */
 export const allowed = (c: Context<AppEnv>, permission: Permission) => can(c.var.roles, permission)
 
-/** Refuses the request unless the member's role grants `permission`. */
-export const requirePermission = (permission: Permission) =>
+/** Refuses the request unless the member's role grants one of `permissions`. */
+export const requirePermission = (...permissions: [Permission, ...Permission[]]) =>
   createMiddleware<AppEnv>(async (c, next) => {
-    if (!allowed(c, permission)) {
+    if (!permissions.some((p) => allowed(c, p))) {
       return c.json(
         { error: 'forbidden' as const, message: 'Peranmu tidak punya akses untuk ini' },
         403,

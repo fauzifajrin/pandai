@@ -50,6 +50,13 @@
       "when": 1796738185556,
       "tag": "0006_files",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796739492484,
+      "tag": "0007_cash",
+      "breakpoints": true
     }
   ]
 }

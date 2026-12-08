@@ -4,6 +4,7 @@ import {
   hideProjectValue,
   listProjects,
   type ProjectDetail,
+  projectCashSummary,
   projectDefaults,
   projectInput,
   projectListQuery,
@@ -42,6 +43,14 @@ export const projects = new Hono<AppEnv>()
   )
   .get('/:id', view, idParam, async (c) =>
     c.json(shown(c, await getProject(c.var.tx, c.req.valid('param').id))),
+  )
+  // Money spent on and received for the project, from the cash book.
+  .get(
+    '/:id/cash',
+    requirePermission('projects.value'),
+    requirePermission('cash.view'),
+    idParam,
+    async (c) => c.json(await projectCashSummary(c.var.tx, c.req.valid('param').id)),
   )
   .post('/', edit, zValidator('json', projectInput), async (c) =>
     c.json(

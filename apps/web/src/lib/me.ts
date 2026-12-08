@@ -18,10 +18,13 @@ export function useCan() {
   return (permission: Permission) => data?.permissions.includes(permission) ?? false
 }
 
-/** For a route's `beforeLoad`: refuses pages the member's role can't use, shown by the route error. */
-export async function requireCan(queryClient: QueryClient, permission: Permission) {
+/**
+ * For a route's `beforeLoad`: refuses pages the member's role can't use (it needs
+ * one of `permissions`), shown by the route error.
+ */
+export async function requireCan(queryClient: QueryClient, ...permissions: Permission[]) {
   const me = await queryClient.ensureQueryData(meQuery)
-  if (!me.permissions.includes(permission)) {
+  if (!permissions.some((p) => me.permissions.includes(p))) {
     throw new ApiError(403, 'Peranmu tidak punya akses untuk ini', 'forbidden')
   }
 }

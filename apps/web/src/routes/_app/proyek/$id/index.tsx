@@ -1,9 +1,19 @@
-import { formatDecimalInput, formatRupiah } from '@fabrikasi/core/money'
+import { projectCostTypeLabel } from '@fabrikasi/core/cashbook'
+import { formatDecimalInput, formatRupiah, isNegative, sumDecimals } from '@fabrikasi/core/money'
 import { todayIn } from '@fabrikasi/core/numbering'
-import type { ProjectStatus } from '@fabrikasi/core/schemas'
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { type ProjectStatus, projectCostTypes } from '@fabrikasi/core/schemas'
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRight, Ban, Check, FileText, Paperclip, Pencil, RotateCcw } from 'lucide-react'
+import {
+  ArrowRight,
+  Ban,
+  Check,
+  FileText,
+  Paperclip,
+  Pencil,
+  Receipt,
+  RotateCcw,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { fileUrl } from '@/components/file-upload'
@@ -13,6 +23,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
+import { projectCashQuery } from '@/lib/cash'
 import { useCan } from '@/lib/me'
 import { daysLate, projectQuery, projectStages, projectStatusMeta } from '@/lib/projects'
 import {
@@ -82,6 +93,19 @@ function ProjectDetailPage() {
         <Ban aria-hidden="true" />
         Batalkan
       </Button>,
+    )
+  }
+  if (can('cash.record') && !cancelled) {
+    actions.push(
+      <Link
+        key="cost"
+        to="/kas/baru"
+        search={{ proyek: id }}
+        className={buttonVariants({ variant: canEdit || canProgress ? 'ghost' : 'primary' })}
+      >
+        <Receipt aria-hidden="true" />
+        Catat biaya
+      </Link>,
     )
   }
   if (canEdit) {
@@ -167,6 +191,10 @@ function ProjectDetailPage() {
               <TermsTable terms={project.terms} />
             </Card>
           )}
+
+          {!project.valueHidden && can('cash.view') ? (
+            <ProjectCosts projectId={id} contractValue={project.contractValue} />
+          ) : null}
 
           <Card className="overflow-hidden">
             <CardHeader>
@@ -419,5 +447,51 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-xs text-faint">{label}</dt>
       <dd className="mt-0.5 text-muted-foreground">{children}</dd>
     </div>
+  )
+}
+
+/** What the project has cost so far, from the cash book, against its contract value. */
+function ProjectCosts({ projectId, contractValue }: { projectId: string; contractValue: string }) {
+  const { data } = useQuery(projectCashQuery(projectId))
+  if (!data) return null
+  const margin = sumDecimals([contractValue, `-${data.totalCost}`])
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader>
+        <CardTitle>Biaya proyek</CardTitle>
+        <Link
+          to="/kas"
+          search={{ proyek: projectId }}
+          className="text-[13px] font-medium text-accent-foreground hover:underline"
+        >
+          {data.transactions} transaksi
+        </Link>
+      </CardHeader>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 py-4 text-sm sm:grid-cols-4">
+        {projectCostTypes.map((type) => (
+          <div key={type}>
+            <dt className="text-xs text-muted-foreground">{projectCostTypeLabel[type]}</dt>
+            <dd className="font-medium tabular-nums">{formatRupiah(data.costs[type])}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-divider bg-subtle/60 px-5 py-3 text-sm">
+        <span>
+          Total biaya{' '}
+          <span className="font-semibold tabular-nums">{formatRupiah(data.totalCost)}</span>
+        </span>
+        <span className="text-muted-foreground">
+          Sisa dari nilai kontrak{' '}
+          <span
+            className={cn(
+              'font-semibold tabular-nums',
+              isNegative(margin) ? 'text-err' : 'text-ok',
+            )}
+          >
+            {formatRupiah(margin)}
+          </span>
+        </span>
+      </div>
+    </Card>
   )
 }
