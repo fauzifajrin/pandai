@@ -6,6 +6,8 @@ export type AppEnv = {
     user: Session['user']
     session: Session['session']
     tenantId: string
+    /** The user's roles in the active tenant, e.g. ['owner']. */
+    roles: string[]
     /** Transaction scoped to the active tenant; every query in it is filtered by RLS. */
     tx: Tx
   }

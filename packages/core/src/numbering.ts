@@ -51,3 +51,39 @@ export function addDays(date: string, days: number) {
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
 }
+
+export const numberResets = ['never', 'yearly', 'monthly'] as const
+export type NumberReset = (typeof numberResets)[number]
+
+/** Counter period for a document date: '' (never resets), '2026' or '2026-12'. */
+export function counterPeriod(reset: NumberReset, date: string) {
+  if (reset === 'yearly') return date.slice(0, 4)
+  if (reset === 'monthly') return date.slice(0, 7)
+  return ''
+}
+
+const knownTokens = new Set(['KODE', 'YYYY', 'YY', 'MM', 'DD', 'ROMAN'])
+
+/**
+ * Why a number format can't be used, or null when it can. A format needs exactly
+ * one running number, and a reset needs the period in the number, or numbers
+ * from different periods would collide.
+ */
+export function numberFormatProblem(format: string, reset: NumberReset): string | null {
+  const tokens = [...format.matchAll(/\{([^}]*)\}/g)].map((m) => m[1] ?? '')
+  const unknown = tokens.find((t) => !/^#+$/.test(t) && !knownTokens.has(t))
+  if (unknown !== undefined) return `Kode {${unknown}} tidak dikenal`
+  if (/[{}]/.test(format.replace(/\{[^}]*\}/g, ''))) return 'Kurung kurawal tidak lengkap'
+
+  const counters = tokens.filter((t) => /^#+$/.test(t))
+  if (counters.length !== 1) return 'Format harus berisi satu nomor urut, misalnya {####}'
+  if ((counters[0]?.length ?? 0) > 8) return 'Nomor urut maksimal 8 digit'
+
+  const hasYear = tokens.includes('YYYY') || tokens.includes('YY')
+  const hasMonth = tokens.includes('MM') || tokens.includes('ROMAN')
+  if (reset === 'yearly' && !hasYear) return 'Reset tahunan butuh {YYYY} atau {YY} di format'
+  if (reset === 'monthly' && !(hasYear && hasMonth)) {
+    return 'Reset bulanan butuh tahun ({YYYY}/{YY}) dan bulan ({MM}/{ROMAN}) di format'
+  }
+  return null
+}

@@ -5,6 +5,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
+import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -51,19 +52,19 @@ function QuotesPage() {
         }
       />
 
-      <nav aria-label="Filter status" className="mb-4 flex gap-1 overflow-x-auto">
+      <TabNav label="Filter status">
         {tabs.map((tab) => (
           <Link
             key={tab.label}
             to="/penawaran"
             search={tab.status ? { status: tab.status } : {}}
             activeOptions={{ includeSearch: true }}
-            className="rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground hover:bg-hover hover:text-foreground data-[status=active]:bg-card data-[status=active]:text-foreground data-[status=active]:shadow-card"
+            className={tabLink}
           >
             {tab.label}
           </Link>
         ))}
-      </nav>
+      </TabNav>
 
       {quotes.length === 0 ? (
         <Card className="px-5 py-10 text-center text-sm text-muted-foreground">

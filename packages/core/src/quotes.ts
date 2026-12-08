@@ -3,7 +3,7 @@ import { schema } from '@fabrikasi/db'
 import { desc, eq, max, ne, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
 import { calculateTotals, lineAmount } from './money'
-import { addDays, formatDocumentNumber, quoteNumber, todayIn } from './numbering'
+import { addDays, counterPeriod, formatDocumentNumber, quoteNumber, todayIn } from './numbering'
 import type { QuoteAction, QuoteData } from './schemas'
 import { getTenantSettings, nextSequence } from './settings'
 
@@ -90,12 +90,7 @@ export async function getQuote(tx: Tx, id: string) {
 export async function createQuote(tx: Tx, data: QuoteData, { userId }: { userId: string }) {
   const settings = await getTenantSettings(tx)
   const customerSnapshot = await loadCustomerSnapshot(tx, data.customerId)
-  const seq = await nextSequence(tx, 'quote')
-  const baseNumber = formatDocumentNumber(settings.quoteNumberFormat, {
-    seq,
-    date: data.issueDate,
-    code: settings.documentCode,
-  })
+  const baseNumber = await allocateQuoteNumber(tx, settings, data.issueDate)
 
   const { items, ...fields } = data
   const totals = calculateTotals(items, { mode: data.taxMode, rate: settings.taxRate })
@@ -213,6 +208,36 @@ export async function reviseQuote(tx: Tx, id: string, { userId }: { userId: stri
   }
   await tx.update(quotes).set({ status: 'superseded' }).where(eq(quotes.id, id))
   return getQuote(tx, revision.id)
+}
+
+/**
+ * Draws the next free quote number for the document date. Numbers already in
+ * use (after the format or the next number was changed in settings) are skipped.
+ */
+async function allocateQuoteNumber(
+  tx: Tx,
+  settings: Awaited<ReturnType<typeof getTenantSettings>>,
+  date: string,
+) {
+  const period = counterPeriod(settings.quoteNumberReset, date)
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const seq = await nextSequence(tx, 'quote', period)
+    const baseNumber = formatDocumentNumber(settings.quoteNumberFormat, {
+      seq,
+      date,
+      code: settings.documentCode,
+    })
+    const [taken] = await tx
+      .select({ id: quotes.id })
+      .from(quotes)
+      .where(eq(quotes.baseNumber, baseNumber))
+      .limit(1)
+    if (!taken) return baseNumber
+  }
+  throw new DomainError(
+    'invalid_state',
+    'Tidak ada nomor penawaran yang kosong. Cek format dan nomor berikutnya di Pengaturan.',
+  )
 }
 
 /** Defaults for a new quote form. */
