@@ -31,7 +31,7 @@ import { client, ok } from '@/lib/api'
 import { type InvoiceDetail, invoiceQuery, invoiceStatusMeta, kindLabel } from '@/lib/invoices'
 import { useCan } from '@/lib/me'
 import { formatDate, taxModeLabel } from '@/lib/quotes'
-import { whatsappUrl } from '@/lib/utils'
+import { cn, whatsappUrl } from '@/lib/utils'
 
 export const Route = createFileRoute('/_app/invoice/$id/')({
   loader: ({ context: { queryClient }, params }) =>
@@ -489,6 +489,16 @@ function TaxInvoiceCard({
               tanggal 20 bulan berikutnya.
             </p>
           )}
+          {invoice.customer.pkp ? (
+            <p
+              className={cn('mt-2 text-[13px]', invoice.customer.npwp ? 'text-faint' : 'text-warn')}
+            >
+              Pelanggan PKP:{' '}
+              {invoice.customer.npwp
+                ? `faktur atas NPWP ${invoice.customer.npwp}.`
+                : 'NPWP pelanggan belum diisi di data pelanggan.'}
+            </p>
+          ) : null}
         </div>
       )}
     </Card>

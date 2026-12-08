@@ -20,6 +20,7 @@ import {
 } from '@/lib/cash'
 import { requireCan, useCan } from '@/lib/me'
 import { formatDate, formatTimestamp } from '@/lib/quotes'
+import { vendorOptionsQuery } from '@/lib/vendors'
 
 export const Route = createFileRoute('/_app/kas/$id')({
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'cash.edit', 'cash.record'),
@@ -29,6 +30,7 @@ export const Route = createFileRoute('/_app/kas/$id')({
       queryClient.ensureQueryData(cashAccountsQuery),
       queryClient.ensureQueryData(cashCategoriesQuery),
       queryClient.ensureQueryData(cashProjectsQuery),
+      queryClient.ensureQueryData(vendorOptionsQuery),
     ]),
   component: TransactionPage,
 })
@@ -176,6 +178,7 @@ function TransactionPage() {
             projectId: t.project?.id ?? '',
             costType: t.costType,
             receiptFileId: t.receiptFileId,
+            vendorId: t.vendor?.id ?? '',
           }}
           receiptFile={t.receiptFile}
           projectCostOnly={projectCostOnly}

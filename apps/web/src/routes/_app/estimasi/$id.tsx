@@ -21,6 +21,7 @@ import {
   estimateQuery,
   estimateToInput,
   materialsQuery,
+  serviceRatesQuery,
 } from '@/lib/estimates'
 import { requireCan, useCan } from '@/lib/me'
 import { formatTimestampDate, quoteStatusMeta } from '@/lib/quotes'
@@ -37,6 +38,7 @@ export const Route = createFileRoute('/_app/estimasi/$id')({
     Promise.all([
       queryClient.ensureQueryData(estimateQuery(params.id, deps.versi)),
       queryClient.ensureQueryData(materialsQuery),
+      queryClient.ensureQueryData(serviceRatesQuery),
     ]),
   component: EstimatePage,
 })
@@ -46,6 +48,7 @@ function EstimatePage() {
   const { versi } = Route.useSearch()
   const { data: estimate } = useSuspenseQuery(estimateQuery(id, versi))
   const { data: materials } = useSuspenseQuery(materialsQuery)
+  const { data: rates } = useSuspenseQuery(serviceRatesQuery)
   const can = useCan()
   const canEdit = can('costing.edit')
   const { data: customers = [] } = useQuery({ ...customersQuery, enabled: can('customers.view') })
@@ -216,6 +219,7 @@ function EstimatePage() {
         key={`${v.id}-${v.updatedAt}`}
         defaultValues={estimateToInput(estimate)}
         materials={materials}
+        rates={rates}
         customers={
           estimate.customerId && !customers.some((c) => c.id === estimate.customerId)
             ? [...customers, { id: estimate.customerId, name: estimate.customerName ?? '' }]

@@ -16,6 +16,8 @@ import {
   materialCategories,
   materialCategoryLabel,
   priceUnitLabel,
+  type RateSection,
+  rateSections,
   roundingSteps,
 } from '@fabrikasi/core/costing'
 import {
@@ -47,7 +49,13 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
 import { FieldError } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { type EstimateLine, type Material, materialSize, roundingLabel } from '@/lib/estimates'
+import {
+  type EstimateLine,
+  type Material,
+  materialSize,
+  roundingLabel,
+  type ServiceRate,
+} from '@/lib/estimates'
 import { cn } from '@/lib/utils'
 
 type Form = UseFormReturn<EstimateInput, unknown, EstimateData>
@@ -113,9 +121,21 @@ const sectionHint: Record<CostSection, string> = {
 /** Sections that pick catalog items. */
 const catalogSections: CostSection[] = ['material', 'consumable', 'other']
 
+const isRateSection = (section: CostSection): section is RateSection =>
+  (rateSections as readonly CostSection[]).includes(section)
+
+/** The catalog rate a line was picked from: same section, name and basis. */
+function rateOf(line: Partial<EstimateLineInput> | undefined, rates: ServiceRate[]) {
+  if (!line) return undefined
+  return rates.find(
+    (r) => r.section === line.section && r.name === line.description && r.basis === line.basis,
+  )
+}
+
 export function EstimateEditor({
   defaultValues,
   materials,
+  rates,
   customers,
   snapshot,
   readOnly,
@@ -126,6 +146,7 @@ export function EstimateEditor({
 }: {
   defaultValues: EstimateInput
   materials: Material[]
+  rates: ServiceRate[]
   customers: Customer[]
   /** The saved lines and totals, shown as they are when the version can't change. */
   snapshot: { lines: EstimateLine[]; totals: CostTotals } | null
@@ -232,6 +253,7 @@ export function EstimateEditor({
               totals={calc.totals}
               byId={byId}
               materials={materials}
+              rates={rates}
               snapshot={readOnly ? snapshot : null}
               readOnly={readOnly}
               onAdd={() => append(blankLine(section))}
@@ -291,6 +313,7 @@ function SectionCard({
   totals,
   byId,
   materials,
+  rates,
   snapshot,
   readOnly,
   onAdd,
@@ -304,24 +327,29 @@ function SectionCard({
   totals: CostTotals
   byId: Map<string, Material>
   materials: Material[]
+  rates: ServiceRate[]
   snapshot: { lines: EstimateLine[] } | null
   readOnly: boolean
   onAdd: () => void
   onRemove: (index: number) => void
 }) {
   const subtotal = totals[sectionTotal[section]]
-  const stale = rows.filter(({ index }) => {
+  // The catalog price a line would take today, when it differs from the line's.
+  const catalogPrice = (index: number) => {
     const l = values.lines?.[index]
     const m = l?.materialId ? byId.get(l.materialId) : undefined
-    return m && l?.basis === m.priceBasis && !isEqual(num(l.unitPrice), m.price)
-  })
+    const price =
+      m && l?.basis === m.priceBasis ? m.price : l?.materialId ? undefined : rateOf(l, rates)?.price
+    return price !== undefined && !isEqual(num(l?.unitPrice), price) ? price : undefined
+  }
+  const stale = rows.filter(({ index }) => catalogPrice(index) !== undefined)
   if (readOnly && rows.length === 0) return null
 
   const refreshPrices = () => {
     for (const { index } of stale) {
-      const m = byId.get(values.lines?.[index]?.materialId ?? '')
-      if (m) {
-        form.setValue(`lines.${index}.unitPrice`, formatDecimalInput(m.price), {
+      const price = catalogPrice(index)
+      if (price !== undefined) {
+        form.setValue(`lines.${index}.unitPrice`, formatDecimalInput(price), {
           shouldDirty: true,
         })
       }
@@ -357,6 +385,7 @@ function SectionCard({
               totals={totals}
               byId={byId}
               materials={materials}
+              rates={isRateSection(section) ? rates.filter((r) => r.section === section) : []}
               saved={snapshot?.lines[index]}
               catalog={catalogSections.includes(section)}
               readOnly={readOnly}
@@ -406,8 +435,9 @@ function LineRow({
   totals,
   byId,
   materials,
+  rates,
   saved,
-  catalog,
+  catalog: materialPicker,
   readOnly,
   onRemove,
 }: {
@@ -419,6 +449,8 @@ function LineRow({
   totals: CostTotals
   byId: Map<string, Material>
   materials: Material[]
+  /** This section's rates, to pick from. */
+  rates: ServiceRate[]
   saved: EstimateLine | undefined
   catalog: boolean
   readOnly: boolean
@@ -453,6 +485,17 @@ function LineRow({
     set('unitPrice', formatDecimalInput(m.price))
     set('unit', unitFor(nextBasis, m))
   }
+  const ratePicker = !materialPicker && rates.length > 0
+  const catalog = materialPicker || ratePicker
+  const rate = ratePicker ? rateOf(line, rates) : undefined
+  const pickRate = (id: string) => {
+    const r = rates.find((x) => x.id === id)
+    if (!r) return
+    set('description', r.name)
+    set('basis', r.basis)
+    set('unit', r.basis === 'per_kg' ? 'kg' : r.unit)
+    set('unitPrice', formatDecimalInput(r.price))
+  }
   const pickBasis = (next: LineBasis) => {
     if (material && next === material.priceBasis)
       set('unitPrice', formatDecimalInput(material.price))
@@ -483,7 +526,17 @@ function LineRow({
     <li className="grid gap-3 px-5 py-4">
       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 sm:grid-cols-[1.5rem_minmax(0,16rem)_minmax(0,1fr)_7.5rem_auto]">
         <span className="pt-2 text-sm text-faint tabular-nums">{number}</span>
-        {catalog ? (
+        {ratePicker ? (
+          <div className="col-span-2 grid gap-1 sm:col-span-1">
+            <RateSelect
+              aria-label={label('Tarif')}
+              rates={rates}
+              value={rate?.id ?? ''}
+              onChange={(ev) => pickRate(ev.target.value)}
+            />
+          </div>
+        ) : null}
+        {materialPicker ? (
           <div className="col-span-2 grid gap-1 sm:col-span-1">
             <MaterialSelect
               aria-label={label('Material')}
@@ -506,7 +559,7 @@ function LineRow({
         >
           <Input
             aria-label={label('Uraian')}
-            placeholder={catalog ? 'Uraian, misal: Balok atap' : 'Uraian'}
+            placeholder={materialPicker ? 'Uraian, misal: Balok atap' : 'Uraian'}
             aria-invalid={!!e?.description}
             {...form.register(name('description'))}
           />
@@ -669,6 +722,27 @@ function Measure({
       </div>
       <FieldError>{error}</FieldError>
     </div>
+  )
+}
+
+function RateSelect({
+  rates,
+  ...props
+}: React.ComponentProps<'select'> & { rates: ServiceRate[] }) {
+  return (
+    <Select {...props}>
+      <option value="">— Tanpa tarif —</option>
+      {rates
+        .filter((r) => r.active || r.id === props.value)
+        .map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name}
+            {isEqual(r.price, 0)
+              ? ' (belum ada harga)'
+              : ` · ${formatRupiah(r.price)}/${r.basis === 'per_kg' ? 'kg' : r.unit}`}
+          </option>
+        ))}
+    </Select>
   )
 }
 

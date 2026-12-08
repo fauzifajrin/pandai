@@ -13,6 +13,7 @@ import {
   Plus,
   ReceiptText,
   Settings,
+  Store,
   Truck,
   Users,
   Wallet,
@@ -39,6 +40,7 @@ type NavItem = {
     | '/invoice'
     | '/kas'
     | '/pelanggan'
+    | '/vendor'
     | '/pengaturan'
   label: string
   icon: LucideIcon
@@ -66,6 +68,7 @@ const main: NavItem[] = [
 ]
 const masterData: NavItem[] = [
   { to: '/pelanggan', label: 'Pelanggan', icon: Users, permission: 'customers.view' },
+  { to: '/vendor', label: 'Vendor', icon: Store, permission: 'vendors.view' },
 ]
 const system: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Settings }]
 

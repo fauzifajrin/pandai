@@ -21,6 +21,7 @@ import { FieldError } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { cashAccountsQuery, cashCategoriesQuery, cashProjectsQuery } from '@/lib/cash'
 import { cn } from '@/lib/utils'
+import { vendorOptionsQuery } from '@/lib/vendors'
 
 const choice =
   'flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:outline-3 has-focus-visible:outline-primary/25 [&_svg]:size-4'
@@ -92,6 +93,7 @@ export function CashTransactionForm({
   const { data: accounts } = useSuspenseQuery(cashAccountsQuery)
   const { data: categories } = useSuspenseQuery(cashCategoriesQuery)
   const { data: projects } = useSuspenseQuery(cashProjectsQuery)
+  const { data: vendors } = useSuspenseQuery(vendorOptionsQuery)
   const form = useForm<CashTransactionInput, unknown, CashTransactionData>({
     resolver: zodResolver(cashTransactionInput),
     defaultValues,
@@ -108,6 +110,7 @@ export function CashTransactionForm({
   const categoryOptions = categories.filter(
     (c) => c.direction === direction && (!c.archived || c.id === defaultValues.categoryId),
   )
+  const vendorOptions = vendors.filter((v) => v.active || v.id === defaultValues.vendorId)
   const projectOptions =
     defaultValues.projectId && !projects.some((p) => p.id === defaultValues.projectId)
       ? [{ id: defaultValues.projectId, number: '', name: 'Proyek saat ini' }, ...projects]
@@ -226,6 +229,25 @@ export function CashTransactionForm({
               ))}
             </Select>
           </Field>
+          {direction === 'out' && vendorOptions.length > 0 ? (
+            <Field
+              id="vendorId"
+              label="Dibayar ke"
+              hint="Vendor atau subkon, supaya belanja per vendor bisa dilihat."
+              className="sm:col-span-2"
+            >
+              <Select id="vendorId" {...form.register('vendorId')}>
+                <option value="">Bukan ke vendor tercatat</option>
+                {vendorOptions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                    {v.supplies ? ` · ${v.supplies}` : ''}
+                    {v.active ? '' : ' (nonaktif)'}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
         </div>
       </Card>
 

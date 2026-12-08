@@ -15,6 +15,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppPelangganRouteImport } from './routes/_app/pelanggan'
 import { Route as AppPengaturanRouteRouteImport } from './routes/_app/pengaturan/route'
+import { Route as AppVendorRouteImport } from './routes/_app/vendor'
 import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as UndanganIdRouteImport } from './routes/undangan.$id'
 import { Route as AppBastIndexRouteImport } from './routes/_app/bast/index'
@@ -23,6 +24,7 @@ import { Route as AppEstimasiIndexRouteImport } from './routes/_app/estimasi/ind
 import { Route as AppEstimasiIdRouteImport } from './routes/_app/estimasi/$id'
 import { Route as AppEstimasiBaruRouteImport } from './routes/_app/estimasi/baru'
 import { Route as AppEstimasiMaterialRouteImport } from './routes/_app/estimasi/material'
+import { Route as AppEstimasiTarifRouteImport } from './routes/_app/estimasi/tarif'
 import { Route as AppEstimasiTemplateRouteImport } from './routes/_app/estimasi/template'
 import { Route as AppInvoiceIndexRouteImport } from './routes/_app/invoice/index'
 import { Route as AppInvoiceAgingRouteImport } from './routes/_app/invoice/aging'
@@ -85,6 +87,11 @@ const AppPengaturanRouteRoute = AppPengaturanRouteRouteImport.update({
   path: '/pengaturan',
   getParentRoute: () => AppRoute,
 } as any)
+const AppVendorRoute = AppVendorRouteImport.update({
+  id: '/vendor',
+  path: '/vendor',
+  getParentRoute: () => AppRoute,
+} as any)
 const PTokenRoute = PTokenRouteImport.update({
   id: '/p/$token',
   path: '/p/$token',
@@ -123,6 +130,11 @@ const AppEstimasiBaruRoute = AppEstimasiBaruRouteImport.update({
 const AppEstimasiMaterialRoute = AppEstimasiMaterialRouteImport.update({
   id: '/estimasi/material',
   path: '/estimasi/material',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEstimasiTarifRoute = AppEstimasiTarifRouteImport.update({
+  id: '/estimasi/tarif',
+  path: '/estimasi/tarif',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEstimasiTemplateRoute = AppEstimasiTemplateRouteImport.update({
@@ -292,12 +304,14 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/pelanggan': typeof AppPelangganRoute
+  '/vendor': typeof AppVendorRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/bast/baru': typeof AppBastBaruRoute
   '/estimasi/$id': typeof AppEstimasiIdRoute
   '/estimasi/baru': typeof AppEstimasiBaruRoute
   '/estimasi/material': typeof AppEstimasiMaterialRoute
+  '/estimasi/tarif': typeof AppEstimasiTarifRoute
   '/estimasi/template': typeof AppEstimasiTemplateRoute
   '/invoice/aging': typeof AppInvoiceAgingRoute
   '/invoice/baru': typeof AppInvoiceBaruRoute
@@ -337,6 +351,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/pelanggan': typeof AppPelangganRoute
+  '/vendor': typeof AppVendorRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/': typeof AppIndexRoute
@@ -344,6 +359,7 @@ export interface FileRoutesByTo {
   '/estimasi/$id': typeof AppEstimasiIdRoute
   '/estimasi/baru': typeof AppEstimasiBaruRoute
   '/estimasi/material': typeof AppEstimasiMaterialRoute
+  '/estimasi/tarif': typeof AppEstimasiTarifRoute
   '/estimasi/template': typeof AppEstimasiTemplateRoute
   '/invoice/aging': typeof AppInvoiceAgingRoute
   '/invoice/baru': typeof AppInvoiceBaruRoute
@@ -386,6 +402,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/_app/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/_app/pelanggan': typeof AppPelangganRoute
+  '/_app/vendor': typeof AppVendorRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/_app/': typeof AppIndexRoute
@@ -393,6 +410,7 @@ export interface FileRoutesById {
   '/_app/estimasi/$id': typeof AppEstimasiIdRoute
   '/_app/estimasi/baru': typeof AppEstimasiBaruRoute
   '/_app/estimasi/material': typeof AppEstimasiMaterialRoute
+  '/_app/estimasi/tarif': typeof AppEstimasiTarifRoute
   '/_app/estimasi/template': typeof AppEstimasiTemplateRoute
   '/_app/invoice/aging': typeof AppInvoiceAgingRoute
   '/_app/invoice/baru': typeof AppInvoiceBaruRoute
@@ -436,12 +454,14 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/pengaturan'
     | '/pelanggan'
+    | '/vendor'
     | '/p/$token'
     | '/undangan/$id'
     | '/bast/baru'
     | '/estimasi/$id'
     | '/estimasi/baru'
     | '/estimasi/material'
+    | '/estimasi/tarif'
     | '/estimasi/template'
     | '/invoice/aging'
     | '/invoice/baru'
@@ -481,6 +501,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/pelanggan'
+    | '/vendor'
     | '/p/$token'
     | '/undangan/$id'
     | '/'
@@ -488,6 +509,7 @@ export interface FileRouteTypes {
     | '/estimasi/$id'
     | '/estimasi/baru'
     | '/estimasi/material'
+    | '/estimasi/tarif'
     | '/estimasi/template'
     | '/invoice/aging'
     | '/invoice/baru'
@@ -529,6 +551,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/_app/pengaturan'
     | '/_app/pelanggan'
+    | '/_app/vendor'
     | '/p/$token'
     | '/undangan/$id'
     | '/_app/'
@@ -536,6 +559,7 @@ export interface FileRouteTypes {
     | '/_app/estimasi/$id'
     | '/_app/estimasi/baru'
     | '/_app/estimasi/material'
+    | '/_app/estimasi/tarif'
     | '/_app/estimasi/template'
     | '/_app/invoice/aging'
     | '/_app/invoice/baru'
@@ -624,6 +648,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPengaturanRouteRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/vendor': {
+      id: '/_app/vendor'
+      path: '/vendor'
+      fullPath: '/vendor'
+      preLoaderRoute: typeof AppVendorRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/p/$token': {
       id: '/p/$token'
       path: '/p/$token'
@@ -678,6 +709,13 @@ declare module '@tanstack/react-router' {
       path: '/estimasi/material'
       fullPath: '/estimasi/material'
       preLoaderRoute: typeof AppEstimasiMaterialRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/estimasi/tarif': {
+      id: '/_app/estimasi/tarif'
+      path: '/estimasi/tarif'
+      fullPath: '/estimasi/tarif'
+      preLoaderRoute: typeof AppEstimasiTarifRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/estimasi/template': {
@@ -927,11 +965,13 @@ const AppPengaturanRouteRouteWithChildren =
 interface AppRouteChildren {
   AppPengaturanRouteRoute: typeof AppPengaturanRouteRouteWithChildren
   AppPelangganRoute: typeof AppPelangganRoute
+  AppVendorRoute: typeof AppVendorRoute
   AppIndexRoute: typeof AppIndexRoute
   AppBastBaruRoute: typeof AppBastBaruRoute
   AppEstimasiIdRoute: typeof AppEstimasiIdRoute
   AppEstimasiBaruRoute: typeof AppEstimasiBaruRoute
   AppEstimasiMaterialRoute: typeof AppEstimasiMaterialRoute
+  AppEstimasiTarifRoute: typeof AppEstimasiTarifRoute
   AppEstimasiTemplateRoute: typeof AppEstimasiTemplateRoute
   AppInvoiceAgingRoute: typeof AppInvoiceAgingRoute
   AppInvoiceBaruRoute: typeof AppInvoiceBaruRoute
@@ -967,11 +1007,13 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppPengaturanRouteRoute: AppPengaturanRouteRouteWithChildren,
   AppPelangganRoute: AppPelangganRoute,
+  AppVendorRoute: AppVendorRoute,
   AppIndexRoute: AppIndexRoute,
   AppBastBaruRoute: AppBastBaruRoute,
   AppEstimasiIdRoute: AppEstimasiIdRoute,
   AppEstimasiBaruRoute: AppEstimasiBaruRoute,
   AppEstimasiMaterialRoute: AppEstimasiMaterialRoute,
+  AppEstimasiTarifRoute: AppEstimasiTarifRoute,
   AppEstimasiTemplateRoute: AppEstimasiTemplateRoute,
   AppInvoiceAgingRoute: AppInvoiceAgingRoute,
   AppInvoiceBaruRoute: AppInvoiceBaruRoute,

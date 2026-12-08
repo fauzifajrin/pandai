@@ -11,7 +11,7 @@ import { audit } from './routes/audit'
 import { cash } from './routes/cash'
 import { customers } from './routes/customers'
 import { dashboard } from './routes/dashboard'
-import { estimates, estimateTemplates, materials } from './routes/estimates'
+import { estimates, estimateTemplates, materials, serviceRates } from './routes/estimates'
 import { files } from './routes/files'
 import { basts, deliveries } from './routes/handovers'
 import { invoices } from './routes/invoices'
@@ -22,6 +22,7 @@ import { publicQuotes } from './routes/public'
 import { quotes } from './routes/quotes'
 import { settings } from './routes/settings'
 import { invitations, team } from './routes/team'
+import { vendors } from './routes/vendors'
 
 export const app = new Hono()
 
@@ -38,6 +39,7 @@ const routes = app
   .route('/api/me', me)
   .route('/api/dashboard', dashboard)
   .route('/api/customers', customers)
+  .route('/api/vendors', vendors)
   .route('/api/files', files)
   .route('/api/quotes', quotes)
   .route('/api/projects', projects)
@@ -46,6 +48,7 @@ const routes = app
   .route('/api/deliveries', deliveries)
   .route('/api/basts', basts)
   .route('/api/materials', materials)
+  .route('/api/service-rates', serviceRates)
   .route('/api/estimates', estimates)
   .route('/api/estimate-templates', estimateTemplates)
   .route('/api/settings', settings)

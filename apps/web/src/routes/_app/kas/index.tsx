@@ -31,16 +31,17 @@ import { downloadXlsx } from '@/lib/excel'
 import { useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
 
-type Search = { akun?: string; bulan?: string; proyek?: string; kategori?: string }
+type Search = { akun?: string; bulan?: string; proyek?: string; kategori?: string; vendor?: string }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const id = (value: unknown) => (typeof value === 'string' && uuid.test(value) ? value : undefined)
 
-/** The book's filters from the URL. Without a month: this month, or all time for a project. */
+/** The book's filters from the URL. Without a month: this month, or all time for a project or vendor. */
 const bookQuery = (s: Search) => ({
   account: s.akun,
-  month: s.bulan ?? (s.proyek ? undefined : todayIn().slice(0, 7)),
+  month: s.bulan ?? (s.proyek || s.vendor ? undefined : todayIn().slice(0, 7)),
   project: s.proyek,
   category: s.kategori,
+  vendor: s.vendor,
 })
 
 export const Route = createFileRoute('/_app/kas/')({
@@ -49,6 +50,7 @@ export const Route = createFileRoute('/_app/kas/')({
     bulan: isMonth(search.bulan) ? search.bulan : undefined,
     proyek: id(search.proyek),
     kategori: id(search.kategori),
+    vendor: id(search.vendor),
   }),
   loaderDeps: ({ search }) => search,
   loader: ({ context: { queryClient }, deps }) =>
@@ -81,6 +83,7 @@ function Ledger() {
   const single = search.akun ? accounts.find((a) => a.id === search.akun) : undefined
   const category = categories?.find((c) => c.id === search.kategori)
   const project = search.proyek ? book.rows.find((r) => r.project)?.project : undefined
+  const vendor = search.vendor ? book.rows.find((r) => r.vendor)?.vendor : undefined
 
   return (
     <>
@@ -173,6 +176,11 @@ function Ledger() {
         ) : null}
         {category ? (
           <FilterChip search={{ ...search, kategori: undefined }}>{category.name}</FilterChip>
+        ) : null}
+        {search.vendor ? (
+          <FilterChip search={{ ...search, vendor: undefined }}>
+            Vendor {vendor?.name ?? ''}
+          </FilterChip>
         ) : null}
       </div>
 
@@ -368,6 +376,18 @@ function Meta({ row }: { row: Row }) {
       </Link>,
     )
   }
+  if (row.vendor) {
+    parts.push(
+      <Link
+        key="vendor"
+        to="/kas"
+        search={{ vendor: row.vendor.id }}
+        className="relative z-10 hover:text-foreground hover:underline"
+      >
+        ke {row.vendor.name}
+      </Link>,
+    )
+  }
   if (row.source === 'import') parts.push('Impor')
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-faint">
@@ -520,6 +540,7 @@ function exportBook(rows: Row[], accountName?: string) {
       { header: 'Kategori', width: 20 },
       { header: 'Proyek', width: 14 },
       { header: 'Jenis biaya', width: 14 },
+      { header: 'Vendor', width: 22 },
       { header: 'Masuk', width: 16 },
       { header: 'Keluar', width: 16 },
       ...(showBalance ? [{ header: 'Saldo', width: 16 }] : []),
@@ -538,6 +559,7 @@ function exportBook(rows: Row[], accountName?: string) {
           : (r.category?.name ?? null),
         r.project?.number ?? null,
         r.costType ? projectCostTypeLabel[r.costType] : null,
+        r.vendor?.name ?? null,
         r.direction === 'in' ? Number(r.amount) : null,
         r.direction === 'out' ? Number(r.amount) : null,
         ...(showBalance ? [r.balance === null ? null : Number(r.balance)] : []),

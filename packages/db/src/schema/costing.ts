@@ -227,6 +227,40 @@ export const estimateLines = pgTable(
   ],
 )
 
+/**
+ * The tenant's labor and service rates (upah, subkon, transport), picked on
+ * estimate lines. Started from a built-in list (`code` set) priced at 0.
+ */
+export const serviceRates = pgTable(
+  'service_rates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    /** Built-in item this row came from; null for the tenant's own items. */
+    code: text('code'),
+    /** `labor`, `subcontract` or `transport`. */
+    section: costSection('section').notNull(),
+    name: text('name').notNull(),
+    /** `unit`: per counted unit. `per_kg`: per kg of the job's total material weight. */
+    basis: lineBasis('basis').notNull(),
+    unit: text('unit').notNull(),
+    price: money('price'),
+    notes: text('notes'),
+    active: boolean('active').notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [
+    index('service_rates_tenant_section_idx').on(t.tenantId, t.section, t.name),
+    uniqueIndex('service_rates_tenant_code_uq')
+      .on(t.tenantId, t.code)
+      .where(sql`${t.code} is not null`),
+    check('service_rates_price_positive', sql`${t.price} >= 0`),
+    check('service_rates_section', sql`${t.section} in ('labor', 'subcontract', 'transport')`),
+    check('service_rates_basis', sql`${t.basis} in ('unit', 'per_kg')`),
+    tenantIsolation('service_rates'),
+  ],
+)
+
 /** A line as saved in a template: the same fields a version line is typed with. */
 export type TemplateLine = {
   section: string
