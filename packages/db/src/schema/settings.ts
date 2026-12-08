@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   foreignKey,
   integer,
@@ -7,8 +8,10 @@ import {
   pgTable,
   primaryKey,
   text,
+  timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
+import { jobKind } from './costing'
 import { files } from './files'
 import { tenantId, tenantIsolation, timestamps } from './tenancy'
 
@@ -94,6 +97,13 @@ export const tenantSettings = pgTable(
     constructionQualification: constructionQualification('construction_qualification'),
     taxMode: taxMode('tax_mode').notNull().default('ppn_dpp_nilai_lain'),
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('12.00'),
+    // Onboarding answers; null until the owner goes through the setup steps.
+    /** The work the shop mostly does, for its starter template and sample quote. */
+    mainJobKind: jobKind('main_job_kind'),
+    /** Whether the tenant itself is a PKP and charges PPN. */
+    pkp: boolean('pkp'),
+    /** When the owner sent a quote to their own WhatsApp as a test. */
+    onboardingWaTestAt: timestamp('onboarding_wa_test_at', { withTimezone: true }),
     ...timestamps(),
   },
   (t) => [

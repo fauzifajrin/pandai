@@ -1,9 +1,9 @@
 import { calculateTotals, formatDecimalInput, formatRupiah } from '@fabrikasi/core/money'
 import { type QuoteData, type QuoteInput, quoteInput, taxModes } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { type UseFormReturn, useForm, useWatch } from 'react-hook-form'
 import { LineItemsCard, type LineItemsForm, lineNumbers } from '@/components/line-items'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,9 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
 import { FieldError, Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
+import { client, ok } from '@/lib/api'
 import { customersQuery } from '@/lib/customers'
+import { useCan } from '@/lib/me'
 import { taxModeLabel } from '@/lib/quotes'
 
 export { emptyItem } from '@/components/line-items'
@@ -39,6 +41,14 @@ export function QuoteEditor({
     defaultValues,
   })
   const { errors } = form.formState
+  // A customer added inline is selected once it shows up in the list.
+  const [justAdded, setJustAdded] = useState<string | null>(null)
+  useEffect(() => {
+    if (justAdded && customers.some((c) => c.id === justAdded)) {
+      form.setValue('customerId', justAdded, { shouldDirty: true, shouldValidate: true })
+      setJustAdded(null)
+    }
+  }, [customers, justAdded, form])
   const items = useWatch({ control: form.control, name: 'items' })
   const taxMode = useWatch({ control: form.control, name: 'taxMode' })
 
@@ -83,18 +93,8 @@ export function QuoteEditor({
                 </option>
               ))}
             </Select>
-            {customers.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">
-                Belum ada customer.{' '}
-                <Link
-                  to="/pelanggan"
-                  className="font-medium text-accent-foreground hover:underline"
-                >
-                  Tambah dulu di Pelanggan
-                </Link>
-              </p>
-            ) : null}
             <FieldError>{errors.customerId?.message}</FieldError>
+            <QuickCustomer empty={customers.length === 0} onAdded={setJustAdded} />
           </div>
           <div className="grid content-start gap-1.5">
             <Label htmlFor="attention">Up. / kontak</Label>
@@ -222,5 +222,79 @@ export function TotalsTable({
         {formatRupiah(totals.total)}
       </dd>
     </dl>
+  )
+}
+
+/** Adds a customer without leaving the quote: name and WhatsApp number are enough. */
+function QuickCustomer({ empty, onAdded }: { empty: boolean; onAdded: (id: string) => void }) {
+  const canAdd = useCan()('customers.edit')
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const add = useMutation({
+    mutationFn: async () =>
+      (await ok(client.api.customers.$post({ json: { name: name.trim(), phone } }))).json(),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: customersQuery.queryKey })
+      onAdded(created.id)
+      setOpen(false)
+      setName('')
+      setPhone('')
+    },
+  })
+
+  if (!canAdd) {
+    return empty ? <p className="text-[13px] text-muted-foreground">Belum ada pelanggan.</p> : null
+  }
+  if (!open) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+        {empty ? 'Belum ada pelanggan.' : null}
+        <button
+          type="button"
+          className="inline-flex cursor-pointer items-center gap-1 font-medium text-accent-foreground hover:underline"
+          onClick={() => setOpen(true)}
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+          Pelanggan baru
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="grid gap-2 rounded-lg border border-divider bg-subtle/60 p-3">
+      <Input
+        aria-label="Nama pelanggan baru"
+        placeholder="Nama pelanggan, misal PT Baja Makmur"
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <Input
+        aria-label="Telepon / WhatsApp pelanggan baru"
+        placeholder="Telepon / WhatsApp (opsional)"
+        inputMode="tel"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+      />
+      {add.error ? <p className="text-[13px] text-err">{add.error.message}</p> : null}
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+          Batal
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={name.trim() === '' || add.isPending}
+          onClick={() => add.mutate()}
+        >
+          {add.isPending ? 'Menyimpan…' : 'Tambah'}
+        </Button>
+      </div>
+      <p className="text-[12px] text-faint">
+        Alamat, NPWP dan status PKP bisa dilengkapi di Pelanggan.
+      </p>
+    </div>
   )
 }

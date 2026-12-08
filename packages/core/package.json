@@ -14,7 +14,8 @@
     "./cashbook": "./src/cashbook.ts",
     "./invoicing": "./src/invoicing.ts",
     "./handover": "./src/handover.ts",
-    "./costing": "./src/costing.ts"
+    "./costing": "./src/costing.ts",
+    "./setup": "./src/setup.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

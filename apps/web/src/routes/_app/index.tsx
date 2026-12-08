@@ -1,9 +1,11 @@
 import { formatRupiah, sumDecimals } from '@fabrikasi/core/money'
+import { setupStepInfo } from '@fabrikasi/core/setup'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, type LinkProps } from '@tanstack/react-router'
 import {
   AlertTriangle,
   CalendarClock,
+  Check,
   FileSpreadsheet,
   FolderKanban,
   ReceiptText,
@@ -18,6 +20,7 @@ import { authClient } from '@/lib/auth'
 import { type Dashboard, dashboardQuery, type ProfitRow } from '@/lib/dashboard'
 import { downloadXlsx } from '@/lib/excel'
 import { useCan } from '@/lib/me'
+import { onboardingQuery } from '@/lib/onboarding'
 import { projectStatusMeta } from '@/lib/projects'
 import { formatDate } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
@@ -38,6 +41,7 @@ function DashboardPage() {
         title="Dashboard"
         description={[org?.name, data ? formatDate(data.today) : null].filter(Boolean).join(' · ')}
       />
+      {can('settings.edit') ? <SetupChecklist /> : null}
       {data ? (
         <>
           <Tiles data={data} />
@@ -67,6 +71,48 @@ function DashboardPage() {
         </div>
       )}
     </>
+  )
+}
+
+/** The setup steps a new tenant still has to do; gone once all six are done. */
+function SetupChecklist() {
+  const { data } = useQuery(onboardingQuery)
+  if (!data || data.complete) return null
+  const next = data.steps.find((s) => !s.done)
+  return (
+    <Card className="mb-6 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
+        <div>
+          <h2 className="text-[15px] font-semibold">Siapkan usahamu</h2>
+          <p className="text-[13px] text-muted-foreground">
+            {data.doneCount} dari {data.steps.length} langkah selesai
+            {next ? ` · berikutnya: ${setupStepInfo[next.key].title.toLowerCase()}` : ''}
+          </p>
+        </div>
+        <Link to="/mulai" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
+          Lanjutkan setup
+        </Link>
+      </div>
+      <ol className="grid gap-x-4 gap-y-2 px-5 py-4 text-sm sm:grid-cols-3">
+        {data.steps.map((s, i) => (
+          <li key={s.key} className="flex items-center gap-2">
+            <span
+              className={cn(
+                'flex size-5 flex-none items-center justify-center rounded-full text-[11px] font-semibold',
+                s.done
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border border-input text-muted-foreground',
+              )}
+            >
+              {s.done ? <Check className="size-3" aria-label="Selesai" /> : i + 1}
+            </span>
+            <span className={s.done ? 'text-muted-foreground line-through' : ''}>
+              {setupStepInfo[s.key].title}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Card>
   )
 }
 
