@@ -8,11 +8,13 @@ import { ProjectEditor } from '@/components/project-editor'
 import { buttonVariants } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
 import { customersQuery } from '@/lib/customers'
+import { requireCan } from '@/lib/me'
 import { projectDefaultsQuery, projectQuery } from '@/lib/projects'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const Route = createFileRoute('/_app/proyek/baru')({
+  beforeLoad: ({ context }) => requireCan(context.queryClient, 'projects.edit'),
   validateSearch: (search: Record<string, unknown>): { quote?: string } =>
     typeof search.quote === 'string' && uuid.test(search.quote) ? { quote: search.quote } : {},
   loaderDeps: ({ search }) => ({ quote: search.quote }),

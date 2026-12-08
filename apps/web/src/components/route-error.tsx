@@ -43,6 +43,20 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     )
   }
 
+  if (error instanceof ApiError && error.status === 403) {
+    return (
+      <Message title="Tidak ada akses">
+        <p>
+          Peranmu di usaha ini tidak bisa membuka halaman ini. Minta pemilik atau admin mengubah
+          peranmu kalau kamu memerlukannya.
+        </p>
+        <Link to="/" className={buttonVariants()}>
+          Ke dashboard
+        </Link>
+      </Message>
+    )
+  }
+
   if (error instanceof ApiError && error.status === 404) {
     return (
       <Message title="Data tidak ditemukan">

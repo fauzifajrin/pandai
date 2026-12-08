@@ -8,7 +8,9 @@
     "./schemas": "./src/schemas.ts",
     "./money": "./src/money.ts",
     "./numbering": "./src/numbering.ts",
-    "./uploads": "./src/uploads.ts"
+    "./uploads": "./src/uploads.ts",
+    "./permissions": "./src/permissions.ts",
+    "./auth-access": "./src/auth-access.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -16,6 +18,7 @@
   },
   "dependencies": {
     "@fabrikasi/db": "workspace:*",
+    "better-auth": "^1.7.29",
     "decimal.js": "^10.6.0",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.7"

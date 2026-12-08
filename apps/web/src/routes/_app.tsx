@@ -1,10 +1,11 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { AppShell } from '@/components/app-shell'
 import { authClient } from '@/lib/auth'
+import { meQuery } from '@/lib/me'
 
 /** Signed-in area: requires a session and an active tenant (organization). */
 export const Route = createFileRoute('/_app')({
-  beforeLoad: async ({ location }) => {
+  beforeLoad: async ({ location, context }) => {
     const { data: session } = await authClient.getSession()
     if (!session) throw redirect({ to: '/login', search: { redirect: location.href } })
 
@@ -14,6 +15,8 @@ export const Route = createFileRoute('/_app')({
       if (!first) throw redirect({ to: '/onboarding' })
       await authClient.organization.setActive({ organizationId: first.id })
     }
+    // Menus depend on the role; load it before the first paint. Errors surface in the pages.
+    await context.queryClient.prefetchQuery(meQuery)
   },
   component: () => (
     <AppShell>

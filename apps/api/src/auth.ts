@@ -1,3 +1,4 @@
+import { ac, authRoles } from '@fabrikasi/core/auth-access'
 import { schema } from '@fabrikasi/db'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
@@ -14,6 +15,10 @@ export const auth = betterAuth({
   // An organization is a tenant (one CV / workshop). A user can belong to several.
   plugins: [
     organization({
+      // App permissions per role live in @fabrikasi/core/permissions; these only
+      // let Better Auth accept the custom roles when inviting or changing a member.
+      ac,
+      roles: authRoles,
       // No email provider yet: the inviter shares the invitation link (copy or WhatsApp).
       invitationExpiresIn: 7 * 24 * 60 * 60,
       cancelPendingInvitationsOnReInvite: true,

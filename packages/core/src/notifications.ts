@@ -1,8 +1,21 @@
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
-import { count, desc, eq, gt } from 'drizzle-orm'
+import { and, count, desc, eq, gt, inArray } from 'drizzle-orm'
+import { can, type Permission } from './permissions'
 
 const { notificationCursors, notifications } = schema
+
+type NotificationKind = (typeof schema.notificationKind.enumValues)[number]
+
+/** What a member must be allowed to see to get each kind of notification. */
+const kindPermission = {
+  quote_viewed: 'quotes.view',
+  quote_accepted: 'quotes.view',
+  quote_rejected: 'quotes.view',
+} satisfies Record<NotificationKind, Permission>
+
+const visibleKinds = (roles: readonly string[]) =>
+  (Object.keys(kindPermission) as NotificationKind[]).filter((k) => can(roles, kindPermission[k]))
 
 type NewNotification = Omit<typeof notifications.$inferInsert, 'id' | 'tenantId' | 'createdAt'>
 
@@ -12,7 +25,14 @@ export async function notify(tx: Tx, notification: NewNotification) {
 }
 
 /** Newest notifications, each marked unread when it came after the user last opened the list. */
-export async function listNotifications(tx: Tx, userId: string, limit = 20) {
+export async function listNotifications(
+  tx: Tx,
+  { userId, roles }: { userId: string; roles: readonly string[] },
+  limit = 20,
+) {
+  const kinds = visibleKinds(roles)
+  if (kinds.length === 0) return { items: [], unreadCount: 0 }
+  const visible = inArray(notifications.kind, kinds)
   const [cursor] = await tx
     .select({ seenAt: notificationCursors.seenAt })
     .from(notificationCursors)
@@ -29,12 +49,13 @@ export async function listNotifications(tx: Tx, userId: string, limit = 20) {
       createdAt: notifications.createdAt,
     })
     .from(notifications)
+    .where(visible)
     .orderBy(desc(notifications.createdAt))
     .limit(limit)
   const [unread] = await tx
     .select({ count: count() })
     .from(notifications)
-    .where(seenAt ? gt(notifications.createdAt, seenAt) : undefined)
+    .where(and(visible, seenAt ? gt(notifications.createdAt, seenAt) : undefined))
 
   return {
     items: items.map((n) => ({ ...n, unread: !seenAt || n.createdAt > seenAt })),

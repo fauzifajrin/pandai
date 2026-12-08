@@ -1,9 +1,10 @@
+import { ac, authRoles } from '@fabrikasi/core/auth-access'
 import { organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 
 export const authClient = createAuthClient({
   basePath: '/api/auth',
-  plugins: [organizationClient()],
+  plugins: [organizationClient({ ac, roles: authRoles })],
 })
 
 const messages: Record<string, string> = {

@@ -9,6 +9,7 @@ import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { useCan } from '@/lib/me'
 import { convertibleQuotesQuery, daysLate, projectStatusMeta, projectsQuery } from '@/lib/projects'
 import { formatDate } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
@@ -55,6 +56,9 @@ function ProjectsPage() {
   const { view = 'active' } = Route.useSearch()
   const { data: projects } = useSuspenseQuery(projectsQuery(view))
   const today = todayIn()
+  const can = useCan()
+  const canEdit = can('projects.edit')
+  const showValue = can('projects.value')
 
   return (
     <>
@@ -62,14 +66,16 @@ function ProjectsPage() {
         title="Proyek"
         description={`${projects.length} proyek${view === 'active' ? ' berjalan' : ''}`}
         actions={
-          <Link to="/proyek/baru" className={buttonVariants({ variant: 'primary' })}>
-            <Plus aria-hidden="true" />
-            Buat proyek
-          </Link>
+          canEdit && (
+            <Link to="/proyek/baru" className={buttonVariants({ variant: 'primary' })}>
+              <Plus aria-hidden="true" />
+              Buat proyek
+            </Link>
+          )
         }
       />
 
-      {view === 'active' ? <ReadyQuotes /> : null}
+      {view === 'active' && canEdit && can('quotes.view') ? <ReadyQuotes /> : null}
 
       <TabNav label="Filter tahap">
         {tabs.map((tab) => (
@@ -115,9 +121,11 @@ function ProjectsPage() {
                         ? `Target ${formatDate(p.targetDate)}${late > 0 ? ` · lewat ${late} hari` : ''}`
                         : 'Tanpa target'}
                     </span>
-                    <span className="text-sm font-medium whitespace-nowrap text-foreground tabular-nums">
-                      {formatRupiah(p.total)}
-                    </span>
+                    {p.total !== null && (
+                      <span className="text-sm font-medium whitespace-nowrap text-foreground tabular-nums">
+                        {formatRupiah(p.total)}
+                      </span>
+                    )}
                   </div>
                 </Link>
               )
@@ -138,9 +146,11 @@ function ProjectsPage() {
                     <th scope="col" className={th}>
                       Target selesai
                     </th>
-                    <th scope="col" className={cn(th, 'text-right')}>
-                      Nilai kontrak
-                    </th>
+                    {showValue && (
+                      <th scope="col" className={cn(th, 'text-right')}>
+                        Nilai kontrak
+                      </th>
+                    )}
                     <th scope="col" className={th}>
                       Tahap
                     </th>
@@ -170,14 +180,16 @@ function ProjectsPage() {
                         <td className={cn(td, 'whitespace-nowrap')}>
                           <TargetDate date={p.targetDate} late={daysLate(p, today)} />
                         </td>
-                        <td
-                          className={cn(
-                            td,
-                            'text-right whitespace-nowrap text-foreground tabular-nums',
-                          )}
-                        >
-                          {formatRupiah(p.total)}
-                        </td>
+                        {p.total !== null && (
+                          <td
+                            className={cn(
+                              td,
+                              'text-right whitespace-nowrap text-foreground tabular-nums',
+                            )}
+                          >
+                            {formatRupiah(p.total)}
+                          </td>
+                        )}
                         <td className={td}>
                           <Badge tone={meta.tone}>{meta.label}</Badge>
                         </td>

@@ -1,3 +1,4 @@
+import type { AssignableRole } from '@fabrikasi/core/permissions'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { MessageCircle, UserMinus, X } from 'lucide-react'
@@ -11,7 +12,15 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { authCall, authClient } from '@/lib/auth'
 import { formatTimestampDate } from '@/lib/quotes'
-import { assignableRoles, invitationLink, roleName, teamQuery, whatsappShareUrl } from '@/lib/team'
+import {
+  asAssignableRole,
+  invitationLink,
+  roleLabel,
+  roleName,
+  roleOptions,
+  teamQuery,
+  whatsappShareUrl,
+} from '@/lib/team'
 import { initials } from '@/lib/utils'
 
 export const Route = createFileRoute('/_app/pengaturan/pengguna')({
@@ -28,7 +37,7 @@ function TeamPage() {
   const [created, setCreated] = useState<Invite | null>(null)
 
   const invite = useMutation({
-    mutationFn: (input: { email: string; role: 'member' | 'admin' }) =>
+    mutationFn: (input: { email: string; role: AssignableRole }) =>
       authCall(authClient.organization.inviteMember(input)),
     onSuccess: async (invitation) => {
       setCreated({ id: invitation.id, email: invitation.email, role: invitation.role })
@@ -36,7 +45,7 @@ function TeamPage() {
     },
   })
   const updateRole = useMutation({
-    mutationFn: (input: { memberId: string; role: 'member' | 'admin' }) =>
+    mutationFn: (input: { memberId: string; role: AssignableRole }) =>
       authCall(authClient.organization.updateMemberRole(input)),
     onSettled: refresh,
   })
@@ -58,8 +67,8 @@ function TeamPage() {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const email = String(form.get('email') ?? '').trim()
-    const role = form.get('role') === 'admin' ? 'admin' : 'member'
-    if (!email) return
+    const role = asAssignableRole(form.get('role'))
+    if (!email || !role) return
     invite.mutate({ email, role }, { onSuccess: () => (event.target as HTMLFormElement).reset() })
   }
 
@@ -91,8 +100,8 @@ function TeamPage() {
               />
             </Field>
             <Field id="invite-role" label="Peran">
-              <Select id="invite-role" name="role" defaultValue="member">
-                {assignableRoles.map((r) => (
+              <Select id="invite-role" name="role" defaultValue="viewer">
+                {roleOptions.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
                   </option>
@@ -103,7 +112,7 @@ function TeamPage() {
               {invite.isPending ? 'Membuat…' : 'Buat undangan'}
             </Button>
             <ul className="grid gap-0.5 text-[13px] text-faint sm:col-span-3">
-              {assignableRoles.map((r) => (
+              {roleOptions.map((r) => (
                 <li key={r.value}>
                   <span className="font-medium text-muted-foreground">{r.label}:</span> {r.hint}
                 </li>
@@ -156,7 +165,8 @@ function TeamPage() {
             const isMe = m.userId === team.me
             const isOwner = m.role.split(',').includes('owner')
             const editable = team.canManage && !isMe && !isOwner
-            const role = m.role === 'admin' ? 'admin' : 'member'
+            // Members from before the current roles (e.g. "Staf") keep theirs until changed.
+            const legacy = asAssignableRole(m.role) ? null : m.role
             return (
               <li key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                 <span className="flex size-9 flex-none items-center justify-center rounded-full bg-accent-tint text-xs font-semibold text-accent-foreground">
@@ -175,17 +185,20 @@ function TeamPage() {
                   <>
                     <Select
                       aria-label={`Peran ${m.name}`}
-                      value={role}
+                      value={m.role}
                       disabled={updateRole.isPending}
-                      onChange={(e) =>
-                        updateRole.mutate({
-                          memberId: m.id,
-                          role: e.target.value === 'admin' ? 'admin' : 'member',
-                        })
-                      }
+                      onChange={(e) => {
+                        const role = asAssignableRole(e.target.value)
+                        if (role) updateRole.mutate({ memberId: m.id, role })
+                      }}
                       className="w-32"
                     >
-                      {assignableRoles.map((r) => (
+                      {legacy ? (
+                        <option value={legacy} disabled>
+                          {roleLabel(legacy)}
+                        </option>
+                      ) : null}
+                      {roleOptions.map((r) => (
                         <option key={r.value} value={r.value}>
                           {r.label}
                         </option>

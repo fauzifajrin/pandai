@@ -9,6 +9,7 @@ import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { useCan } from '@/lib/me'
 import { formatDate, quoteStatusMeta, quotesQuery } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
 
@@ -38,6 +39,7 @@ function QuotesPage() {
   const { status } = Route.useSearch()
   const { data: quotes } = useSuspenseQuery(quotesQuery(status))
   const today = todayIn()
+  const can = useCan()
 
   return (
     <>
@@ -45,10 +47,12 @@ function QuotesPage() {
         title="Penawaran"
         description={`${quotes.length} penawaran${status ? '' : ' aktif'}`}
         actions={
-          <Link to="/penawaran/baru" className={buttonVariants({ variant: 'primary' })}>
-            <Plus aria-hidden="true" />
-            Buat penawaran
-          </Link>
+          can('quotes.edit') && (
+            <Link to="/penawaran/baru" className={buttonVariants({ variant: 'primary' })}>
+              <Plus aria-hidden="true" />
+              Buat penawaran
+            </Link>
+          )
         }
       />
 
@@ -70,7 +74,9 @@ function QuotesPage() {
         <Card className="px-5 py-10 text-center text-sm text-muted-foreground">
           {status
             ? 'Tidak ada penawaran dengan status ini.'
-            : 'Belum ada penawaran. Buat penawaran pertama dari tombol di atas.'}
+            : can('quotes.edit')
+              ? 'Belum ada penawaran. Buat penawaran pertama dari tombol di atas.'
+              : 'Belum ada penawaran.'}
         </Card>
       ) : (
         <>

@@ -1,0 +1,27 @@
+import type { Permission } from '@fabrikasi/core/permissions'
+import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
+import { ApiError, client, ok } from './api'
+
+/** The signed-in member's roles and permissions in the active tenant. */
+export const meQuery = queryOptions({
+  queryKey: ['me'],
+  queryFn: async () => (await ok(client.api.me.$get())).json(),
+  staleTime: 60_000,
+})
+
+/**
+ * Whether the member may do something, for showing menus and buttons. The API
+ * enforces the same rules; while loading, nothing extra is shown.
+ */
+export function useCan() {
+  const { data } = useQuery(meQuery)
+  return (permission: Permission) => data?.permissions.includes(permission) ?? false
+}
+
+/** For a route's `beforeLoad`: refuses pages the member's role can't use, shown by the route error. */
+export async function requireCan(queryClient: QueryClient, permission: Permission) {
+  const me = await queryClient.ensureQueryData(meQuery)
+  if (!me.permissions.includes(permission)) {
+    throw new ApiError(403, 'Peranmu tidak punya akses untuk ini', 'forbidden')
+  }
+}

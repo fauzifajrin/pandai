@@ -7,23 +7,31 @@ import {
 } from '@fabrikasi/core'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
-import { canManage, requireManager, requireTenant } from '../middleware/tenant'
+import { allowed, requirePermission, requireTenant } from '../middleware/tenant'
 import type { AppEnv } from '../types'
 
 export const settings = new Hono<AppEnv>()
   .use(requireTenant)
   .get('/', async (c) =>
-    c.json({ ...(await getSettings(c.var.tx)), canEdit: canManage(c.var.roles) }),
+    c.json({ ...(await getSettings(c.var.tx)), canEdit: allowed(c, 'settings.edit') }),
   )
-  .put('/company', requireManager, zValidator('json', companyProfileInput), async (c) =>
-    c.json({
-      ...(await updateCompanyProfile(c.var.tx, c.req.valid('json'))),
-      canEdit: true,
-    }),
+  .put(
+    '/company',
+    requirePermission('settings.edit'),
+    zValidator('json', companyProfileInput),
+    async (c) =>
+      c.json({
+        ...(await updateCompanyProfile(c.var.tx, c.req.valid('json'))),
+        canEdit: true,
+      }),
   )
-  .put('/documents', requireManager, zValidator('json', documentSettingsInput), async (c) =>
-    c.json({
-      ...(await updateDocumentSettings(c.var.tx, c.req.valid('json'))),
-      canEdit: true,
-    }),
+  .put(
+    '/documents',
+    requirePermission('settings.edit'),
+    zValidator('json', documentSettingsInput),
+    async (c) =>
+      c.json({
+        ...(await updateDocumentSettings(c.var.tx, c.req.valid('json'))),
+        canEdit: true,
+      }),
   )
