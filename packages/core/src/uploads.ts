@@ -64,6 +64,9 @@ export function uploadProblem(kind: FileKind, file: { type: string; size: number
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < MB) return `${Math.round(bytes / 1024)} KB`
+  if (bytes >= 1024 * MB) {
+    return `${(bytes / (1024 * MB)).toFixed(1).replace('.', ',').replace(',0', '')} GB`
+  }
   return `${(bytes / MB)
     .toFixed(bytes < 10 * MB ? 1 : 0)
     .replace('.', ',')

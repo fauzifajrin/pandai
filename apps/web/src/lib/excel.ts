@@ -28,3 +28,24 @@ export async function downloadXlsx(fileName: string, columns: XlsxColumn[], rows
     stickyRowsCount: 1,
   }).toFile(fileName)
 }
+
+/** Downloads several sheets in one .xlsx file; every cell is written as text. */
+export async function downloadWorkbook(
+  fileName: string,
+  sheets: { name: string; columns: string[]; rows: (string | null)[][] }[],
+) {
+  const { default: writeXlsxFile } = await import('write-excel-file/browser')
+  await writeXlsxFile(
+    sheets.map((sheet) => ({
+      sheet: sheet.name,
+      data: [
+        sheet.columns.map((c) => ({ value: c, fontWeight: 'bold' as const })),
+        ...sheet.rows.map((row) =>
+          row.map((value) => (value === null ? null : { value, type: String })),
+        ),
+      ],
+      columns: sheet.columns.map(() => ({ width: 18 })),
+      stickyRowsCount: 1,
+    })),
+  ).toFile(fileName)
+}

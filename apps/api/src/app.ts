@@ -8,6 +8,7 @@ import { auth } from './auth'
 import { env, googleEnabled } from './env'
 import { authRequest } from './request-context'
 import { audit } from './routes/audit'
+import { billing, paymentWebhooks } from './routes/billing'
 import { cash } from './routes/cash'
 import { customers } from './routes/customers'
 import { dashboard } from './routes/dashboard'
@@ -60,6 +61,8 @@ const routes = app
   .route('/api/notifications', notifications)
   .route('/api/onboarding', onboarding)
   .route('/api/audit', audit)
+  .route('/api/billing', billing)
+  .route('/api/webhooks', paymentWebhooks)
   .route('/api/public/quotes', publicQuotes)
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
@@ -69,6 +72,7 @@ const domainStatus = {
   invalid_state: 409,
   invalid_input: 422,
   forbidden: 403,
+  plan_limit: 402,
 } as const satisfies Record<DomainErrorCode, number>
 
 app.onError((err, c) => {

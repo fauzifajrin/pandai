@@ -1,5 +1,6 @@
 export * from './audit'
 export * from './auth'
+export * from './billing'
 export * from './cash'
 export * from './costing'
 export * from './customers'

@@ -120,6 +120,20 @@
       "when": 1796748894643,
       "tag": "0016_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796750581699,
+      "tag": "0017_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796750582293,
+      "tag": "0018_billing_setup",
+      "breakpoints": true
     }
   ]
 }

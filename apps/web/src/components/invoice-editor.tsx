@@ -27,6 +27,7 @@ import { FieldError, Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { customersQuery } from '@/lib/customers'
 import { bastsQuery } from '@/lib/handovers'
+import { useFeature } from '@/lib/me'
 import { formatDate, taxModeLabel } from '@/lib/quotes'
 
 type TaxMode = (typeof taxModes)[number]
@@ -60,6 +61,7 @@ export function InvoiceEditor({
   onSubmit: (data: InvoiceData) => void
   cancel: ReactNode
 }) {
+  const handovers = useFeature('handovers')
   const { data: customers } = useSuspenseQuery(customersQuery)
   const form = useForm<InvoiceInput, unknown, InvoiceData>({
     resolver: zodResolver(invoiceInput),
@@ -168,7 +170,8 @@ export function InvoiceEditor({
           {defaultValues.projectId ? (
             <BastField
               projectId={defaultValues.projectId}
-              required={Boolean(context.term?.requiresBast)}
+              required={Boolean(context.term?.requiresBast) && handovers}
+              canCreate={handovers}
               error={errors.bastId?.message}
               register={form.register('bastId')}
             />
@@ -372,16 +375,19 @@ export function InvoiceTotals({
 function BastField({
   projectId,
   required,
+  canCreate,
   error,
   register,
 }: {
   projectId: string
   required: boolean
+  /** The plan includes BAST, so one can be made from here. */
+  canCreate: boolean
   error?: string
   register: UseFormRegisterReturn
 }) {
   const { data: basts } = useQuery(bastsQuery({ project: projectId, status: 'signed' }))
-  const none = basts !== undefined && basts.length === 0
+  const none = canCreate && basts !== undefined && basts.length === 0
   return (
     <div className="grid content-start gap-1.5 sm:col-span-2">
       <Label htmlFor="bastId">Lampiran BAST</Label>

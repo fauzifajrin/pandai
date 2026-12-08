@@ -1,8 +1,16 @@
-import { type AuditEntry, recordAudit } from '@fabrikasi/core'
+import {
+  type AuditEntry,
+  assertCanAddUser,
+  DomainError,
+  ensureSubscription,
+  loadSubscription,
+  recordAudit,
+} from '@fabrikasi/core'
 import { ac, authRoles } from '@fabrikasi/core/auth-access'
-import { schema, withTenant } from '@fabrikasi/db'
+import { schema, type Tx, withTenant } from '@fabrikasi/db'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError } from 'better-auth/api'
 import { organization } from 'better-auth/plugins/organization'
 import { db } from './db'
 import { env, googleEnabled } from './env'
@@ -37,6 +45,26 @@ export const auth = betterAuth({
       cancelPendingInvitationsOnReInvite: true,
       // Team changes go through Better Auth, outside the audit trigger's reach.
       organizationHooks: {
+        // Every new tenant starts a 14-day Pro trial.
+        afterCreateOrganization: async ({ organization }) => {
+          await withTenant(db, organization.id, (tx) => ensureSubscription(tx, organization.id))
+        },
+        // The plan's user limit counts members and open invitations (PRD: checked on the server).
+        beforeCreateInvitation: async ({ organization }) =>
+          planCheck(organization.id, async (tx) => {
+            const { state } = await loadSubscription(tx, organization.id)
+            if (state.readOnly) {
+              throw new DomainError(
+                'forbidden',
+                'Langganan tidak aktif. Bayar tagihan dulu sebelum mengundang anggota.',
+              )
+            }
+            await assertCanAddUser(tx, organization.id)
+          }),
+        beforeAcceptInvitation: async ({ organization }) =>
+          planCheck(organization.id, (tx) =>
+            assertCanAddUser(tx, organization.id, { accepting: true }),
+          ),
         afterUpdateMemberRole: async ({ member, previousRole, user, organization }) =>
           logTeamChange(organization.id, {
             action: 'update',
@@ -96,6 +124,16 @@ export const auth = betterAuth({
 })
 
 export type Session = typeof auth.$Infer.Session
+
+/** Runs a plan check in the tenant and turns its refusal into a Better Auth error the client shows. */
+async function planCheck(tenantId: string, check: (tx: Tx) => Promise<void>) {
+  try {
+    await withTenant(db, tenantId, check)
+  } catch (err) {
+    if (err instanceof DomainError) throw new APIError('FORBIDDEN', { message: err.message })
+    throw err
+  }
+}
 
 /**
  * Writes a team change to the tenant's audit log. The actor is the signed-in

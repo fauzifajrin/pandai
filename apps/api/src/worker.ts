@@ -1,6 +1,7 @@
 // Background worker: PDF rendering, reminders, email and WhatsApp go here.
 // Handlers that touch tenant data must use `withTenant(db, job.data.tenantId, ...)`.
 import { PgBoss } from 'pg-boss'
+import { runBillingCycle } from './billing-job'
 import { db } from './db'
 import { env } from './env'
 import { type JobData, queues } from './jobs'
@@ -26,6 +27,14 @@ await boss.schedule(queues.invoiceReminders, '0 8 * * *', {}, { tz: 'Asia/Jakart
 await boss.work(queues.invoiceReminders, async () => {
   const created = await runInvoiceReminders()
   console.log(`[worker] invoice reminders: ${created}`)
+})
+
+// Subscription invoices and reminders, before the working day starts.
+await boss.createQueue(queues.billing)
+await boss.schedule(queues.billing, '0 7 * * *', {}, { tz: 'Asia/Jakarta' })
+await boss.work(queues.billing, async () => {
+  const sent = await runBillingCycle()
+  console.log(`[worker] billing reminders: ${sent}`)
 })
 console.log('[worker] started')
 

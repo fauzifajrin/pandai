@@ -2,9 +2,11 @@
 export const queues = {
   ping: 'system.ping',
   invoiceReminders: 'invoices.reminders',
+  billing: 'billing.daily',
 } as const
 
 export type JobData = {
   [queues.ping]: { at: string }
   [queues.invoiceReminders]: Record<string, never>
+  [queues.billing]: Record<string, never>
 }

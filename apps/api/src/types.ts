@@ -1,3 +1,4 @@
+import type { SubscriptionState } from '@fabrikasi/core/plans'
 import type { Tx } from '@fabrikasi/db'
 import type { Session } from './auth'
 
@@ -10,5 +11,7 @@ export type AppEnv = {
     roles: string[]
     /** Transaction scoped to the active tenant; every query in it is filtered by RLS. */
     tx: Tx
+    /** The tenant's subscription today: plan, phase, read-only. */
+    subscription: SubscriptionState
   }
 }

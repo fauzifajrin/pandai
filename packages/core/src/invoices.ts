@@ -2,6 +2,7 @@ import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import Decimal from 'decimal.js'
 import { and, asc, desc, eq, inArray, lt, lte, ne, type SQL, sql } from 'drizzle-orm'
+import { planIncludes } from './billing'
 import { ensureCashSetup, usableAccount } from './cash'
 import { defaultCashCategories } from './cashbook'
 import { DomainError } from './errors'
@@ -377,7 +378,8 @@ async function resolveSource(tx: Tx, data: InvoiceData, current?: InvoiceRow) {
     await assertTermFree(tx, termId, current?.id)
     const { term, project } = await loadTerm(tx, termId)
     const bastId = await attachableBast(tx, data.bastId, project.id)
-    if (term.requiresBast && !bastId) {
+    // Without the BAST module in the plan, a term can't wait for a BAST.
+    if (term.requiresBast && !bastId && (await planIncludes(tx, 'handovers'))) {
       throw new DomainError(
         'invalid_input',
         `Termin "${term.label}" perlu BAST yang sudah ditandatangani. Lampirkan BAST-nya.`,

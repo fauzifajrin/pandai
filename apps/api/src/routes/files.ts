@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  assertStorageFor,
   type FileKind,
   fileExtension,
   fileKinds,
@@ -88,6 +89,7 @@ export const files = new Hono<AppEnv>()
         )
       }
 
+      await assertStorageFor(c.var.tx, bytes.length)
       const id = randomUUID()
       const storageKey = `${c.var.tenantId}/${id}${fileExtension[type] ?? ''}`
       await storage.put(storageKey, bytes, type)

@@ -42,6 +42,7 @@ import { Route as AppPenawaranBaruRouteImport } from './routes/_app/penawaran/ba
 import { Route as AppPengaturanIndexRouteImport } from './routes/_app/pengaturan/index'
 import { Route as AppPengaturanAktivitasRouteImport } from './routes/_app/pengaturan/aktivitas'
 import { Route as AppPengaturanDokumenRouteImport } from './routes/_app/pengaturan/dokumen'
+import { Route as AppPengaturanLanggananRouteImport } from './routes/_app/pengaturan/langganan'
 import { Route as AppPengaturanPenggunaRouteImport } from './routes/_app/pengaturan/pengguna'
 import { Route as AppProyekIndexRouteImport } from './routes/_app/proyek/index'
 import { Route as AppProyekBaruRouteImport } from './routes/_app/proyek/baru'
@@ -223,6 +224,11 @@ const AppPengaturanDokumenRoute = AppPengaturanDokumenRouteImport.update({
   path: '/dokumen',
   getParentRoute: () => AppPengaturanRouteRoute,
 } as any)
+const AppPengaturanLanggananRoute = AppPengaturanLanggananRouteImport.update({
+  id: '/langganan',
+  path: '/langganan',
+  getParentRoute: () => AppPengaturanRouteRoute,
+} as any)
 const AppPengaturanPenggunaRoute = AppPengaturanPenggunaRouteImport.update({
   id: '/pengguna',
   path: '/pengguna',
@@ -331,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/penawaran/baru': typeof AppPenawaranBaruRoute
   '/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
   '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
+  '/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/proyek/baru': typeof AppProyekBaruRoute
   '/surat-jalan/baru': typeof AppSuratJalanBaruRoute
@@ -380,6 +387,7 @@ export interface FileRoutesByTo {
   '/penawaran/baru': typeof AppPenawaranBaruRoute
   '/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
   '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
+  '/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/proyek/baru': typeof AppProyekBaruRoute
   '/surat-jalan/baru': typeof AppSuratJalanBaruRoute
@@ -432,6 +440,7 @@ export interface FileRoutesById {
   '/_app/penawaran/baru': typeof AppPenawaranBaruRoute
   '/_app/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
   '/_app/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
+  '/_app/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/_app/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/_app/proyek/baru': typeof AppProyekBaruRoute
   '/_app/surat-jalan/baru': typeof AppSuratJalanBaruRoute
@@ -484,6 +493,7 @@ export interface FileRouteTypes {
     | '/penawaran/baru'
     | '/pengaturan/aktivitas'
     | '/pengaturan/dokumen'
+    | '/pengaturan/langganan'
     | '/pengaturan/pengguna'
     | '/proyek/baru'
     | '/surat-jalan/baru'
@@ -533,6 +543,7 @@ export interface FileRouteTypes {
     | '/penawaran/baru'
     | '/pengaturan/aktivitas'
     | '/pengaturan/dokumen'
+    | '/pengaturan/langganan'
     | '/pengaturan/pengguna'
     | '/proyek/baru'
     | '/surat-jalan/baru'
@@ -584,6 +595,7 @@ export interface FileRouteTypes {
     | '/_app/penawaran/baru'
     | '/_app/pengaturan/aktivitas'
     | '/_app/pengaturan/dokumen'
+    | '/_app/pengaturan/langganan'
     | '/_app/pengaturan/pengguna'
     | '/_app/proyek/baru'
     | '/_app/surat-jalan/baru'
@@ -849,6 +861,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPengaturanDokumenRouteImport
       parentRoute: typeof AppPengaturanRouteRoute
     }
+    '/_app/pengaturan/langganan': {
+      id: '/_app/pengaturan/langganan'
+      path: '/langganan'
+      fullPath: '/pengaturan/langganan'
+      preLoaderRoute: typeof AppPengaturanLanggananRouteImport
+      parentRoute: typeof AppPengaturanRouteRoute
+    }
     '/_app/pengaturan/pengguna': {
       id: '/_app/pengaturan/pengguna'
       path: '/pengguna'
@@ -967,6 +986,7 @@ declare module '@tanstack/react-router' {
 interface AppPengaturanRouteRouteChildren {
   AppPengaturanAktivitasRoute: typeof AppPengaturanAktivitasRoute
   AppPengaturanDokumenRoute: typeof AppPengaturanDokumenRoute
+  AppPengaturanLanggananRoute: typeof AppPengaturanLanggananRoute
   AppPengaturanPenggunaRoute: typeof AppPengaturanPenggunaRoute
   AppPengaturanIndexRoute: typeof AppPengaturanIndexRoute
 }
@@ -974,6 +994,7 @@ interface AppPengaturanRouteRouteChildren {
 const AppPengaturanRouteRouteChildren: AppPengaturanRouteRouteChildren = {
   AppPengaturanAktivitasRoute: AppPengaturanAktivitasRoute,
   AppPengaturanDokumenRoute: AppPengaturanDokumenRoute,
+  AppPengaturanLanggananRoute: AppPengaturanLanggananRoute,
   AppPengaturanPenggunaRoute: AppPengaturanPenggunaRoute,
   AppPengaturanIndexRoute: AppPengaturanIndexRoute,
 }

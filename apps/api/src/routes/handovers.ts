@@ -26,7 +26,7 @@ import { zValidator } from '@hono/zod-validator'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { requirePermission, requireTenant } from '../middleware/tenant'
+import { requireFeature, requirePermission, requireTenant } from '../middleware/tenant'
 import { bastFile, deliveryFile, pdfResponse } from '../pdf'
 import type { AppEnv } from '../types'
 
@@ -39,6 +39,7 @@ const actor = (c: Context<AppEnv>) => ({ userId: c.var.user.id, name: c.var.user
 /** Surat jalan. */
 export const deliveries = new Hono<AppEnv>()
   .use(requireTenant)
+  .use(requireFeature('handovers'))
   .get('/', view, zValidator('query', handoverListQuery), async (c) =>
     c.json(await listDeliveryOrders(c.var.tx, c.req.valid('query'))),
   )
@@ -74,6 +75,7 @@ const bastListQuery = handoverListQuery.extend({ status: z.enum(bastStatuses).op
 
 export const basts = new Hono<AppEnv>()
   .use(requireTenant)
+  .use(requireFeature('handovers'))
   .get('/', view, zValidator('query', bastListQuery), async (c) =>
     c.json(await listBasts(c.var.tx, c.req.valid('query'))),
   )
