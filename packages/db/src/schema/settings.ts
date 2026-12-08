@@ -7,18 +7,45 @@ import { tenantId, tenantIsolation, timestamps } from './tenancy'
  */
 export const taxMode = pgEnum('tax_mode', ['none', 'ppn', 'ppn_dpp_nilai_lain'])
 
-/** One row per tenant, created with defaults on first use. */
+/** When a running number restarts at 1. `never` matches the IJT numbering. */
+export const numberReset = pgEnum('number_reset', ['never', 'yearly', 'monthly'])
+
+const blank = (name: string) => text(name).notNull().default('')
+
+/**
+ * One row per tenant, created with defaults on first use. The company name itself
+ * lives on `organization.name`; everything else printed on documents is here.
+ */
 export const tenantSettings = pgTable(
   'tenant_settings',
   {
     tenantId: tenantId().primaryKey(),
+
+    // Letterhead
+    companyTagline: blank('company_tagline'),
+    companyAddress: blank('company_address'),
+    companyEmail: blank('company_email'),
+    companyWebsite: blank('company_website'),
+    companyContact: blank('company_contact'),
+
+    // Payment, tax and signature block
+    bankName: blank('bank_name'),
+    bankAccountName: blank('bank_account_name'),
+    bankAccountNumber: blank('bank_account_number'),
+    npwp: blank('npwp'),
+    pkpNumber: blank('pkp_number'),
+    signerName: blank('signer_name'),
+    signerTitle: blank('signer_title'),
+
+    // Documents
     /** Short company code used in document numbers, e.g. "LPF". */
     documentCode: text('document_code').notNull(),
     quoteNumberFormat: text('quote_number_format')
       .notNull()
       .default('{####}/QUOTE/{KODE}/{ROMAN}/{YYYY}'),
+    quoteNumberReset: numberReset('quote_number_reset').notNull().default('never'),
     quoteValidityDays: integer('quote_validity_days').notNull().default(14),
-    quoteTerms: text('quote_terms').notNull().default(''),
+    quoteTerms: blank('quote_terms'),
     taxMode: taxMode('tax_mode').notNull().default('ppn_dpp_nilai_lain'),
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('12.00'),
     ...timestamps(),
@@ -26,13 +53,20 @@ export const tenantSettings = pgTable(
   () => [tenantIsolation('tenant_settings')],
 )
 
-/** Per-tenant running number per document type. Never resets, like the IJT numbering. */
+/**
+ * Per-tenant running number per document type and period. `period` is '' when
+ * the number never resets, 'YYYY' for a yearly reset and 'YYYY-MM' for monthly.
+ */
 export const documentCounters = pgTable(
   'document_counters',
   {
     tenantId: tenantId(),
     docType: text('doc_type').notNull(),
+    period: text('period').notNull().default(''),
     lastValue: integer('last_value').notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.tenantId, t.docType] }), tenantIsolation('document_counters')],
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.docType, t.period] }),
+    tenantIsolation('document_counters'),
+  ],
 )

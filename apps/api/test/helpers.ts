@@ -29,8 +29,8 @@ export async function json<T>(res: Response | Promise<Response>, status = 200) {
   return (await r.json()) as T
 }
 
-/** Signs up a user and creates a tenant they are active in. Returns the session cookie. */
-export async function signUpWithTenant(label: string) {
+/** Signs up a user without a tenant. Returns the session cookie and user id. */
+export async function signUp(label: string) {
   const email = `${label}-${run}@example.test`
   const res = await call('/api/auth/sign-up/email', {
     method: 'POST',
@@ -42,7 +42,12 @@ export async function signUpWithTenant(label: string) {
     .getSetCookie()
     .map((c) => c.split(';')[0])
     .join('; ')
+  return { cookie, userId: user.id }
+}
 
+/** Signs up a user and creates a tenant they own and are active in. */
+export async function signUpWithTenantInfo(label: string) {
+  const { cookie, userId } = await signUp(label)
   const org = await json<{ id: string }>(
     call('/api/auth/organization/create', {
       method: 'POST',
@@ -51,7 +56,12 @@ export async function signUpWithTenant(label: string) {
     }),
   )
   created.orgs.push(org.id)
-  return cookie
+  return { cookie, userId, orgId: org.id }
+}
+
+/** Signs up a user and creates a tenant they are active in. Returns the session cookie. */
+export async function signUpWithTenant(label: string) {
+  return (await signUpWithTenantInfo(label)).cookie
 }
 
 export async function cleanup() {

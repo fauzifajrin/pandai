@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { FileText, LayoutDashboard, LogOut, type LucideIcon, Users } from 'lucide-react'
+import { FileText, LayoutDashboard, LogOut, type LucideIcon, Settings, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,7 @@ import { authClient } from '@/lib/auth'
 import { initials } from '@/lib/utils'
 
 type NavItem = {
-  to: '/' | '/penawaran' | '/pelanggan'
+  to: '/' | '/penawaran' | '/pelanggan' | '/pengaturan'
   label: string
   icon: LucideIcon
   exact?: boolean
@@ -18,6 +18,7 @@ const main: NavItem[] = [
   { to: '/penawaran', label: 'Penawaran', icon: FileText },
 ]
 const masterData: NavItem[] = [{ to: '/pelanggan', label: 'Pelanggan', icon: Users }]
+const system: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Settings }]
 
 const navLink =
   'flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-ink-2 no-underline hover:bg-hover hover:text-foreground [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-faint data-[status=active]:bg-accent data-[status=active]:font-semibold data-[status=active]:text-accent-foreground [&[data-status=active]_svg]:text-primary'
@@ -87,6 +88,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="px-2.5 pt-4 pb-1 text-xs font-medium text-faint">Master data</div>
           <NavLinks items={masterData} />
         </nav>
+        <nav aria-label="Sistem" className="mt-auto flex flex-col gap-px">
+          <NavLinks items={system} />
+        </nav>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -101,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Menu utama"
           className="flex gap-1 overflow-x-auto border-b border-chrome bg-card px-3 py-2 md:hidden"
         >
-          <NavLinks items={[...main, ...masterData]} />
+          <NavLinks items={[...main, ...masterData, ...system]} />
         </nav>
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 md:px-8 md:py-8">
           {children}

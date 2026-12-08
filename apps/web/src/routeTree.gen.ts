@@ -14,8 +14,11 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppPelangganRouteImport } from './routes/_app/pelanggan'
+import { Route as AppPengaturanRouteRouteImport } from './routes/_app/pengaturan/route'
 import { Route as AppPenawaranIndexRouteImport } from './routes/_app/penawaran/index'
 import { Route as AppPenawaranBaruRouteImport } from './routes/_app/penawaran/baru'
+import { Route as AppPengaturanIndexRouteImport } from './routes/_app/pengaturan/index'
+import { Route as AppPengaturanDokumenRouteImport } from './routes/_app/pengaturan/dokumen'
 import { Route as AppPenawaranIdIndexRouteImport } from './routes/_app/penawaran/$id/index'
 import { Route as AppPenawaranIdEditRouteImport } from './routes/_app/penawaran/$id/edit'
 
@@ -43,6 +46,11 @@ const AppPelangganRoute = AppPelangganRouteImport.update({
   path: '/pelanggan',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPengaturanRouteRoute = AppPengaturanRouteRouteImport.update({
+  id: '/pengaturan',
+  path: '/pengaturan',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPenawaranIndexRoute = AppPenawaranIndexRouteImport.update({
   id: '/penawaran/',
   path: '/penawaran/',
@@ -52,6 +60,16 @@ const AppPenawaranBaruRoute = AppPenawaranBaruRouteImport.update({
   id: '/penawaran/baru',
   path: '/penawaran/baru',
   getParentRoute: () => AppRoute,
+} as any)
+const AppPengaturanIndexRoute = AppPengaturanIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppPengaturanRouteRoute,
+} as any)
+const AppPengaturanDokumenRoute = AppPengaturanDokumenRouteImport.update({
+  id: '/dokumen',
+  path: '/dokumen',
+  getParentRoute: () => AppPengaturanRouteRoute,
 } as any)
 const AppPenawaranIdIndexRoute = AppPenawaranIdIndexRouteImport.update({
   id: '/penawaran/$id/',
@@ -68,9 +86,12 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
+  '/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/pelanggan': typeof AppPelangganRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
+  '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/penawaran/': typeof AppPenawaranIndexRoute
+  '/pengaturan/': typeof AppPengaturanIndexRoute
   '/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
   '/penawaran/$id/': typeof AppPenawaranIdIndexRoute
 }
@@ -80,7 +101,9 @@ export interface FileRoutesByTo {
   '/pelanggan': typeof AppPelangganRoute
   '/': typeof AppIndexRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
+  '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/penawaran': typeof AppPenawaranIndexRoute
+  '/pengaturan': typeof AppPengaturanIndexRoute
   '/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
   '/penawaran/$id': typeof AppPenawaranIdIndexRoute
 }
@@ -89,10 +112,13 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
+  '/_app/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/_app/pelanggan': typeof AppPelangganRoute
   '/_app/': typeof AppIndexRoute
   '/_app/penawaran/baru': typeof AppPenawaranBaruRoute
+  '/_app/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/_app/penawaran/': typeof AppPenawaranIndexRoute
+  '/_app/pengaturan/': typeof AppPengaturanIndexRoute
   '/_app/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
   '/_app/penawaran/$id/': typeof AppPenawaranIdIndexRoute
 }
@@ -102,9 +128,12 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/onboarding'
+    | '/pengaturan'
     | '/pelanggan'
     | '/penawaran/baru'
+    | '/pengaturan/dokumen'
     | '/penawaran/'
+    | '/pengaturan/'
     | '/penawaran/$id/edit'
     | '/penawaran/$id/'
   fileRoutesByTo: FileRoutesByTo
@@ -114,7 +143,9 @@ export interface FileRouteTypes {
     | '/pelanggan'
     | '/'
     | '/penawaran/baru'
+    | '/pengaturan/dokumen'
     | '/penawaran'
+    | '/pengaturan'
     | '/penawaran/$id/edit'
     | '/penawaran/$id'
   id:
@@ -122,10 +153,13 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/onboarding'
+    | '/_app/pengaturan'
     | '/_app/pelanggan'
     | '/_app/'
     | '/_app/penawaran/baru'
+    | '/_app/pengaturan/dokumen'
     | '/_app/penawaran/'
+    | '/_app/pengaturan/'
     | '/_app/penawaran/$id/edit'
     | '/_app/penawaran/$id/'
   fileRoutesById: FileRoutesById
@@ -173,6 +207,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPelangganRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/pengaturan': {
+      id: '/_app/pengaturan'
+      path: '/pengaturan'
+      fullPath: '/pengaturan'
+      preLoaderRoute: typeof AppPengaturanRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/penawaran/': {
       id: '/_app/penawaran/'
       path: '/penawaran'
@@ -186,6 +227,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/penawaran/baru'
       preLoaderRoute: typeof AppPenawaranBaruRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/pengaturan/': {
+      id: '/_app/pengaturan/'
+      path: '/'
+      fullPath: '/pengaturan/'
+      preLoaderRoute: typeof AppPengaturanIndexRouteImport
+      parentRoute: typeof AppPengaturanRouteRoute
+    }
+    '/_app/pengaturan/dokumen': {
+      id: '/_app/pengaturan/dokumen'
+      path: '/dokumen'
+      fullPath: '/pengaturan/dokumen'
+      preLoaderRoute: typeof AppPengaturanDokumenRouteImport
+      parentRoute: typeof AppPengaturanRouteRoute
     }
     '/_app/penawaran/$id/': {
       id: '/_app/penawaran/$id/'
@@ -204,7 +259,21 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppPengaturanRouteRouteChildren {
+  AppPengaturanDokumenRoute: typeof AppPengaturanDokumenRoute
+  AppPengaturanIndexRoute: typeof AppPengaturanIndexRoute
+}
+
+const AppPengaturanRouteRouteChildren: AppPengaturanRouteRouteChildren = {
+  AppPengaturanDokumenRoute: AppPengaturanDokumenRoute,
+  AppPengaturanIndexRoute: AppPengaturanIndexRoute,
+}
+
+const AppPengaturanRouteRouteWithChildren =
+  AppPengaturanRouteRoute._addFileChildren(AppPengaturanRouteRouteChildren)
+
 interface AppRouteChildren {
+  AppPengaturanRouteRoute: typeof AppPengaturanRouteRouteWithChildren
   AppPelangganRoute: typeof AppPelangganRoute
   AppIndexRoute: typeof AppIndexRoute
   AppPenawaranBaruRoute: typeof AppPenawaranBaruRoute
@@ -214,6 +283,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppPengaturanRouteRoute: AppPengaturanRouteRouteWithChildren,
   AppPelangganRoute: AppPelangganRoute,
   AppIndexRoute: AppIndexRoute,
   AppPenawaranBaruRoute: AppPenawaranBaruRoute,
