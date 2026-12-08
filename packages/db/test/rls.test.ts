@@ -86,3 +86,19 @@ function required(name: string) {
   if (!value) throw new Error(`${name} is not set`)
   return value
 }
+
+describe('schema guard', () => {
+  it('protects every table that has a tenant_id with RLS and a policy', async () => {
+    const res = await admin.execute<{ table: string; rls: boolean; policies: number }>(sql`
+      select c.relname as table, c.relrowsecurity as rls,
+             (select count(*)::int from pg_policies p where p.tablename = c.relname) as policies
+      from information_schema.columns col
+      join pg_class c on c.relname = col.table_name
+      join pg_namespace n on n.oid = c.relnamespace and n.nspname = col.table_schema
+      where col.table_schema = 'public' and col.column_name = 'tenant_id' and c.relkind = 'r'
+    `)
+    expect(res.rows.length).toBeGreaterThan(0)
+    const unprotected = res.rows.filter((r) => !r.rls || r.policies === 0).map((r) => r.table)
+    expect(unprotected).toEqual([])
+  })
+})

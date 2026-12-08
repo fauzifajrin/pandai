@@ -1,14 +1,22 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { LayoutDashboard, LogOut, type LucideIcon, Users } from 'lucide-react'
+import { FileText, LayoutDashboard, LogOut, type LucideIcon, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth'
 import { initials } from '@/lib/utils'
 
-type NavItem = { to: '/' | '/pelanggan'; label: string; icon: LucideIcon; exact?: boolean }
+type NavItem = {
+  to: '/' | '/penawaran' | '/pelanggan'
+  label: string
+  icon: LucideIcon
+  exact?: boolean
+}
 
-const main: NavItem[] = [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true }]
+const main: NavItem[] = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+  { to: '/penawaran', label: 'Penawaran', icon: FileText },
+]
 const masterData: NavItem[] = [{ to: '/pelanggan', label: 'Pelanggan', icon: Users }]
 
 const navLink =

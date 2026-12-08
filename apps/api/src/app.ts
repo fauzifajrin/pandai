@@ -1,10 +1,13 @@
+import { DomainError, type DomainErrorCode } from '@fabrikasi/core'
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
+import { HTTPException } from 'hono/http-exception'
 import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth'
 import { env } from './env'
 import { customers } from './routes/customers'
+import { quotes } from './routes/quotes'
 
 export const app = new Hono()
 
@@ -17,10 +20,21 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 const routes = app
   .get('/api/health', (c) => c.json({ ok: true }))
   .route('/api/customers', customers)
+  .route('/api/quotes', quotes)
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 
+const domainStatus = {
+  not_found: 404,
+  invalid_state: 409,
+  invalid_input: 422,
+} as const satisfies Record<DomainErrorCode, number>
+
 app.onError((err, c) => {
+  if (err instanceof DomainError) {
+    return c.json({ error: err.code, message: err.message }, domainStatus[err.code])
+  }
+  if (err instanceof HTTPException) return err.getResponse()
   console.error(err)
   return c.json({ error: 'internal_error' }, 500)
 })

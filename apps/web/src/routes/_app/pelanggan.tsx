@@ -1,6 +1,6 @@
 import { type CustomerData, type CustomerInput, customerInput } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -11,11 +11,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
 import { FieldError, Label } from '@/components/ui/label'
 import { client, ok } from '@/lib/api'
-
-const customersQuery = queryOptions({
-  queryKey: ['customers'],
-  queryFn: async () => (await ok(client.api.customers.$get())).json(),
-})
+import { customersQuery } from '@/lib/customers'
 
 export const Route = createFileRoute('/_app/pelanggan')({
   loader: ({ context }) => context.queryClient.ensureQueryData(customersQuery),
