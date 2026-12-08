@@ -1,4 +1,5 @@
 import type { Permission } from '@fabrikasi/core/permissions'
+import type { PlanFeature } from '@fabrikasi/core/plans'
 import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 import { ApiError, client, ok } from './api'
 
@@ -27,4 +28,15 @@ export async function requireCan(queryClient: QueryClient, ...permissions: Permi
   if (!permissions.some((p) => me.permissions.includes(p))) {
     throw new ApiError(403, 'Peranmu tidak punya akses untuk ini', 'forbidden')
   }
+}
+
+/** The tenant's subscription as every member sees it: phase, plan, what the plan includes. */
+export function useSubscription() {
+  return useQuery(meQuery).data?.subscription
+}
+
+/** Whether the tenant's plan includes a module. True while loading, so nothing flickers away. */
+export function useFeature(feature: PlanFeature) {
+  const subscription = useSubscription()
+  return subscription ? subscription.features.includes(feature) : true
 }

@@ -1,6 +1,7 @@
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { assertCanActivateProject, isActiveProjectStatus } from './billing'
 import { DomainError } from './errors'
 import { assertFileKind, fileSummary } from './files'
 import { calculateTotals, splitByPercent, type TaxMode } from './money'
@@ -202,6 +203,7 @@ export async function projectDefaults(tx: Tx, { quoteId }: { quoteId?: string } 
  * A quote fixes the customer and the PPN rate it was priced with.
  */
 export async function createProject(tx: Tx, data: ProjectData, actor: Actor) {
+  await assertCanActivateProject(tx)
   const settings = await getTenantSettings(tx)
   const quote = data.quoteId ? await convertibleQuote(tx, data.quoteId, { lock: true }) : null
   const customerId = quote?.customerId ?? data.customerId
@@ -292,6 +294,9 @@ export async function setProjectStatus(
       'invalid_state',
       `Proyek sudah di tahap ${projectStatusLabel[change.status]}`,
     )
+  }
+  if (isActiveProjectStatus(change.status) && !isActiveProjectStatus(project.status)) {
+    await assertCanActivateProject(tx)
   }
   const now = new Date()
   await tx

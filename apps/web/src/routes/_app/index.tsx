@@ -13,13 +13,14 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { PageHeader } from '@/components/page-header'
+import { PlanNotice } from '@/components/plan-notice'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { authClient } from '@/lib/auth'
 import { type Dashboard, dashboardQuery, type ProfitRow } from '@/lib/dashboard'
 import { downloadXlsx } from '@/lib/excel'
-import { useCan } from '@/lib/me'
+import { useCan, useFeature } from '@/lib/me'
 import { onboardingQuery } from '@/lib/onboarding'
 import { projectStatusMeta } from '@/lib/projects'
 import { formatDate } from '@/lib/quotes'
@@ -34,6 +35,7 @@ function DashboardPage() {
   const { data: org } = authClient.useActiveOrganization()
   const { data } = useQuery(dashboardQuery)
   const can = useCan()
+  const projectProfit = useFeature('projectProfit')
 
   return (
     <>
@@ -47,6 +49,15 @@ function DashboardPage() {
           <Tiles data={data} />
           {data.profit ? (
             <ProjectProfits rows={data.profit} showPlan={can('costing.view')} />
+          ) : !projectProfit && can('projects.value') && can('cash.view') ? (
+            <Card className="p-6">
+              <h2 className="text-[15px] font-semibold">Laba per proyek</h2>
+              <p className="mt-1 mb-3 max-w-prose text-sm text-muted-foreground">
+                Nilai kontrak dikurangi biaya yang dicatat ke tiap proyek, langsung terlihat proyek
+                mana yang untung.
+              </p>
+              <PlanNotice feature="projectProfit" className="mb-0" />
+            </Card>
           ) : (
             <Card className="p-6">
               <h2 className="text-[15px] font-semibold">Pekerjaan di lapangan</h2>

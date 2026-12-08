@@ -29,6 +29,11 @@ function SettingsLayout() {
         <Link to="/pengaturan/pengguna" className={tabLink}>
           Pengguna &amp; akses
         </Link>
+        {can('billing.manage') ? (
+          <Link to="/pengaturan/langganan" className={tabLink}>
+            Langganan
+          </Link>
+        ) : null}
         {can('audit.view') ? (
           <Link to="/pengaturan/aktivitas" className={tabLink}>
             Log aktivitas

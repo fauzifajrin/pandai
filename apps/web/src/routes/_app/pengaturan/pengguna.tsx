@@ -1,5 +1,6 @@
 import type { AssignableRole } from '@fabrikasi/core/permissions'
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { plans } from '@fabrikasi/core/plans'
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { MessageCircle, UserMinus, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
@@ -11,6 +12,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { authCall, authClient } from '@/lib/auth'
+import { billingQuery } from '@/lib/billing'
 import { formatTimestampDate } from '@/lib/quotes'
 import {
   asAssignableRole,
@@ -32,6 +34,7 @@ type Invite = { id: string; email: string; role: string | null }
 
 function TeamPage() {
   const { data: team } = useSuspenseQuery(teamQuery)
+  const { data: billing } = useQuery(billingQuery)
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['team'] })
   const [created, setCreated] = useState<Invite | null>(null)
@@ -42,6 +45,7 @@ function TeamPage() {
     onSuccess: async (invitation) => {
       setCreated({ id: invitation.id, email: invitation.email, role: invitation.role })
       await refresh()
+      await queryClient.invalidateQueries({ queryKey: ['billing'] })
     },
   })
   const updateRole = useMutation({
@@ -84,6 +88,15 @@ function TeamPage() {
             <p className="mt-0.5 text-[13px] text-muted-foreground">
               Buat link undangan, lalu kirim lewat WhatsApp atau salin. Link berlaku 7 hari.
             </p>
+            {billing ? (
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                Paket {plans[billing.state.plan].name}:{' '}
+                <span className="font-medium text-foreground tabular-nums">
+                  {billing.usage.users + billing.usage.pendingInvites} dari {billing.limits.users}
+                </span>{' '}
+                pengguna terpakai, termasuk undangan.
+              </p>
+            ) : null}
           </CardHeader>
           <form
             onSubmit={onInvite}

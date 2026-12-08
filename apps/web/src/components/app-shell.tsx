@@ -1,4 +1,6 @@
+import { addDays, todayIn } from '@fabrikasi/core/numbering'
 import type { Permission } from '@fabrikasi/core/permissions'
+import { daysBetween } from '@fabrikasi/core/plans'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
@@ -24,9 +26,9 @@ import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
 import { authClient } from '@/lib/auth'
-import { useCan } from '@/lib/me'
+import { useCan, useSubscription } from '@/lib/me'
 import { notificationsQuery } from '@/lib/notifications'
-import { formatRelative } from '@/lib/quotes'
+import { formatDate, formatRelative } from '@/lib/quotes'
 import { settingsQuery } from '@/lib/settings'
 import { cn, initials } from '@/lib/utils'
 
@@ -258,10 +260,12 @@ function NotificationBell() {
                 <li key={n.id}>
                   <button
                     type="button"
-                    disabled={!n.quoteId && !n.invoiceId}
+                    disabled={!n.quoteId && !n.invoiceId && !n.kind.startsWith('billing_')}
                     onClick={async () => {
                       close()
-                      if (n.invoiceId)
+                      if (n.kind.startsWith('billing_'))
+                        await navigate({ to: '/pengaturan/langganan' })
+                      else if (n.invoiceId)
                         await navigate({ to: '/invoice/$id', params: { id: n.invoiceId } })
                       else if (n.quoteId)
                         await navigate({ to: '/penawaran/$id', params: { id: n.quoteId } })
@@ -379,9 +383,87 @@ export function AppShell({ children }: { children: ReactNode }) {
           <NavLinks items={[...main, ...masterData, ...system]} />
         </nav>
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 md:px-8 md:py-8">
-          {children}
+          <SubscriptionGate>{children}</SubscriptionGate>
         </main>
       </div>
     </div>
+  )
+}
+
+const bannerTone = {
+  info: 'bg-info-bg text-info',
+  warn: 'bg-warn-bg text-warn',
+  err: 'bg-err-bg text-err',
+}
+
+/**
+ * The subscription's state on every page: the trial's last week (owner only),
+ * unpaid, read-only. A suspended tenant sees only why.
+ */
+function SubscriptionGate({ children }: { children: ReactNode }) {
+  const subscription = useSubscription()
+  const can = useCan()
+  if (subscription?.phase === 'suspended') {
+    return (
+      <div className="mx-auto mt-10 grid max-w-md gap-2 rounded-xl border border-chrome bg-card p-6 text-center">
+        <h1 className="text-lg font-semibold">Akun ditangguhkan</h1>
+        <p className="text-sm text-muted-foreground">
+          Akses ke data usaha ini sedang dihentikan. Hubungi support Fabrikasi untuk membukanya
+          lagi.
+        </p>
+      </div>
+    )
+  }
+
+  let banner: { tone: keyof typeof bannerTone; text: string; action: string } | null = null
+  const owner = can('billing.manage')
+  if (subscription?.phase === 'trial' && owner) {
+    const left = daysBetween(todayIn(), subscription.accessEnd)
+    if (left <= 7) {
+      banner = {
+        tone: 'info',
+        text:
+          left > 0
+            ? `Masa coba berakhir ${formatDate(subscription.accessEnd)}, ${left} hari lagi.`
+            : 'Masa coba berakhir hari ini.',
+        action: 'Pilih paket',
+      }
+    }
+  } else if (subscription?.phase === 'grace') {
+    banner = {
+      tone: 'warn',
+      text: `Langganan belum dibayar. Mulai ${formatDate(addDays(subscription.graceEnd, 1))} akun jadi baca saja.`,
+      action: 'Bayar tagihan',
+    }
+  } else if (subscription?.phase === 'read_only') {
+    banner = {
+      tone: 'err',
+      text: `Akun baca saja karena langganan berakhir. Data dihapus pada ${formatDate(subscription.deleteOn)} kalau belum dibayar.`,
+      action: 'Bayar tagihan',
+    }
+  }
+
+  return (
+    <>
+      {banner ? (
+        <div
+          role="status"
+          className={cn(
+            'mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-4 py-3 text-sm',
+            bannerTone[banner.tone],
+          )}
+        >
+          <span>{banner.text}</span>
+          {owner ? (
+            <Link to="/pengaturan/langganan" className="font-semibold underline underline-offset-2">
+              {banner.action}
+            </Link>
+          ) : (
+            <span>Hubungi owner untuk memperpanjang.</span>
+          )}
+        </div>
+      ) : null}
+      {children}
+    </>
   )
 }

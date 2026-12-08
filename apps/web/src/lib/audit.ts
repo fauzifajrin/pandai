@@ -51,6 +51,8 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage }> =
   tenant_settings: { label: 'Pengaturan' },
   member: { label: 'Anggota tim' },
   invitation: { label: 'Undangan' },
+  subscriptions: { label: 'Langganan' },
+  subscription_invoices: { label: 'Tagihan langganan' },
 }
 
 export const auditActionLabel = { insert: 'membuat', update: 'mengubah', delete: 'menghapus' }
@@ -170,6 +172,14 @@ const valueLabels: Record<string, string> = {
   subcontract: 'Subkon',
   transport: 'Transport',
   per_kg: 'Per kg berat total',
+  starter: 'Starter',
+  pro: 'Pro',
+  bisnis: 'Bisnis',
+  monthly: 'Bulanan',
+  yearly: 'Tahunan',
+  cancel_at_period_end: 'Berhenti di akhir periode',
+  paid_through: 'Dibayar sampai',
+  trial_ends_on: 'Masa coba sampai',
 }
 
 export const fieldLabel = (key: string) => fieldLabels[key] ?? key.replaceAll('_', ' ')

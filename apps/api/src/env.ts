@@ -31,6 +31,14 @@ const schema = z.object({
   /** "Masuk dengan Google", shown only when both are set. Redirect URI: {BETTER_AUTH_URL}/api/auth/callback/google */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+
+  /** Subscription payments through Xendit (VA, QRIS, e-wallet). Webhook: {BETTER_AUTH_URL}/api/webhooks/xendit */
+  XENDIT_SECRET_KEY: z.string().optional(),
+  XENDIT_CALLBACK_TOKEN: z.string().optional(),
+  /** Without a gateway: where tenants transfer to, shown on the billing page. */
+  BILLING_TRANSFER_INFO: z
+    .string()
+    .default('Transfer ke rekening Fabrikasi, lalu kirim bukti ke support.'),
 })
 
 export const env = schema.parse(process.env)

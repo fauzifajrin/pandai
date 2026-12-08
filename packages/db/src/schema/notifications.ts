@@ -19,6 +19,10 @@ export const notificationKind = pgEnum('notification_kind', [
   'quote_rejected',
   'invoice_due_soon',
   'invoice_overdue',
+  /** The platform's subscription invoice is due soon or today. */
+  'billing_due',
+  /** The subscription lapsed and the tenant is read-only. */
+  'billing_read_only',
 ])
 
 /** Things that happened in a tenant that its members should see, newest first. */

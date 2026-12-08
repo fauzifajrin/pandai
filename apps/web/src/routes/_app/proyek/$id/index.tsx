@@ -37,7 +37,7 @@ import { projectCashQuery } from '@/lib/cash'
 import { projectBudgetQuery } from '@/lib/estimates'
 import { bastStatusMeta, deliveryStatusMeta, projectHandoversQuery } from '@/lib/handovers'
 import { invoiceStatusMeta, projectBillingQuery } from '@/lib/invoices'
-import { useCan } from '@/lib/me'
+import { useCan, useFeature } from '@/lib/me'
 import { daysLate, projectQuery, projectStages, projectStatusMeta } from '@/lib/projects'
 import {
   formatDate,
@@ -62,6 +62,7 @@ function ProjectDetailPage() {
   const meta = projectStatusMeta[project.status]
   const late = daysLate(project, today)
   const can = useCan()
+  const handovers = useFeature('handovers')
   const canEdit = can('projects.edit')
   const canProgress = can('projects.progress')
 
@@ -206,7 +207,7 @@ function ProjectDetailPage() {
                   projectId={id}
                   terms={project.terms}
                   canBill={can('invoices.edit') && !cancelled}
-                  canMakeBast={can('documents.edit') && !cancelled}
+                  canMakeBast={can('documents.edit') && !cancelled && handovers}
                 />
               ) : (
                 <TermsTable terms={project.terms} />
@@ -222,7 +223,10 @@ function ProjectDetailPage() {
             />
           ) : null}
 
-          <ProjectHandovers projectId={id} canEdit={can('documents.edit') && !cancelled} />
+          <ProjectHandovers
+            projectId={id}
+            canEdit={can('documents.edit') && !cancelled && handovers}
+          />
 
           {!project.valueHidden && project.quote ? (
             <Card className="overflow-hidden">

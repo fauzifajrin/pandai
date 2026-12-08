@@ -4,13 +4,14 @@ import { FileSpreadsheet, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { HandoverTabs } from '@/components/handover-tabs'
 import { PageHeader } from '@/components/page-header'
+import { PlanNotice } from '@/components/plan-notice'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { downloadXlsx } from '@/lib/excel'
 import { type DeliveryList, deliveriesQuery, deliveryStatusMeta } from '@/lib/handovers'
-import { useCan } from '@/lib/me'
+import { useCan, useFeature } from '@/lib/me'
 import { formatDate } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
 
@@ -28,7 +29,8 @@ type Row = DeliveryList[number]
 function DeliveriesPage() {
   const { data } = useSuspenseQuery(deliveriesQuery())
   const can = useCan()
-  const canEdit = can('documents.edit')
+  const handovers = useFeature('handovers')
+  const canEdit = can('documents.edit') && handovers
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
   const rows = needle
@@ -48,6 +50,7 @@ function DeliveriesPage() {
           <>
             <Button variant="ghost" onClick={() => void exportRows(rows)}>
               <FileSpreadsheet aria-hidden="true" />
+              {handovers ? null : <PlanNotice feature="handovers" />}
               Export Excel
             </Button>
             {canEdit ? (
