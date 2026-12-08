@@ -37,12 +37,17 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
   )
 
   try {
-    await withTenant(db, tenantId, async (tx) => {
-      c.set('tx', tx)
-      await next()
-      // Hono has already turned the error into a response; rethrow to roll back.
-      if (c.error) throw c.error
-    })
+    await withTenant(
+      db,
+      tenantId,
+      async (tx) => {
+        c.set('tx', tx)
+        await next()
+        // Hono has already turned the error into a response; rethrow to roll back.
+        if (c.error) throw c.error
+      },
+      { id: result.user.id, name: result.user.name },
+    )
   } catch (err) {
     if (err !== c.error) throw err
   }

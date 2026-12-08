@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router'
 import { PageHeader } from '@/components/page-header'
 import { TabNav, tabLink } from '@/components/tab-nav'
+import { useCan } from '@/lib/me'
 import { settingsQuery } from '@/lib/settings'
 
 export const Route = createFileRoute('/_app/pengaturan')({
@@ -11,6 +12,7 @@ export const Route = createFileRoute('/_app/pengaturan')({
 
 function SettingsLayout() {
   const { data } = useSuspenseQuery(settingsQuery)
+  const can = useCan()
   return (
     <>
       <PageHeader
@@ -27,6 +29,11 @@ function SettingsLayout() {
         <Link to="/pengaturan/pengguna" className={tabLink}>
           Pengguna &amp; akses
         </Link>
+        {can('audit.view') ? (
+          <Link to="/pengaturan/aktivitas" className={tabLink}>
+            Log aktivitas
+          </Link>
+        ) : null}
       </TabNav>
       {data.canEdit ? null : (
         <p className="mb-4 rounded-lg bg-info-bg px-4 py-3 text-sm text-info">
