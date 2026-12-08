@@ -1,25 +1,42 @@
-import { formatQty, formatRupiah } from '@fabrikasi/core/money'
 import { todayIn } from '@fabrikasi/core/numbering'
 import type { QuoteAction } from '@fabrikasi/core/schemas'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { Check, CopyPlus, Pencil, Send, X } from 'lucide-react'
+import {
+  Check,
+  CopyPlus,
+  ExternalLink,
+  Eye,
+  Link2,
+  MessageCircle,
+  Pencil,
+  RefreshCw,
+  Send,
+  X,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Breadcrumb } from '@/components/breadcrumb'
+import { CopyButton } from '@/components/copy-button'
 import { PageHeader } from '@/components/page-header'
 import { TotalsTable } from '@/components/quote-editor'
+import { QuoteItems } from '@/components/quote-items'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { client, ok } from '@/lib/api'
+import { authClient } from '@/lib/auth'
 import {
   formatDate,
+  formatTimestamp,
   formatTimestampDate,
+  quoteLinkUrl,
   quoteQuery,
   quoteStatusMeta,
+  quoteWhatsappText,
   taxModeLabel,
 } from '@/lib/quotes'
-import { cn } from '@/lib/utils'
+import { cn, whatsappUrl } from '@/lib/utils'
 
 export const Route = createFileRoute('/_app/penawaran/$id/')({
   loader: ({ context: { queryClient }, params }) =>
@@ -28,13 +45,10 @@ export const Route = createFileRoute('/_app/penawaran/$id/')({
 })
 
 const confirmText: Partial<Record<QuoteAction, string>> = {
+  send: 'Kirim penawaran ini? Setelah terkirim, perubahan harus lewat revisi.',
   cancel: 'Batalkan penawaran ini? Penawaran yang dibatalkan tidak bisa diaktifkan lagi.',
   reject: 'Tandai penawaran ini ditolak pelanggan?',
 }
-
-const th =
-  'border-b border-divider px-4 py-2.5 text-left text-xs font-medium whitespace-nowrap text-muted-foreground'
-const td = 'border-b border-divider px-4 py-3 align-top'
 
 function QuoteDetailPage() {
   const { id } = Route.useParams()
@@ -64,13 +78,19 @@ function QuoteDetailPage() {
     },
   })
 
-  const pending = transition.isPending || revise.isPending
+  const link = useMutation({
+    mutationFn: async (reset: boolean) =>
+      (await ok(client.api.quotes[':id'].link.$post({ param: { id }, json: { reset } }))).json(),
+    onSuccess: (updated) => queryClient.setQueryData(quoteQuery(id).queryKey, updated),
+  })
+
+  const pending = transition.isPending || revise.isPending || link.isPending
   const run = (action: QuoteAction) => {
     const message = confirmText[action]
     if (message && !window.confirm(message)) return
     transition.mutate(action)
   }
-  const error = transition.error?.message ?? revise.error?.message
+  const error = transition.error?.message ?? revise.error?.message ?? link.error?.message
 
   const actions: ReactNode[] = []
   if (quote.status === 'draft') {
@@ -84,7 +104,7 @@ function QuoteDetailPage() {
       </Link>,
       <Button key="send" variant="primary" disabled={pending} onClick={() => run('send')}>
         <Send aria-hidden="true" />
-        Tandai terkirim
+        Kirim ke pelanggan
       </Button>,
     )
   }
@@ -152,6 +172,22 @@ function QuoteDetailPage() {
         </p>
       ) : null}
 
+      {quote.status === 'sent' || quote.status === 'accepted' || quote.status === 'rejected' ? (
+        <QuoteLinkCard
+          quote={quote}
+          pending={pending}
+          onCreate={() => link.mutate(false)}
+          onReset={() => {
+            if (
+              window.confirm(
+                'Ganti link? Link lama tidak bisa dibuka lagi, jadi kirim ulang link baru ke pelanggan.',
+              )
+            )
+              link.mutate(true)
+          }}
+        />
+      ) : null}
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-5">
           <Card className="overflow-hidden">
@@ -161,77 +197,7 @@ function QuoteDetailPage() {
                 {taxModeLabel[quote.taxMode]}
               </span>
             </CardHeader>
-            <ol className="divide-y divide-divider border-b border-divider sm:hidden">
-              {quote.items.map((item) => (
-                <li key={item.id} className="px-4 py-3 text-sm">
-                  <div className="font-medium">{item.description}</div>
-                  {item.details ? (
-                    <div className="mt-0.5 text-[13px] whitespace-pre-line text-muted-foreground">
-                      {item.details}
-                    </div>
-                  ) : null}
-                  <div className="mt-1 flex items-baseline justify-between gap-3 tabular-nums">
-                    <span className="text-[13px] text-muted-foreground">
-                      {formatQty(item.qty)} {item.unit} × {formatRupiah(item.unitPrice)}
-                      {Number(item.discount) ? ` − ${formatRupiah(item.discount)}` : ''}
-                    </span>
-                    <span className="whitespace-nowrap">{formatRupiah(item.amount)}</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="hidden overflow-x-auto sm:block">
-              <table className="w-full min-w-[640px] border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th scope="col" className={cn(th, 'w-10')}>
-                      No
-                    </th>
-                    <th scope="col" className={th}>
-                      Uraian
-                    </th>
-                    <th scope="col" className={cn(th, 'text-right')}>
-                      Qty
-                    </th>
-                    <th scope="col" className={cn(th, 'text-right')}>
-                      Harga satuan
-                    </th>
-                    <th scope="col" className={cn(th, 'text-right')}>
-                      Jumlah
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {quote.items.map((item, i) => (
-                    <tr key={item.id}>
-                      <td className={cn(td, 'text-muted-foreground tabular-nums')}>{i + 1}</td>
-                      <td className={td}>
-                        <div className="font-medium">{item.description}</div>
-                        {item.details ? (
-                          <div className="mt-0.5 text-[13px] whitespace-pre-line text-muted-foreground">
-                            {item.details}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className={cn(td, 'text-right whitespace-nowrap tabular-nums')}>
-                        {formatQty(item.qty)} {item.unit}
-                      </td>
-                      <td className={cn(td, 'text-right whitespace-nowrap tabular-nums')}>
-                        {formatRupiah(item.unitPrice)}
-                        {Number(item.discount) ? (
-                          <div className="text-xs text-muted-foreground">
-                            diskon {formatRupiah(item.discount)}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className={cn(td, 'text-right whitespace-nowrap tabular-nums')}>
-                        {formatRupiah(item.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <QuoteItems items={quote.items} />
             <div className="px-5 py-4">
               <TotalsTable totals={quote} taxMode={quote.taxMode} taxRate={quote.taxRate} />
             </div>
@@ -266,6 +232,27 @@ function QuoteDetailPage() {
               <Field label="Tanggal">{formatDate(quote.issueDate)}</Field>
               <Field label="Berlaku s.d.">{formatDate(quote.validUntil)}</Field>
               {quote.paymentTerms ? <Field label="Pembayaran">{quote.paymentTerms}</Field> : null}
+              {quote.customerViewedAt ? (
+                <Field label="Dibuka pelanggan">{formatTimestamp(quote.customerViewedAt)}</Field>
+              ) : null}
+              {quote.decidedAt && (quote.status === 'accepted' || quote.status === 'rejected') ? (
+                <Field label={quote.status === 'accepted' ? 'Disetujui' : 'Ditolak'}>
+                  <div className="text-foreground">
+                    {quote.decidedByName ?? '—'}
+                    <span className="text-muted-foreground">
+                      {quote.decisionSource === 'customer'
+                        ? ' · pelanggan lewat link'
+                        : ' · dicatat staf'}
+                    </span>
+                  </div>
+                  <div>{formatTimestamp(quote.decidedAt)}</div>
+                  {quote.decisionNote ? (
+                    <blockquote className="mt-1 border-l-2 border-divider pl-2 whitespace-pre-line">
+                      {quote.decisionNote}
+                    </blockquote>
+                  ) : null}
+                </Field>
+              ) : null}
             </dl>
           </Card>
 
@@ -317,6 +304,103 @@ function QuoteDetailPage() {
         </aside>
       </div>
     </>
+  )
+}
+
+type LinkedQuote = {
+  number: string
+  subject: string
+  total: string
+  validUntil: string
+  attention: string | null
+  customerSnapshot: { name: string; phone: string | null }
+  link: { token: string; viewCount: number; lastViewedAt: string | null } | null
+}
+
+/** The customer's link: share it, see whether it was opened, or replace it. */
+function QuoteLinkCard({
+  quote,
+  pending,
+  onCreate,
+  onReset,
+}: {
+  quote: LinkedQuote
+  pending: boolean
+  onCreate: () => void
+  onReset: () => void
+}) {
+  const { data: org } = authClient.useActiveOrganization()
+
+  if (!quote.link) {
+    return (
+      <Card className="mb-5 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          Buat link supaya pelanggan bisa melihat dan menyetujui penawaran ini tanpa login.
+        </p>
+        <Button size="sm" disabled={pending} onClick={onCreate}>
+          <Link2 aria-hidden="true" />
+          Buat link pelanggan
+        </Button>
+      </Card>
+    )
+  }
+
+  const url = quoteLinkUrl(quote.link.token)
+  const message = quoteWhatsappText({
+    ...quote,
+    customerName: quote.customerSnapshot.name,
+    companyName: org?.name ?? '',
+    url,
+  })
+  const { viewCount, lastViewedAt } = quote.link
+
+  return (
+    <Card className="mb-5 grid gap-3 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Link2 className="size-4 text-faint" aria-hidden="true" />
+          Link pelanggan
+        </h2>
+        <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <Eye className="size-3.5" aria-hidden="true" />
+          {viewCount > 0 && lastViewedAt
+            ? `Dibuka ${viewCount}× · terakhir ${formatTimestamp(lastViewedAt)}`
+            : 'Belum dibuka pelanggan'}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          readOnly
+          value={url}
+          aria-label="Link pelanggan"
+          className="min-w-0 flex-1 basis-60 font-mono text-[13px]"
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        <CopyButton text={url} />
+        <a
+          href={whatsappUrl(message, quote.customerSnapshot.phone)}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ size: 'sm', variant: 'primary' })}
+        >
+          <MessageCircle aria-hidden="true" />
+          Kirim via WhatsApp
+        </a>
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ size: 'sm', variant: 'ghost' })}
+        >
+          <ExternalLink aria-hidden="true" />
+          Lihat
+        </a>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={onReset}>
+          <RefreshCw aria-hidden="true" />
+          Ganti link
+        </Button>
+      </div>
+    </Card>
   )
 }
 

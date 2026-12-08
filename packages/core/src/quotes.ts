@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import { desc, eq, max, ne, sql } from 'drizzle-orm'
@@ -7,9 +8,12 @@ import { addDays, counterPeriod, formatDocumentNumber, quoteNumber, todayIn } fr
 import type { QuoteAction, QuoteData } from './schemas'
 import { getTenantSettings, nextSequence } from './settings'
 
-const { customers, quoteItems, quotes } = schema
+const { customers, quoteItems, quoteLinks, quotes } = schema
 
 type QuoteStatus = (typeof quotes.$inferSelect)['status']
+
+/** The person acting in the app, recorded on accept/reject. */
+export type Actor = { userId: string; name: string }
 
 /** Allowed status changes. Anything else is refused. */
 const transitions: Record<QuoteAction, { from: QuoteStatus[]; to: QuoteStatus }> = {
@@ -65,7 +69,7 @@ export async function getQuote(tx: Tx, id: string) {
   const [quote] = await tx.select().from(quotes).where(eq(quotes.id, id))
   if (!quote) throw new DomainError('not_found', 'Penawaran tidak ditemukan')
 
-  const [items, revisions] = await Promise.all([
+  const [items, revisions, [link]] = await Promise.all([
     tx.select().from(quoteItems).where(eq(quoteItems.quoteId, id)).orderBy(quoteItems.position),
     tx
       .select({
@@ -77,11 +81,20 @@ export async function getQuote(tx: Tx, id: string) {
       .from(quotes)
       .where(eq(quotes.baseNumber, quote.baseNumber))
       .orderBy(desc(quotes.revision)),
+    tx
+      .select({
+        token: quoteLinks.token,
+        viewCount: quoteLinks.viewCount,
+        lastViewedAt: quoteLinks.lastViewedAt,
+      })
+      .from(quoteLinks)
+      .where(eq(quoteLinks.baseNumber, quote.baseNumber)),
   ])
 
   return {
     ...quote,
     number: quoteNumber(quote.baseNumber, quote.revision),
+    link: link ?? null,
     items,
     revisions: revisions.map((r) => ({ ...r, number: quoteNumber(quote.baseNumber, r.revision) })),
   }
@@ -133,7 +146,7 @@ export async function updateQuote(tx: Tx, id: string, data: QuoteData) {
   return getQuote(tx, id)
 }
 
-export async function transitionQuote(tx: Tx, id: string, action: QuoteAction) {
+export async function transitionQuote(tx: Tx, id: string, action: QuoteAction, actor: Actor) {
   const quote = await lockQuote(tx, id)
   const rule = transitions[action]
   if (!rule.from.includes(quote.status)) {
@@ -144,14 +157,24 @@ export async function transitionQuote(tx: Tx, id: string, action: QuoteAction) {
   }
 
   const now = new Date()
+  const decided = action === 'accept' || action === 'reject'
   await tx
     .update(quotes)
     .set({
       status: rule.to,
       ...(action === 'send' ? { sentAt: now } : {}),
-      ...(action === 'accept' || action === 'reject' ? { decidedAt: now } : {}),
+      ...(decided
+        ? {
+            decidedAt: now,
+            decisionSource: 'staff' as const,
+            decidedByName: actor.name,
+            decisionNote: null,
+          }
+        : {}),
     })
     .where(eq(quotes.id, id))
+  // Sending makes the customer link available right away.
+  if (action === 'send') await ensureQuoteLink(tx, quote.baseNumber, actor.userId)
   return getQuote(tx, id)
 }
 
@@ -182,6 +205,10 @@ export async function reviseQuote(tx: Tx, id: string, { userId }: { userId: stri
     updatedAt: _updatedAt,
     sentAt: _sentAt,
     decidedAt: _decidedAt,
+    decisionSource: _decisionSource,
+    decidedByName: _decidedByName,
+    decisionNote: _decisionNote,
+    customerViewedAt: _customerViewedAt,
     ...copy
   } = quote
   const [revision] = await tx
@@ -208,6 +235,35 @@ export async function reviseQuote(tx: Tx, id: string, { userId }: { userId: stri
   }
   await tx.update(quotes).set({ status: 'superseded' }).where(eq(quotes.id, id))
   return getQuote(tx, revision.id)
+}
+
+/** 32 url-safe characters, 192 random bits: the secret part of a public link. */
+const newLinkToken = () => randomBytes(24).toString('base64url')
+
+/** The public link for a quote's base number, created on first use. */
+async function ensureQuoteLink(tx: Tx, baseNumber: string, userId: string) {
+  await tx
+    .insert(quoteLinks)
+    .values({ token: newLinkToken(), baseNumber, createdBy: userId })
+    .onConflictDoNothing()
+}
+
+/**
+ * Creates the customer link of a sent quote, or replaces its token with `reset`
+ * so the old link stops working. Every revision shares one link.
+ */
+export async function createQuoteLink(
+  tx: Tx,
+  id: string,
+  { userId, reset }: { userId: string; reset: boolean },
+) {
+  const quote = await lockQuote(tx, id)
+  if (quote.status === 'draft') {
+    throw new DomainError('invalid_state', 'Kirim penawaran dulu sebelum membagikan link')
+  }
+  if (reset) await tx.delete(quoteLinks).where(eq(quoteLinks.baseNumber, quote.baseNumber))
+  await ensureQuoteLink(tx, quote.baseNumber, userId)
+  return getQuote(tx, id)
 }
 
 /**

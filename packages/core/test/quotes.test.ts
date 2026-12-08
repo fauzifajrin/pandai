@@ -21,6 +21,7 @@ const run = randomUUID().slice(0, 8)
 const tenantA = `quote-a-${run}`
 const tenantB = `quote-b-${run}`
 const userId = `quote-user-${run}`
+const actor = { userId, name: 'Quote Tester' }
 let customerA = ''
 let customerB = ''
 
@@ -124,10 +125,12 @@ describe('quotes', () => {
     expect(edited).toMatchObject({ subject: 'Revisi lingkup', subtotal: '10000000.00' })
     expect(edited.items).toHaveLength(1)
 
-    await expect(asA((tx) => transitionQuote(tx, draft.id, 'accept'))).rejects.toMatchObject({
-      code: 'invalid_state',
-    })
-    const sent = await asA((tx) => transitionQuote(tx, draft.id, 'send'))
+    await expect(asA((tx) => transitionQuote(tx, draft.id, 'accept', actor))).rejects.toMatchObject(
+      {
+        code: 'invalid_state',
+      },
+    )
+    const sent = await asA((tx) => transitionQuote(tx, draft.id, 'send', actor))
     expect(sent.status).toBe('sent')
     expect(sent.sentAt).not.toBeNull()
     await expect(asA((tx) => updateQuote(tx, draft.id, input(customerA)))).rejects.toMatchObject({
@@ -148,10 +151,14 @@ describe('quotes', () => {
     expect(list.some((q) => q.id === rev1.id)).toBe(true)
 
     const accepted = await asA(async (tx) => {
-      await transitionQuote(tx, rev1.id, 'send')
-      return transitionQuote(tx, rev1.id, 'accept')
+      await transitionQuote(tx, rev1.id, 'send', actor)
+      return transitionQuote(tx, rev1.id, 'accept', actor)
     })
-    expect(accepted.status).toBe('accepted')
+    expect(accepted).toMatchObject({
+      status: 'accepted',
+      decisionSource: 'staff',
+      decidedByName: 'Quote Tester',
+    })
     await expect(asA((tx) => reviseQuote(tx, rev1.id, { userId }))).rejects.toMatchObject({
       code: 'invalid_state',
     })

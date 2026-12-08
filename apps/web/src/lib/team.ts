@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { client, ok } from './api'
+import { whatsappUrl } from './utils'
 
 export const teamQuery = queryOptions({
   queryKey: ['team'],
@@ -36,5 +37,5 @@ export function whatsappShareUrl(invite: {
     `Halo, kamu diundang bergabung ke ${invite.organizationName} di Fabrikasi sebagai ` +
     `${roleName(invite.role)}. Buka link ini lalu daftar/masuk pakai email ${invite.email}:\n` +
     invitationLink(invite.id)
-  return `https://wa.me/?text=${encodeURIComponent(text)}`
+  return whatsappUrl(text)
 }

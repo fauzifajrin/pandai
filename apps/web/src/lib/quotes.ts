@@ -1,3 +1,4 @@
+import { formatRupiah } from '@fabrikasi/core/money'
 import type { QuoteStatus } from '@fabrikasi/core/schemas'
 import { queryOptions } from '@tanstack/react-query'
 import { client, ok } from './api'
@@ -58,3 +59,56 @@ const jakartaDate = new Intl.DateTimeFormat('id-ID', {
 
 /** Calendar date of a timestamp as seen in Jakarta. */
 export const formatTimestampDate = (iso: string) => jakartaDate.format(new Date(iso))
+
+const jakartaDateTime = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Asia/Jakarta',
+})
+
+/** "8 Des 2026, 14.03" in Jakarta time. */
+export const formatTimestamp = (iso: string) => jakartaDateTime.format(new Date(iso))
+
+const relative = new Intl.RelativeTimeFormat('id-ID', { numeric: 'auto' })
+
+/** "5 menit yang lalu", "kemarin"; the date itself after a week. */
+export function formatRelative(iso: string, now = Date.now()) {
+  const minutes = Math.round((new Date(iso).getTime() - now) / 60_000)
+  if (minutes > -1) return 'baru saja'
+  if (minutes > -60) return relative.format(minutes, 'minute')
+  const hours = Math.round(minutes / 60)
+  if (hours > -24) return relative.format(hours, 'hour')
+  const days = Math.round(hours / 24)
+  if (days > -7) return relative.format(days, 'day')
+  return formatTimestampDate(iso)
+}
+
+/** Public page a customer opens to view and answer a quote. */
+export const quoteLinkUrl = (token: string) => `${window.location.origin}/p/${token}`
+
+/** WhatsApp message that goes out with the link. */
+export function quoteWhatsappText(quote: {
+  number: string
+  subject: string
+  total: string
+  validUntil: string
+  attention: string | null
+  customerName: string
+  companyName: string
+  url: string
+}) {
+  return [
+    `Yth. ${quote.attention ?? quote.customerName},`,
+    '',
+    `Berikut penawaran harga dari ${quote.companyName}:`,
+    `No. ${quote.number}`,
+    `Perihal: ${quote.subject}`,
+    `Total: ${formatRupiah(quote.total)}`,
+    `Berlaku s.d. ${formatDate(quote.validUntil)}`,
+    '',
+    'Detail penawaran dan persetujuan bisa dilihat di link berikut:',
+    quote.url,
+    '',
+    'Terima kasih.',
+  ].join('\n')
+}
