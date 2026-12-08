@@ -23,9 +23,11 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requirePermission, requireTenant } from '../middleware/tenant'
+import { invoiceFile, pdfResponse, receiptFile } from '../pdf'
 import type { AppEnv } from '../types'
 
 const idParam = zValidator('param', z.object({ id: z.uuid() }))
+const paymentParam = zValidator('param', z.object({ id: z.uuid(), paymentId: z.uuid() }))
 const view = requirePermission('invoices.view')
 const edit = requirePermission('invoices.edit')
 
@@ -44,6 +46,13 @@ export const invoices = new Hono<AppEnv>()
   .post('/', edit, zValidator('json', invoiceInput), async (c) =>
     c.json(await createInvoice(c.var.tx, c.req.valid('json'), { userId: c.var.user.id }), 201),
   )
+  .get('/:id/pdf', view, idParam, async (c) =>
+    pdfResponse(await invoiceFile(c.var.tx, c.req.valid('param').id)),
+  )
+  .get('/:id/payments/:paymentId/pdf', view, paymentParam, async (c) => {
+    const { id, paymentId } = c.req.valid('param')
+    return pdfResponse(await receiptFile(c.var.tx, id, paymentId))
+  })
   .get('/:id', view, idParam, async (c) =>
     c.json(await getInvoice(c.var.tx, c.req.valid('param').id)),
   )
@@ -71,12 +80,7 @@ export const invoices = new Hono<AppEnv>()
       201,
     ),
   )
-  .delete(
-    '/:id/payments/:paymentId',
-    edit,
-    zValidator('param', z.object({ id: z.uuid(), paymentId: z.uuid() })),
-    async (c) => {
-      const { id, paymentId } = c.req.valid('param')
-      return c.json(await deleteInvoicePayment(c.var.tx, id, paymentId))
-    },
-  )
+  .delete('/:id/payments/:paymentId', edit, paymentParam, async (c) => {
+    const { id, paymentId } = c.req.valid('param')
+    return c.json(await deleteInvoicePayment(c.var.tx, id, paymentId))
+  })

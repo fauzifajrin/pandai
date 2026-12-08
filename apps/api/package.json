@@ -22,6 +22,8 @@
     "aws4fetch": "1.0.20",
     "better-auth": "^1.7.29",
     "hono": "^4.13.23",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.8",
     "pg-boss": "^12.40.0",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"

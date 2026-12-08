@@ -76,6 +76,9 @@ export const tenantSettings = pgTable(
     quoteNumberReset: numberReset('quote_number_reset').notNull().default('never'),
     quoteValidityDays: integer('quote_validity_days').notNull().default(14),
     quoteTerms: blank('quote_terms'),
+    /** Printed above and below the quote's table; blank uses the template's wording. */
+    quoteOpening: blank('quote_opening'),
+    quoteClosing: blank('quote_closing'),
     projectNumberFormat: text('project_number_format').notNull().default('PRJ-{YYYY}-{###}'),
     projectNumberReset: numberReset('project_number_reset').notNull().default('yearly'),
     invoiceNumberFormat: text('invoice_number_format').notNull().default('INV/{YYYY}/{MM}/{####}'),

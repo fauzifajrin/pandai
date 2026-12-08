@@ -8,6 +8,7 @@ import { type ReactNode, useState } from 'react'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { FileAttachment, fileUrl, type UploadedFile } from '@/components/file-upload'
 import { PageHeader } from '@/components/page-header'
+import { PdfLink } from '@/components/pdf-link'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
@@ -56,7 +57,7 @@ function BastDetailPage() {
   const pending = setStatus.isPending || remove.isPending
   const error = setStatus.error?.message ?? remove.error?.message
 
-  const actions: ReactNode[] = []
+  const actions: ReactNode[] = [<PdfLink key="pdf" href={`/api/basts/${id}/pdf`} />]
   if (canEdit && bast.status === 'draft') {
     actions.push(
       <Button

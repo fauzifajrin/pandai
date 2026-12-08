@@ -4,6 +4,7 @@ import type { InvoiceStatusChange, TaxInvoiceData } from '@fabrikasi/core/schema
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import {
+  FileDown,
   FileText,
   MessageCircle,
   Paperclip,
@@ -19,6 +20,7 @@ import { CopyButton } from '@/components/copy-button'
 import { fileUrl } from '@/components/file-upload'
 import { InvoiceTotals } from '@/components/invoice-editor'
 import { PageHeader } from '@/components/page-header'
+import { PdfLink } from '@/components/pdf-link'
 import { QuoteItems } from '@/components/quote-items'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -85,7 +87,7 @@ function InvoiceDetailPage() {
   const pending = setStatus.isPending || remove.isPending || removePayment.isPending
   const error = setStatus.error?.message ?? remove.error?.message ?? removePayment.error?.message
 
-  const actions: ReactNode[] = []
+  const actions: ReactNode[] = [<PdfLink key="pdf" href={`/api/invoices/${id}/pdf`} />]
   if (canEdit && invoice.status === 'draft') {
     actions.push(
       <Button
@@ -371,6 +373,15 @@ function Payments({
                   )
                 ) : null}
                 {p.notes ? <span className="text-muted-foreground">{p.notes}</span> : null}
+                <a
+                  href={`/api/invoices/${invoice.id}/payments/${p.id}/pdf`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-accent-foreground hover:underline"
+                >
+                  <FileDown className="size-3.5" aria-hidden="true" />
+                  Kwitansi PDF
+                </a>
                 {canEdit ? (
                   <Button
                     size="sm"

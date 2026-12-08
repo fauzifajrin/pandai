@@ -6,6 +6,7 @@ import { Ban, Check, CircleCheck, CircleX, Clock, type LucideIcon, X } from 'luc
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { Field } from '@/components/form-field'
 import { Logo } from '@/components/logo'
+import { PdfLink } from '@/components/pdf-link'
 import { TotalsTable } from '@/components/quote-editor'
 import { QuoteItems } from '@/components/quote-items'
 import { Badge } from '@/components/ui/badge'
@@ -127,6 +128,7 @@ const contactLine = (company: Company) =>
   [company.contact, company.email, company.website].filter(Boolean).join(' · ')
 
 function QuoteDocument({ company, quote }: { company: Company; quote: PublicQuote }) {
+  const { token } = Route.useParams()
   useDocumentTitle(`Penawaran ${quote.number} · ${company.name}`)
   const status = quoteStatusMeta(quote.status, quote.validUntil, todayIn())
   const canRespond = quote.status === 'sent' && !quote.expired
@@ -167,6 +169,12 @@ function QuoteDocument({ company, quote }: { company: Company; quote: PublicQuot
                 <p className="text-xl font-semibold tabular-nums sm:text-2xl">
                   {formatRupiah(quote.total)}
                 </p>
+                <PdfLink
+                  href={`/api/public/quotes/${encodeURIComponent(token)}/pdf`}
+                  label="Unduh PDF"
+                  size="sm"
+                  className="mt-2 mr-2"
+                />
                 {canRespond ? (
                   <a
                     href="#tanggapan"

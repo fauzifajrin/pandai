@@ -83,6 +83,8 @@ describe('settings API', () => {
         quoteNextNumber: 5,
         quoteValidityDays: 14,
         quoteTerms: '',
+        quoteOpening: '',
+        quoteClosing: '',
         taxMode: 'ppn_dpp_nilai_lain',
       },
     })

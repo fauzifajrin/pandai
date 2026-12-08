@@ -1,6 +1,6 @@
 import { addDays, todayIn } from '@fabrikasi/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { call, cleanup, json, signUpWithTenant } from './helpers'
+import { call, cleanup, json, pdf, signUpWithTenant } from './helpers'
 
 type Quote = {
   id: string
@@ -60,6 +60,14 @@ describe('public quote link API', () => {
     expect(JSON.stringify(view)).not.toContain('rahasia')
 
     expect(await json(call('/api/public/quotes/bukan-token'))).toEqual({ state: 'invalid' })
+  })
+
+  it('prints the quote as PDF for staff and through the link', async () => {
+    const staff = await pdf(call(`/api/quotes/${quote.id}/pdf`, { cookie: owner }))
+    expect(staff.name).toBe(`Penawaran ${quote.number.replaceAll('/', '-')}.pdf`)
+    await pdf(call(`/api/public/quotes/${quote.link?.token}/pdf`))
+    expect((await call('/api/public/quotes/bukan-token/pdf')).status).toBe(404)
+    expect((await call(`/api/quotes/${quote.id}/pdf`, { cookie: stranger })).status).toBe(404)
   })
 
   it('does not count staff opening the link', async () => {

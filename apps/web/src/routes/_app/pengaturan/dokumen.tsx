@@ -12,6 +12,7 @@ import {
   type DocumentSettings,
   type DocumentSettingsInput,
   documentSettingsInput,
+  quoteTextDefaults,
   taxModes,
 } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -203,6 +204,34 @@ function DocumentSettingsPage() {
                 rows={5}
                 placeholder={'1. Penawaran berlaku 14 hari\n2. DP 30% sebelum pekerjaan dimulai'}
                 {...form.register('quoteTerms')}
+              />
+            </Field>
+            <Field
+              id="quoteOpening"
+              label="Kalimat pembuka"
+              hint="Dicetak di atas tabel penawaran. Kosongkan untuk memakai kalimat bawaan."
+              error={errors.quoteOpening?.message}
+              className="sm:col-span-2"
+            >
+              <Textarea
+                id="quoteOpening"
+                rows={2}
+                placeholder={quoteTextDefaults.opening}
+                {...form.register('quoteOpening')}
+              />
+            </Field>
+            <Field
+              id="quoteClosing"
+              label="Kalimat penutup"
+              hint="Dicetak di bawah syarat dan ketentuan, sebelum tanda tangan."
+              error={errors.quoteClosing?.message}
+              className="sm:col-span-2"
+            >
+              <Textarea
+                id="quoteClosing"
+                rows={2}
+                placeholder={quoteTextDefaults.closing}
+                {...form.register('quoteClosing')}
               />
             </Field>
           </div>

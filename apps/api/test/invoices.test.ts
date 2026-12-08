@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { addMember, call, cleanup, json, png, signUpWithTenant, upload } from './helpers'
+import { addMember, call, cleanup, json, pdf, png, signUpWithTenant, upload } from './helpers'
 
 type Invoice = {
   id: string
@@ -119,6 +119,44 @@ describe('invoices API', () => {
     // A viewer may read the slip; field staff may not.
     expect((await call(`/api/files/${slip.id}`, { cookie: viewer })).status).toBe(200)
     expect((await call(`/api/files/${slip.id}`, { cookie: field })).status).toBe(403)
+  })
+
+  it('prints the invoice and each kwitansi as PDF with the company images', async () => {
+    const images: Record<string, string> = {}
+    for (const kind of ['logo', 'signature', 'stamp']) {
+      const file = await json<{ id: string }>(
+        upload(owner, { bytes: png, name: `${kind}.png` }, kind),
+        201,
+      )
+      images[`${kind}FileId`] = file.id
+    }
+    const settings = await json<{ company: Record<string, unknown> }>(
+      call('/api/settings', { cookie: owner }),
+    )
+    await json(
+      call('/api/settings/company', {
+        method: 'PUT',
+        cookie: owner,
+        body: { ...settings.company, bankName: 'BCA', bankAccountNumber: '123 456', ...images },
+      }),
+    )
+
+    const invoice = await json<Invoice>(call(`/api/invoices/${invoiceId}`, { cookie: viewer }))
+    expect((await pdf(call(`/api/invoices/${invoiceId}/pdf`, { cookie: viewer }))).name).toBe(
+      `Invoice ${invoice.number.replaceAll('/', '-')}.pdf`,
+    )
+    const payment = invoice.payments[0]
+    const receipt = await pdf(
+      call(`/api/invoices/${invoiceId}/payments/${payment?.id}/pdf`, { cookie: finance }),
+    )
+    expect(receipt.name).toBe(`Kwitansi ${payment?.receiptNumber.replaceAll('/', '-')}.pdf`)
+
+    expect((await call(`/api/invoices/${invoiceId}/pdf`, { cookie: field })).status).toBe(403)
+    const missing = await call(
+      `/api/invoices/${invoiceId}/payments/00000000-0000-4000-8000-000000000000/pdf`,
+      { cookie: owner },
+    )
+    expect(missing.status).toBe(404)
   })
 
   it('shows invoices to viewers read-only and hides them from other roles', async () => {

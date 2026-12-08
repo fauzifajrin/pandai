@@ -3,6 +3,7 @@ packages:
   - packages/*
 
 allowBuilds:
+  core-js: false
   esbuild: true
 
 # Supply-chain guard: only install versions published at least 7 days ago.

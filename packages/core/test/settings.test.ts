@@ -48,6 +48,8 @@ const documents = (overrides: Record<string, unknown> = {}) =>
     quoteNextNumber: '13',
     quoteValidityDays: '30',
     quoteTerms: 'DP 30%',
+    quoteOpening: '',
+    quoteClosing: '',
     taxMode: 'ppn',
     projectNumberFormat: 'PRJ-{YYYY}-{###}',
     projectNumberReset: 'yearly',

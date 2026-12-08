@@ -16,6 +16,7 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requirePermission, requireTenant } from '../middleware/tenant'
+import { pdfResponse, quoteFile } from '../pdf'
 import type { AppEnv } from '../types'
 
 const idParam = zValidator('param', z.object({ id: z.uuid() }))
@@ -28,6 +29,9 @@ export const quotes = new Hono<AppEnv>()
     c.json(await listQuotes(c.var.tx, c.req.valid('query'))),
   )
   .get('/defaults', edit, async (c) => c.json(await quoteDefaults(c.var.tx)))
+  .get('/:id/pdf', view, idParam, async (c) =>
+    pdfResponse(await quoteFile(c.var.tx, c.req.valid('param').id)),
+  )
   .get('/:id', view, idParam, async (c) =>
     c.json(await getQuote(c.var.tx, c.req.valid('param').id)),
   )
