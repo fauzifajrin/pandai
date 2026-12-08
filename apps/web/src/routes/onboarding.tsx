@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useState } from 'react'
 import { Logo } from '@/components/logo'
@@ -28,6 +29,7 @@ function slugify(name: string) {
 
 function OnboardingPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -40,6 +42,8 @@ function OnboardingPage() {
     const { error } = await authClient.organization.create({ name, slug: slugify(name) })
     setPending(false)
     if (error) return setError(authErrorMessage(error))
+    // The new business becomes the active tenant; drop data cached from another one.
+    queryClient.clear()
     await navigate({ to: '/' })
   }
 

@@ -12,7 +12,13 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 8 },
   // An organization is a tenant (one CV / workshop). A user can belong to several.
-  plugins: [organization()],
+  plugins: [
+    organization({
+      // No email provider yet: the inviter shares the invitation link (copy or WhatsApp).
+      invitationExpiresIn: 7 * 24 * 60 * 60,
+      cancelPendingInvitationsOnReInvite: true,
+    }),
+  ],
   telemetry: { enabled: false },
 })
 

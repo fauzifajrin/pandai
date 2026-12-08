@@ -30,8 +30,7 @@ export async function json<T>(res: Response | Promise<Response>, status = 200) {
 }
 
 /** Signs up a user without a tenant. Returns the session cookie and user id. */
-export async function signUp(label: string) {
-  const email = `${label}-${run}@example.test`
+export async function signUp(label: string, email = `${label}-${run}@example.test`) {
   const res = await call('/api/auth/sign-up/email', {
     method: 'POST',
     body: { name: `User ${label}`, email, password: 'rahasia-123' },
