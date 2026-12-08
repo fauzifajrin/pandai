@@ -44,7 +44,7 @@ function OnboardingPage() {
     if (error) return setError(authErrorMessage(error))
     // The new business becomes the active tenant; drop data cached from another one.
     queryClient.clear()
-    await navigate({ to: '/' })
+    await navigate({ to: '/mulai' })
   }
 
   return (

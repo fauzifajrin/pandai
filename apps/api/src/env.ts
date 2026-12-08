@@ -27,6 +27,12 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional(),
   /** Sender, e.g. "Fabrikasi <noreply@example.com>" on a domain verified in Resend. */
   EMAIL_FROM: z.string().optional(),
+
+  /** "Masuk dengan Google", shown only when both are set. Redirect URI: {BETTER_AUTH_URL}/api/auth/callback/google */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
 })
 
 export const env = schema.parse(process.env)
+
+export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)

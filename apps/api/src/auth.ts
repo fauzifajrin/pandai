@@ -5,7 +5,7 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { organization } from 'better-auth/plugins/organization'
 import { db } from './db'
-import { env } from './env'
+import { env, googleEnabled } from './env'
 import { authRequest } from './request-context'
 
 export const auth = betterAuth({
@@ -14,6 +14,17 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 8 },
+  socialProviders: googleEnabled
+    ? {
+        google: {
+          clientId: env.GOOGLE_CLIENT_ID ?? '',
+          clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
+          prompt: 'select_account',
+        },
+      }
+    : {},
+  // A Google sign-in with the same verified email joins the password account.
+  account: { accountLinking: { enabled: true, trustedProviders: ['google'] } },
   // An organization is a tenant (one CV / workshop). A user can belong to several.
   plugins: [
     organization({

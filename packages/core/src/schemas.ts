@@ -201,6 +201,43 @@ export const companyProfileInput = z.object({
 export type CompanyProfileInput = z.input<typeof companyProfileInput>
 export type CompanyProfile = z.output<typeof companyProfileInput>
 
+const npwpText = blankText(32).refine(
+  (v) => v === '' || [15, 16].includes(v.replace(/\D/g, '').length),
+  'NPWP harus 15 atau 16 digit',
+)
+
+export const taxStatuses = ['pkp', 'non_pkp'] as const
+
+/** Onboarding step 2: who the business is and whether it charges PPN. */
+export const businessProfileInput = z
+  .object({
+    name: z.string().trim().min(2, 'Nama usaha wajib diisi').max(120),
+    mainJobKind: z.enum(jobKinds, 'Pilih jenis pekerjaan'),
+    taxStatus: z.enum(taxStatuses, 'Pilih status pajak'),
+    npwp: npwpText,
+  })
+  .refine((d) => d.taxStatus !== 'pkp' || d.npwp !== '', {
+    path: ['npwp'],
+    message: 'NPWP wajib untuk usaha PKP',
+  })
+export type BusinessProfileInput = z.input<typeof businessProfileInput>
+export type BusinessProfile = z.output<typeof businessProfileInput>
+
+/** Onboarding step 3: what goes on the letterhead and the payment details. */
+export const brandingInput = z.object({
+  logoFileId: z.uuid().nullable(),
+  bankName: z.string().trim().min(1, 'Isi nama bank').max(80),
+  bankAccountNumber: z
+    .string()
+    .trim()
+    .min(1, 'Isi nomor rekening')
+    .max(40)
+    .regex(/^[0-9 .-]*$/, 'Hanya angka, spasi, titik atau strip'),
+  bankAccountName: z.string().trim().min(1, 'Isi nama pemilik rekening').max(120),
+})
+export type BrandingInput = z.input<typeof brandingInput>
+export type Branding = z.output<typeof brandingInput>
+
 /** Wording of the "Klasik" quote when the tenant leaves its own blank. */
 export const quoteTextDefaults = {
   opening:

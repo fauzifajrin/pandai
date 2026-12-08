@@ -1,4 +1,5 @@
 import type { QuoteData } from '@fabrikasi/core/schemas'
+import { sampleQuotes } from '@fabrikasi/core/setup'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Breadcrumb } from '@/components/breadcrumb'
@@ -11,6 +12,9 @@ import { requireCan } from '@/lib/me'
 import { quoteDefaultsQuery, quoteQuery } from '@/lib/quotes'
 
 export const Route = createFileRoute('/_app/penawaran/baru')({
+  // `contoh`: start from the sample quote of the tenant's main kind of job.
+  validateSearch: (search: Record<string, unknown>): { contoh?: boolean } =>
+    search.contoh === true || search.contoh === 'true' ? { contoh: true } : {},
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'quotes.edit'),
   loader: ({ context: { queryClient } }) =>
     Promise.all([
@@ -21,7 +25,9 @@ export const Route = createFileRoute('/_app/penawaran/baru')({
 })
 
 function NewQuotePage() {
+  const { contoh } = Route.useSearch()
   const { data: defaults } = useSuspenseQuery(quoteDefaultsQuery)
+  const sample = contoh ? sampleQuotes[defaults.mainJobKind ?? 'other'] : null
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -38,18 +44,25 @@ function NewQuotePage() {
     <>
       <Breadcrumb items={[{ label: 'Penawaran', to: '/penawaran' }, { label: 'Baru' }]} />
       <PageHeader title="Penawaran baru" description="Nomor dibuat otomatis saat disimpan." />
+      {sample ? (
+        <p className="mb-5 rounded-lg border border-info/20 bg-info-bg px-4 py-3 text-sm text-info">
+          Ini contoh isian dengan harga pasaran. Pilih pelanggan, sesuaikan uraian dan harga, lalu
+          simpan. Setelah itu klik <strong className="font-semibold">Kirim ke pelanggan</strong>{' '}
+          untuk membuat link yang bisa dikirim lewat WhatsApp.
+        </p>
+      ) : null}
       <QuoteEditor
         defaultValues={{
           customerId: '',
           attention: '',
-          subject: '',
+          subject: sample?.subject ?? '',
           issueDate: defaults.issueDate,
           validUntil: defaults.validUntil,
-          paymentTerms: '',
+          paymentTerms: sample?.paymentTerms ?? '',
           terms: defaults.terms,
           notes: '',
           taxMode: defaults.taxMode,
-          items: [emptyItem()],
+          items: sample ? sample.items.map((item) => ({ ...emptyItem(), ...item })) : [emptyItem()],
         }}
         taxRate={defaults.taxRate}
         submitLabel="Simpan draft"

@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception'
 import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth'
-import { env } from './env'
+import { env, googleEnabled } from './env'
 import { authRequest } from './request-context'
 import { audit } from './routes/audit'
 import { cash } from './routes/cash'
@@ -17,6 +17,7 @@ import { basts, deliveries } from './routes/handovers'
 import { invoices } from './routes/invoices'
 import { me } from './routes/me'
 import { notifications } from './routes/notifications'
+import { onboarding } from './routes/onboarding'
 import { projects } from './routes/projects'
 import { publicQuotes } from './routes/public'
 import { quotes } from './routes/quotes'
@@ -36,6 +37,8 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
 
 const routes = app
   .get('/api/health', (c) => c.json({ ok: true }))
+  // Which sign-in methods the login page offers.
+  .get('/api/auth-options', (c) => c.json({ google: googleEnabled }))
   .route('/api/me', me)
   .route('/api/dashboard', dashboard)
   .route('/api/customers', customers)
@@ -55,6 +58,7 @@ const routes = app
   .route('/api/team', team)
   .route('/api/invitations', invitations)
   .route('/api/notifications', notifications)
+  .route('/api/onboarding', onboarding)
   .route('/api/audit', audit)
   .route('/api/public/quotes', publicQuotes)
 

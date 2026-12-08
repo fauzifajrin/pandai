@@ -315,6 +315,8 @@ export async function quoteDefaults(tx: Tx) {
     terms: settings.quoteTerms,
     taxMode: settings.taxMode,
     taxRate: settings.taxRate,
+    /** For the sample quote of a new tenant. */
+    mainJobKind: settings.mainJobKind,
   }
 }
 
