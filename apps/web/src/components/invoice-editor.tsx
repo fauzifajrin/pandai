@@ -14,11 +14,11 @@ import {
   taxModes,
 } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Info } from 'lucide-react'
 import { type ReactNode, useMemo } from 'react'
-import { type UseFormReturn, useForm, useWatch } from 'react-hook-form'
+import { type UseFormRegisterReturn, type UseFormReturn, useForm, useWatch } from 'react-hook-form'
 import { LineItemsCard, type LineItemsForm, lineNumbers, num } from '@/components/line-items'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
@@ -26,14 +26,15 @@ import { Input, Textarea } from '@/components/ui/input'
 import { FieldError, Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { customersQuery } from '@/lib/customers'
-import { taxModeLabel } from '@/lib/quotes'
+import { bastsQuery } from '@/lib/handovers'
+import { formatDate, taxModeLabel } from '@/lib/quotes'
 
 type TaxMode = (typeof taxModes)[number]
 
 /** Where the invoice comes from, shown above the form. */
 export type InvoiceContext = {
   project: { id: string; number: string; name: string } | null
-  term: { label: string; percent: string } | null
+  term: { label: string; percent: string; requiresBast?: boolean } | null
   quote: { id: string; number: string } | null
   retention: { held: string; billed: string; outstanding: string } | null
 }
@@ -164,6 +165,14 @@ export function InvoiceEditor({
             </div>
             <FieldError>{errors.dueDate?.message}</FieldError>
           </div>
+          {defaultValues.projectId ? (
+            <BastField
+              projectId={defaultValues.projectId}
+              required={Boolean(context.term?.requiresBast)}
+              error={errors.bastId?.message}
+              register={form.register('bastId')}
+            />
+          ) : null}
         </div>
       </Card>
 
@@ -356,5 +365,59 @@ export function InvoiceTotals({
         </>
       ) : null}
     </dl>
+  )
+}
+
+/** Picks a signed BAST of the project to send along with the invoice. */
+function BastField({
+  projectId,
+  required,
+  error,
+  register,
+}: {
+  projectId: string
+  required: boolean
+  error?: string
+  register: UseFormRegisterReturn
+}) {
+  const { data: basts } = useQuery(bastsQuery({ project: projectId, status: 'signed' }))
+  const none = basts !== undefined && basts.length === 0
+  return (
+    <div className="grid content-start gap-1.5 sm:col-span-2">
+      <Label htmlFor="bastId">Lampiran BAST</Label>
+      {basts ? (
+        // Mounted once the options exist, so the form's value lands on its option.
+        <Select id="bastId" aria-invalid={!!error} {...register}>
+          <option value="">{required ? 'Pilih BAST…' : 'Tanpa BAST'}</option>
+          {basts.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.number} · progres {b.progress}% · {formatDate(b.date)}
+            </option>
+          ))}
+        </Select>
+      ) : (
+        <Select id="bastId" disabled>
+          <option>Memuat…</option>
+        </Select>
+      )}
+      <p className="text-[13px] text-faint">
+        {required
+          ? 'Termin ini perlu BAST yang sudah ditandatangani. '
+          : 'Hanya BAST yang sudah ditandatangani. '}
+        {none ? (
+          <>
+            Belum ada di proyek ini.{' '}
+            <Link
+              to="/bast/baru"
+              search={{ proyek: projectId }}
+              className="font-medium text-accent-foreground hover:underline"
+            >
+              Buat BAST
+            </Link>
+          </>
+        ) : null}
+      </p>
+      <FieldError>{error}</FieldError>
+    </div>
   )
 }

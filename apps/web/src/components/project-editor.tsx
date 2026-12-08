@@ -44,7 +44,12 @@ export type ProjectSource = {
 const num = (value: unknown) =>
   (typeof value === 'string' || typeof value === 'number' ? parseDecimalInput(value) : null) ?? '0'
 
-const emptyTerm = (): ProjectInput['terms'][number] => ({ label: '', percent: '', note: '' })
+const emptyTerm = (): ProjectInput['terms'][number] => ({
+  label: '',
+  percent: '',
+  note: '',
+  requiresBast: false,
+})
 
 export function ProjectEditor({
   defaultValues,
@@ -318,11 +323,12 @@ export function ProjectEditor({
             <div className="grid gap-3 sm:gap-2">
               <div
                 aria-hidden="true"
-                className="hidden grid-cols-[minmax(0,1fr)_88px_minmax(0,1.3fr)_140px_36px] gap-2 text-xs font-medium text-muted-foreground sm:grid"
+                className="hidden grid-cols-[minmax(0,1fr)_88px_minmax(0,1.3fr)_92px_140px_36px] gap-2 text-xs font-medium text-muted-foreground sm:grid"
               >
                 <span>Termin</span>
                 <span className="text-right">%</span>
                 <span>Keterangan</span>
+                <span>Syarat</span>
                 <span className="text-right">Nilai</span>
                 <span />
               </div>
@@ -331,7 +337,7 @@ export function ProjectEditor({
                 return (
                   <div
                     key={field.id}
-                    className="grid grid-cols-[minmax(0,1fr)_76px_36px] gap-2 border-b border-divider pb-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_88px_minmax(0,1.3fr)_140px_36px] sm:border-0 sm:pb-0"
+                    className="grid grid-cols-[minmax(0,1fr)_76px_36px] gap-2 border-b border-divider pb-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_88px_minmax(0,1.3fr)_92px_140px_36px] sm:border-0 sm:pb-0"
                   >
                     <div className="col-start-1 row-start-1">
                       <Input
@@ -360,10 +366,23 @@ export function ProjectEditor({
                         {...form.register(`terms.${i}.note`)}
                       />
                     </div>
-                    <div className="col-span-2 col-start-2 row-start-2 flex min-h-9 items-center justify-end text-[13px] font-medium sm:text-sm tabular-nums sm:col-span-1 sm:col-start-4 sm:row-start-1">
+                    <label
+                      className="col-span-3 col-start-1 row-start-3 flex min-h-9 items-center gap-2 text-[13px] text-muted-foreground sm:col-span-1 sm:col-start-4 sm:row-start-1"
+                      title="Invoice termin ini hanya bisa dibuat dengan BAST yang sudah ditandatangani"
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        {...form.register(`terms.${i}.requiresBast`)}
+                      />
+                      <span>
+                        Perlu BAST<span className="sm:hidden"> yang sudah ditandatangani</span>
+                      </span>
+                    </label>
+                    <div className="col-span-2 col-start-2 row-start-2 flex min-h-9 items-center justify-end text-[13px] font-medium sm:text-sm tabular-nums sm:col-span-1 sm:col-start-5 sm:row-start-1">
                       {formatRupiah(amounts[i] ?? '0')}
                     </div>
-                    <div className="col-start-3 row-start-1 sm:col-start-5">
+                    <div className="col-start-3 row-start-1 sm:col-start-6">
                       <Button
                         variant="ghost"
                         size="icon"

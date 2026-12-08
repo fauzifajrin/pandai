@@ -9,6 +9,7 @@ import { env } from './env'
 import { cash } from './routes/cash'
 import { customers } from './routes/customers'
 import { files } from './routes/files'
+import { basts, deliveries } from './routes/handovers'
 import { invoices } from './routes/invoices'
 import { me } from './routes/me'
 import { notifications } from './routes/notifications'
@@ -35,6 +36,8 @@ const routes = app
   .route('/api/projects', projects)
   .route('/api/cash', cash)
   .route('/api/invoices', invoices)
+  .route('/api/deliveries', deliveries)
+  .route('/api/basts', basts)
   .route('/api/settings', settings)
   .route('/api/team', team)
   .route('/api/invitations', invitations)

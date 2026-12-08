@@ -10,6 +10,8 @@ export const fileKind = pgEnum('file_kind', [
   'po',
   'receipt',
   'withholding_slip',
+  /** Signed surat jalan or BAST, scanned or photographed. */
+  'signed_document',
   'attachment',
 ])
 

@@ -27,8 +27,15 @@ describe('permissions', () => {
     expect(can(['estimator'], 'projects.edit')).toBe(false)
     expect(can(['estimator'], 'cash.view')).toBe(false)
     expect(can(['estimator'], 'reports.view')).toBe(false)
-    // Lapangan: update progress dan catat biaya proyek saja.
-    expect(permissionsOf(['field'])).toEqual(['projects.view', 'projects.progress', 'cash.record'])
+    // Lapangan: update progress, surat jalan & BAST, dan catat biaya proyek saja.
+    expect(permissionsOf(['field'])).toEqual([
+      'projects.view',
+      'projects.progress',
+      'documents.edit',
+      'cash.record',
+    ])
+    expect(can(['estimator'], 'documents.edit')).toBe(false)
+    expect(can(['finance'], 'documents.edit')).toBe(true)
     // Viewer: lihat semua, ubah tidak ada.
     const viewer = permissionsOf(['viewer'])
     expect(viewer.filter((p) => /\.(edit|progress|record|manage)$/.test(p))).toEqual([])

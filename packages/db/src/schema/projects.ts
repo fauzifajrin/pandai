@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   foreignKey,
   index,
@@ -111,6 +112,8 @@ export const projectTerms = pgTable(
     percent: numeric('percent', { precision: 5, scale: 2 }).notNull(),
     /** When it is due, e.g. "setelah BAST". */
     note: text('note'),
+    /** The termin is billed only with a signed BAST attached. */
+    requiresBast: boolean('requires_bast').notNull().default(false),
   },
   (t) => [
     index('project_terms_project_id_idx').on(t.projectId, t.position),

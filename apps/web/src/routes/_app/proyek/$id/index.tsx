@@ -1,5 +1,11 @@
 import { projectCostTypeLabel } from '@fabrikasi/core/cashbook'
-import { formatDecimalInput, formatRupiah, isNegative, sumDecimals } from '@fabrikasi/core/money'
+import {
+  formatDecimalInput,
+  formatQty,
+  formatRupiah,
+  isNegative,
+  sumDecimals,
+} from '@fabrikasi/core/money'
 import { todayIn } from '@fabrikasi/core/numbering'
 import { type ProjectStatus, projectCostTypes } from '@fabrikasi/core/schemas'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -8,12 +14,15 @@ import {
   ArrowRight,
   Ban,
   Check,
+  FileCheck,
   FileText,
   Paperclip,
   Pencil,
+  Plus,
   Receipt,
   ReceiptText,
   RotateCcw,
+  Truck,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Breadcrumb } from '@/components/breadcrumb'
@@ -25,6 +34,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
 import { projectCashQuery } from '@/lib/cash'
+import { bastStatusMeta, deliveryStatusMeta, projectHandoversQuery } from '@/lib/handovers'
 import { invoiceStatusMeta, projectBillingQuery } from '@/lib/invoices'
 import { useCan } from '@/lib/me'
 import { daysLate, projectQuery, projectStages, projectStatusMeta } from '@/lib/projects'
@@ -195,6 +205,7 @@ function ProjectDetailPage() {
                   projectId={id}
                   terms={project.terms}
                   canBill={can('invoices.edit') && !cancelled}
+                  canMakeBast={can('documents.edit') && !cancelled}
                 />
               ) : (
                 <TermsTable terms={project.terms} />
@@ -206,12 +217,14 @@ function ProjectDetailPage() {
             <ProjectCosts projectId={id} contractValue={project.contractValue} />
           ) : null}
 
-          <Card className="overflow-hidden">
-            <CardHeader>
-              <CardTitle>Dokumen</CardTitle>
-            </CardHeader>
-            <ul className="divide-y divide-divider">
-              {!project.valueHidden && project.quote ? (
+          <ProjectHandovers projectId={id} canEdit={can('documents.edit') && !cancelled} />
+
+          {!project.valueHidden && project.quote ? (
+            <Card className="overflow-hidden">
+              <CardHeader>
+                <CardTitle>Penawaran</CardTitle>
+              </CardHeader>
+              <ul className="divide-y divide-divider">
                 <li>
                   <Link
                     to="/penawaran/$id"
@@ -233,12 +246,9 @@ function ProjectDetailPage() {
                     </span>
                   </Link>
                 </li>
-              ) : null}
-              <li className="px-5 py-3 text-[13px] text-faint">
-                Surat jalan, BAST, invoice dan pembayaran proyek ini akan tampil di sini.
-              </li>
-            </ul>
-          </Card>
+              </ul>
+            </Card>
+          ) : null}
         </div>
 
         <aside className="flex flex-col gap-5">
@@ -409,10 +419,12 @@ function ProjectBilling({
   projectId,
   terms,
   canBill,
+  canMakeBast,
 }: {
   projectId: string
   terms: { id: string; label: string; percent: string; note: string | null; amount: string }[]
   canBill: boolean
+  canMakeBast: boolean
 }) {
   const { data: billing } = useQuery(projectBillingQuery(projectId))
   if (!billing) return <TermsTable terms={terms} />
@@ -435,7 +447,10 @@ function ProjectBilling({
       ) : (
         <ol className="divide-y divide-divider">
           {terms.map((t, i) => {
-            const invoice = billing.terms.find((b) => b.id === t.id)?.invoice ?? null
+            const billed = billing.terms.find((b) => b.id === t.id)
+            const invoice = billed?.invoice ?? null
+            const needsBast = Boolean(billed?.requiresBast)
+            const waitingBast = needsBast && billing.signedBasts.length === 0
             const meta = invoice
               ? invoiceStatusMeta(invoice.displayStatus, invoice.daysOverdue)
               : null
@@ -450,6 +465,11 @@ function ProjectBilling({
                   <span className="text-muted-foreground tabular-nums">
                     {formatDecimalInput(t.percent)}%
                   </span>
+                  {needsBast ? (
+                    <Badge tone={waitingBast && !invoice ? 'warn' : 'neutral'} className="ml-2">
+                      Perlu BAST
+                    </Badge>
+                  ) : null}
                   {t.note ? (
                     <span className="block truncate text-xs text-faint">{t.note}</span>
                   ) : null}
@@ -467,6 +487,19 @@ function ProjectBilling({
                       <span className="tabular-nums">{invoice.number}</span>
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                     </Link>
+                  ) : waitingBast ? (
+                    canMakeBast ? (
+                      <Link
+                        to="/bast/baru"
+                        search={{ proyek: projectId }}
+                        className={buttonVariants({ size: 'sm' })}
+                      >
+                        <FileCheck aria-hidden="true" />
+                        Buat BAST dulu
+                      </Link>
+                    ) : (
+                      <span className="text-[13px] text-faint">Menunggu BAST</span>
+                    )
                   ) : canBill ? (
                     <Link
                       to="/invoice/baru"
@@ -632,6 +665,128 @@ function ProjectCosts({ projectId, contractValue }: { projectId: string; contrac
           </span>
         </span>
       </div>
+    </Card>
+  )
+}
+
+/** Surat jalan and BAST of the project, with how much of each quote line has gone out. */
+function ProjectHandovers({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  const { data } = useQuery(projectHandoversQuery(projectId))
+  if (!data) return null
+  const deliveries = data.deliveries.filter((d) => d.status !== 'cancelled')
+  const basts = data.basts.filter((b) => b.status !== 'cancelled')
+  const empty = deliveries.length === 0 && basts.length === 0
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader>
+        <CardTitle>Pengiriman &amp; serah terima</CardTitle>
+        {canEdit ? (
+          <span className="flex gap-2">
+            <Link
+              to="/surat-jalan/baru"
+              search={{ proyek: projectId }}
+              className={buttonVariants({ size: 'sm' })}
+            >
+              <Plus aria-hidden="true" />
+              Surat jalan
+            </Link>
+            <Link
+              to="/bast/baru"
+              search={{ proyek: projectId }}
+              className={buttonVariants({ size: 'sm' })}
+            >
+              <Plus aria-hidden="true" />
+              BAST
+            </Link>
+          </span>
+        ) : null}
+      </CardHeader>
+
+      {data.progress.length > 0 && deliveries.length > 0 ? (
+        <ul className="grid gap-3 border-b border-divider px-5 py-4">
+          {data.progress.map((line) => {
+            const ordered = Number(line.ordered)
+            const done = Number(line.delivered)
+            const onTheWay = Number(line.onTheWay)
+            const pct = (v: number) => (ordered > 0 ? Math.min(100, (v / ordered) * 100) : 0)
+            return (
+              <li key={line.quoteItemId} className="grid gap-1.5 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="min-w-0 truncate">{line.description}</span>
+                  <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                    {formatQty(done + onTheWay)} / {formatQty(line.ordered)} {line.unit} terkirim
+                  </span>
+                </div>
+                <div
+                  className="flex h-1.5 overflow-hidden rounded-full bg-subtle"
+                  role="img"
+                  aria-label={`${formatQty(done)} diterima, ${formatQty(onTheWay)} dalam perjalanan dari ${formatQty(line.ordered)} ${line.unit}`}
+                >
+                  <span className="bg-ok" style={{ width: `${pct(done)}%` }} />
+                  <span className="bg-info" style={{ width: `${pct(onTheWay)}%` }} />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+
+      {empty ? (
+        <p className="px-5 py-4 text-[13px] text-muted-foreground">
+          Belum ada surat jalan atau BAST.
+          {canEdit
+            ? ' Buat surat jalan saat barang dikirim, dan BAST saat pekerjaan diserahkan.'
+            : ''}
+        </p>
+      ) : (
+        <ul className="divide-y divide-divider">
+          {deliveries.map((d) => {
+            const meta = deliveryStatusMeta(d.status)
+            return (
+              <li key={d.id}>
+                <Link
+                  to="/surat-jalan/$id"
+                  params={{ id: d.id }}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 hover:bg-subtle"
+                >
+                  <Truck className="size-4 text-faint" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 basis-48">
+                    <span className="block text-sm font-medium tabular-nums">
+                      Surat jalan {d.number}
+                    </span>
+                    <span className="block truncate text-xs text-faint">
+                      {formatDate(d.date)} · {d.itemCount} barang
+                      {d.receivedBy ? ` · diterima ${d.receivedBy}` : ''}
+                    </span>
+                  </span>
+                  <Badge tone={meta.tone}>{meta.label}</Badge>
+                </Link>
+              </li>
+            )
+          })}
+          {basts.map((b) => {
+            const meta = bastStatusMeta(b.status)
+            return (
+              <li key={b.id}>
+                <Link
+                  to="/bast/$id"
+                  params={{ id: b.id }}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 hover:bg-subtle"
+                >
+                  <FileCheck className="size-4 text-faint" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 basis-48">
+                    <span className="block text-sm font-medium tabular-nums">BAST {b.number}</span>
+                    <span className="block truncate text-xs text-faint">
+                      {formatDate(b.date)} · progres {b.progress}%
+                    </span>
+                  </span>
+                  <Badge tone={meta.tone}>{meta.label}</Badge>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </Card>
   )
 }

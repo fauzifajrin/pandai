@@ -8,6 +8,7 @@ export const fileKinds = [
   'po',
   'receipt',
   'withholding_slip',
+  'signed_document',
   'attachment',
 ] as const
 export type FileKind = (typeof fileKinds)[number]
@@ -23,6 +24,7 @@ export const uploadRules: Record<FileKind, { types: string[]; maxBytes: number }
   po: { types: documents, maxBytes: 10 * MB },
   receipt: { types: documents, maxBytes: 10 * MB },
   withholding_slip: { types: documents, maxBytes: 10 * MB },
+  signed_document: { types: documents, maxBytes: 10 * MB },
   attachment: { types: documents, maxBytes: 10 * MB },
 }
 

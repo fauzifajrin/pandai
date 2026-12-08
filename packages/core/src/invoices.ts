@@ -6,6 +6,7 @@ import { ensureCashSetup, usableAccount } from './cash'
 import { defaultCashCategories } from './cashbook'
 import { DomainError } from './errors'
 import { assertFileKind, fileSummary } from './files'
+import { signedBasts } from './handovers'
 import {
   type AgingBucket,
   agingBucket,
@@ -43,6 +44,7 @@ import type {
 import { allocateNumber, getTenantSettings } from './settings'
 
 const {
+  basts,
   cashCategories,
   cashAccounts,
   cashTransactions,
@@ -161,6 +163,26 @@ async function invoiceableQuote(tx: Tx, quoteId: string, exceptInvoiceId?: strin
  * Retention of a project: held back on its invoices, already billed on
  * retention invoices, and what is left to bill.
  */
+/** A signed BAST of the invoice's project, or null when none is attached. */
+async function attachableBast(tx: Tx, bastId: string | null, projectId: string | null) {
+  if (!bastId) return null
+  if (!projectId) {
+    throw new DomainError('invalid_input', 'Pilih proyek dulu untuk melampirkan BAST')
+  }
+  const [bast] = await tx
+    .select({ projectId: basts.projectId, status: basts.status })
+    .from(basts)
+    .where(eq(basts.id, bastId))
+  if (!bast) throw new DomainError('invalid_input', 'BAST tidak ditemukan')
+  if (bast.projectId !== projectId) {
+    throw new DomainError('invalid_input', 'BAST itu dari proyek lain')
+  }
+  if (bast.status !== 'signed') {
+    throw new DomainError('invalid_input', 'Lampirkan BAST yang sudah ditandatangani')
+  }
+  return bastId
+}
+
 export async function retentionSummary(tx: Tx, projectId: string, exceptInvoiceId?: string) {
   const live = and(eq(invoices.projectId, projectId), ne(invoices.status, 'cancelled'))
   const [row] = await tx
@@ -198,6 +220,7 @@ export async function invoiceDefaults(
     projectId: null as string | null,
     termId: null as string | null,
     quoteId: null as string | null,
+    bastId: null as string | null,
     retentionPercent: '0',
   }
   const ppnRate = await ppnRateOn(tx, issueDate)
@@ -215,16 +238,19 @@ export async function invoiceDefaults(
       terms.map((x) => x.percent),
     )
     const share = shares[terms.findIndex((x) => x.id === t.id)] ?? '0.00'
+    const projectBasts = await signedBasts(tx, [project.id])
     return {
       ppnRate,
       context: {
         project: { id: project.id, number: project.number, name: project.name },
-        term: { label: t.label, percent: t.percent },
+        term: { label: t.label, percent: t.percent, requiresBast: t.requiresBast },
         quote: null,
         retention: null,
       },
       values: {
         ...common,
+        // The latest signed BAST, when the termin needs one.
+        bastId: t.requiresBast ? (projectBasts[0]?.id ?? null) : null,
         kind: 'term' as const,
         customerId: project.customerId,
         projectId: project.id,
@@ -349,13 +375,21 @@ async function resolveSource(tx: Tx, data: InvoiceData, current?: InvoiceRow) {
     const termId = current ? current.termId : data.termId
     if (!termId) throw new DomainError('invalid_input', 'Termin dari invoice ini sudah dihapus')
     await assertTermFree(tx, termId, current?.id)
-    const { project } = await loadTerm(tx, termId)
+    const { term, project } = await loadTerm(tx, termId)
+    const bastId = await attachableBast(tx, data.bastId, project.id)
+    if (term.requiresBast && !bastId) {
+      throw new DomainError(
+        'invalid_input',
+        `Termin "${term.label}" perlu BAST yang sudah ditandatangani. Lampirkan BAST-nya.`,
+      )
+    }
     return {
       kind,
       customerId: project.customerId,
       projectId: project.id,
       termId,
       quoteId: null,
+      bastId,
       taxMode: data.taxMode,
       retentionPercent: data.retentionPercent,
     }
@@ -370,6 +404,7 @@ async function resolveSource(tx: Tx, data: InvoiceData, current?: InvoiceRow) {
       projectId,
       termId: null,
       quoteId: null,
+      bastId: await attachableBast(tx, data.bastId, projectId),
       taxMode: 'none' as const,
       retentionPercent: '0',
     }
@@ -389,6 +424,7 @@ async function resolveSource(tx: Tx, data: InvoiceData, current?: InvoiceRow) {
     projectId: data.projectId,
     termId: null,
     quoteId,
+    bastId: await attachableBast(tx, data.bastId, data.projectId),
     taxMode: data.taxMode,
     retentionPercent: data.retentionPercent,
   }
@@ -770,7 +806,11 @@ export async function getInvoice(tx: Tx, id: string) {
     : []
   const [term] = invoice.termId
     ? await tx
-        .select({ label: projectTerms.label, percent: projectTerms.percent })
+        .select({
+          label: projectTerms.label,
+          percent: projectTerms.percent,
+          requiresBast: projectTerms.requiresBast,
+        })
         .from(projectTerms)
         .where(eq(projectTerms.id, invoice.termId))
     : []
@@ -779,6 +819,18 @@ export async function getInvoice(tx: Tx, id: string) {
         .select({ id: quotes.id, baseNumber: quotes.baseNumber, revision: quotes.revision })
         .from(quotes)
         .where(eq(quotes.id, invoice.quoteId))
+    : []
+  const [bast] = invoice.bastId
+    ? await tx
+        .select({
+          id: basts.id,
+          number: basts.number,
+          date: basts.date,
+          progress: basts.progress,
+          status: basts.status,
+        })
+        .from(basts)
+        .where(eq(basts.id, invoice.bastId))
     : []
 
   const balance = outstanding(invoice)
@@ -806,6 +858,7 @@ export async function getInvoice(tx: Tx, id: string) {
     project: project ?? null,
     term: term ?? null,
     quote: quote ? { id: quote.id, number: quoteNumber(quote.baseNumber, quote.revision) } : null,
+    bast: bast ?? null,
     reminder,
     today,
   }
@@ -971,7 +1024,12 @@ export async function projectBilling(tx: Tx, projectId: string) {
   const project = await loadProject(tx, projectId)
   const today = todayIn()
   const terms = await tx
-    .select({ id: projectTerms.id, label: projectTerms.label, percent: projectTerms.percent })
+    .select({
+      id: projectTerms.id,
+      label: projectTerms.label,
+      percent: projectTerms.percent,
+      requiresBast: projectTerms.requiresBast,
+    })
     .from(projectTerms)
     .where(eq(projectTerms.projectId, projectId))
     .orderBy(asc(projectTerms.position))
@@ -993,6 +1051,8 @@ export async function projectBilling(tx: Tx, projectId: string) {
     })),
     invoices: rows,
     retention: await retentionSummary(tx, projectId),
+    /** Signed BASTs, so a termin that needs one shows whether it can be billed. */
+    signedBasts: await signedBasts(tx, [projectId]),
     billed: sum(live.map((r) => r.total)),
     paid: sum(live.map((r) => r.paidAmount)),
     balance: sum(live.filter((r) => r.status !== 'draft').map((r) => r.balance)),

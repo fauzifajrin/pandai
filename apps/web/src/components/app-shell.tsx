@@ -1,6 +1,6 @@
 import type { Permission } from '@fabrikasi/core/permissions'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   Bell,
   ChevronsUpDown,
@@ -12,6 +12,7 @@ import {
   Plus,
   ReceiptText,
   Settings,
+  Truck,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -28,10 +29,20 @@ import { settingsQuery } from '@/lib/settings'
 import { cn, initials } from '@/lib/utils'
 
 type NavItem = {
-  to: '/' | '/penawaran' | '/proyek' | '/invoice' | '/kas' | '/pelanggan' | '/pengaturan'
+  to:
+    | '/'
+    | '/penawaran'
+    | '/proyek'
+    | '/surat-jalan'
+    | '/invoice'
+    | '/kas'
+    | '/pelanggan'
+    | '/pengaturan'
   label: string
   icon: LucideIcon
   exact?: boolean
+  /** Another path that also lights this item up. */
+  alsoActive?: string
   /** Hidden from members whose role has none of these. */
   permission?: Permission | Permission[]
 }
@@ -40,6 +51,13 @@ const main: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { to: '/penawaran', label: 'Penawaran', icon: FileText, permission: 'quotes.view' },
   { to: '/proyek', label: 'Proyek', icon: FolderKanban, permission: 'projects.view' },
+  {
+    to: '/surat-jalan',
+    label: 'Surat jalan & BAST',
+    icon: Truck,
+    permission: 'projects.view',
+    alsoActive: '/bast',
+  },
   { to: '/invoice', label: 'Invoice', icon: ReceiptText, permission: 'invoices.view' },
   { to: '/kas', label: 'Kas & biaya', icon: Wallet, permission: ['cash.view', 'cash.record'] },
 ]
@@ -51,13 +69,27 @@ const system: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Setti
 const navLink =
   'flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-ink-2 no-underline hover:bg-hover hover:text-foreground [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-faint data-[status=active]:bg-accent data-[status=active]:font-semibold data-[status=active]:text-accent-foreground [&[data-status=active]_svg]:text-primary'
 
+const navActive =
+  'bg-accent font-semibold text-accent-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:text-primary'
+
 function NavLinks({ items }: { items: NavItem[] }) {
-  return items.map(({ to, label, icon: Icon, exact }) => (
-    <Link key={to} to={to} activeOptions={{ exact }} className={navLink}>
-      <Icon strokeWidth={2} aria-hidden="true" />
-      <span>{label}</span>
-    </Link>
-  ))
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  return items.map(({ to, label, icon: Icon, exact, alsoActive }) => {
+    const also =
+      alsoActive !== undefined && (pathname === alsoActive || pathname.startsWith(`${alsoActive}/`))
+    return (
+      <Link
+        key={to}
+        to={to}
+        activeOptions={{ exact }}
+        className={cn(navLink, also && navActive)}
+        aria-current={also ? 'page' : undefined}
+      >
+        <Icon strokeWidth={2} aria-hidden="true" />
+        <span>{label}</span>
+      </Link>
+    )
+  })
 }
 
 /** Closes a popover on Escape or a click outside `ref`. */

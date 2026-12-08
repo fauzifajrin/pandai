@@ -83,6 +83,10 @@ export const tenantSettings = pgTable(
     invoiceDueDays: integer('invoice_due_days').notNull().default(30),
     receiptNumberFormat: text('receipt_number_format').notNull().default('KW/{YYYY}/{####}'),
     receiptNumberReset: numberReset('receipt_number_reset').notNull().default('never'),
+    deliveryNumberFormat: text('delivery_number_format').notNull().default('SJ/{YYYY}/{MM}/{####}'),
+    deliveryNumberReset: numberReset('delivery_number_reset').notNull().default('monthly'),
+    bastNumberFormat: text('bast_number_format').notNull().default('BAST/{YYYY}/{####}'),
+    bastNumberReset: numberReset('bast_number_reset').notNull().default('yearly'),
     /** Null until the tenant fills it in; then PPh 4(2) withholding gets a suggested rate. */
     constructionQualification: constructionQualification('construction_qualification'),
     taxMode: taxMode('tax_mode').notNull().default('ppn_dpp_nilai_lain'),
