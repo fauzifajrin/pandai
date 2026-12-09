@@ -302,6 +302,10 @@ export const documentSettingsInput = z
     bastNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
     bastNumberReset: z.enum(numberResets),
     bastNextNumber: wholeNumber(1, 99_999_999),
+    purchaseNumberFormat: z.string().trim().min(1, 'Format wajib diisi').max(60),
+    purchaseNumberReset: z.enum(numberResets),
+    purchaseNextNumber: wholeNumber(1, 99_999_999),
+    purchaseTerms: blankText(3000),
     constructionQualification: z
       .union([z.literal(''), z.enum(constructionQualifications)])
       .nullish()
@@ -315,6 +319,7 @@ export const documentSettingsInput = z
       ['receiptNumberFormat', s.receiptNumberFormat, s.receiptNumberReset],
       ['deliveryNumberFormat', s.deliveryNumberFormat, s.deliveryNumberReset],
       ['bastNumberFormat', s.bastNumberFormat, s.bastNumberReset],
+      ['purchaseNumberFormat', s.purchaseNumberFormat, s.purchaseNumberReset],
     ] as const
     for (const [path, format, reset] of formats) {
       const problem = numberFormatProblem(format, reset)
@@ -919,3 +924,78 @@ export const leadListQuery = z.object({
 })
 
 export const leadFileInput = z.object({ fileId: z.uuid() })
+
+export const purchaseBases = ['unit', 'kg'] as const
+export type PurchaseBasis = (typeof purchaseBases)[number]
+export const purchaseStatuses = ['draft', 'ordered', 'partial', 'received', 'cancelled'] as const
+export type PurchaseStatus = (typeof purchaseStatuses)[number]
+
+export const purchaseItemInput = z
+  .object({
+    materialId: optionalId,
+    description: z.string().trim().min(1, 'Uraian wajib diisi').max(500),
+    basis: z.enum(purchaseBases).default('unit'),
+    qty: decimal().refine(isPositive, 'Harus lebih dari 0'),
+    unit: z.string().trim().min(1, 'Wajib').max(20),
+    weightPerUnit: z
+      .union([decimal(''), z.null()])
+      .optional()
+      .transform((v) => (v ? v : null)),
+    unitPrice: decimal(),
+  })
+  .superRefine((item, ctx) => {
+    if (item.basis === 'kg' && !(item.weightPerUnit && isPositive(item.weightPerUnit))) {
+      ctx.addIssue({ code: 'custom', path: ['weightPerUnit'], message: 'Isi berat per satuan' })
+    }
+  })
+  .transform((item) => ({
+    ...item,
+    weightPerUnit: item.weightPerUnit && isPositive(item.weightPerUnit) ? item.weightPerUnit : null,
+  }))
+
+export const purchaseInput = z.object({
+  vendorId: z.uuid('Pilih vendor'),
+  projectId: optionalId,
+  issueDate: z.iso.date('Tanggal tidak valid'),
+  expectedDate: optionalDate,
+  taxRate: decimal('0').refine((v) => !exceeds(v, '100'), 'Maksimal 100'),
+  terms: optionalText(3000),
+  notes: optionalText(2000),
+  items: z.array(purchaseItemInput).min(1, 'Tambahkan minimal satu barang').max(200),
+})
+export type PurchaseInput = z.input<typeof purchaseInput>
+export type PurchaseData = z.output<typeof purchaseInput>
+
+export const purchaseListQuery = z.object({
+  view: z.enum(['open', 'payable', 'all']).default('open'),
+})
+
+export const purchaseCancelInput = z.object({ reason: optionalText(500) })
+
+export const purchaseReceiveInput = z
+  .object({
+    date: z.iso.date('Tanggal tidak valid'),
+    reference: optionalText(100),
+    notes: optionalText(1000),
+    fileId: optionalId,
+    items: z
+      .array(z.object({ itemId: z.uuid(), qty: decimal('0') }))
+      .min(1)
+      .max(200),
+  })
+  .refine((r) => r.items.some((i) => isPositive(i.qty)), {
+    message: 'Isi jumlah barang yang diterima',
+    path: ['items'],
+  })
+export type PurchaseReceiveInput = z.input<typeof purchaseReceiveInput>
+export type PurchaseReceiveData = z.output<typeof purchaseReceiveInput>
+
+export const purchasePaymentInput = z.object({
+  accountId: z.uuid('Pilih akun'),
+  categoryId: z.uuid('Pilih kategori'),
+  date: z.iso.date('Tanggal tidak valid'),
+  amount: positiveAmount,
+  receiptFileId: fileId,
+})
+export type PurchasePaymentInput = z.input<typeof purchasePaymentInput>
+export type PurchasePaymentData = z.output<typeof purchasePaymentInput>

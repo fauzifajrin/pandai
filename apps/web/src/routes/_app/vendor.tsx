@@ -230,6 +230,11 @@ function VendorsPage() {
                         ) : (
                           <span className="text-xs text-faint">Belum ada</span>
                         )}
+                        {Number(v.payable) > 0 ? (
+                          <div className="text-xs font-medium text-warn tabular-nums">
+                            Hutang PO {formatRupiah(v.payable)}
+                          </div>
+                        ) : null}
                       </td>
                       <td
                         className={cn(

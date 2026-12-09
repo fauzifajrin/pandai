@@ -1,10 +1,10 @@
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
-import { asc, count, desc, eq, sql } from 'drizzle-orm'
+import { asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
 import type { VendorData } from './schemas'
 
-const { cashTransactions, vendors } = schema
+const { cashTransactions, purchaseOrders, vendors } = schema
 
 /** Vendors with how often and how much was paid to them, active ones first. */
 export async function listVendors(tx: Tx) {
@@ -19,6 +19,29 @@ export async function listVendors(tx: Tx) {
     .where(eq(cashTransactions.direction, 'out'))
     .groupBy(cashTransactions.vendorId)
     .as('spend')
+  // Still owed on ordered POs: their total less what Kas paid against them.
+  const paidPerOrder = tx
+    .select({
+      purchaseOrderId: cashTransactions.purchaseOrderId,
+      paid: sql<string>`sum(${cashTransactions.amount})`.as('po_paid'),
+    })
+    .from(cashTransactions)
+    .where(eq(cashTransactions.direction, 'out'))
+    .groupBy(cashTransactions.purchaseOrderId)
+    .as('po_paid')
+  const owed = tx
+    .select({
+      vendorId: purchaseOrders.vendorId,
+      payable:
+        sql<string>`sum(greatest(${purchaseOrders.total} - coalesce(${paidPerOrder.paid}, 0), 0))`.as(
+          'payable',
+        ),
+    })
+    .from(purchaseOrders)
+    .leftJoin(paidPerOrder, eq(paidPerOrder.purchaseOrderId, purchaseOrders.id))
+    .where(inArray(purchaseOrders.status, ['ordered', 'partial', 'received']))
+    .groupBy(purchaseOrders.vendorId)
+    .as('owed')
   return tx
     .select({
       id: vendors.id,
@@ -38,9 +61,11 @@ export async function listVendors(tx: Tx) {
       payments: sql<number>`coalesce(${spend.payments}, 0)::int`,
       totalPaid: sql<string>`coalesce(${spend.total}, 0)::numeric(15,2)::text`,
       lastPaidOn: spend.lastPaidOn,
+      payable: sql<string>`coalesce(${owed.payable}, 0)::numeric(15,2)::text`,
     })
     .from(vendors)
     .leftJoin(spend, eq(spend.vendorId, vendors.id))
+    .leftJoin(owed, eq(owed.vendorId, vendors.id))
     .orderBy(desc(vendors.active), asc(vendors.name))
 }
 
@@ -83,6 +108,17 @@ export async function deleteVendor(tx: Tx, id: string) {
     .from(cashTransactions)
     .where(eq(cashTransactions.vendorId, id))
     .limit(1)
+  const [ordered] = await tx
+    .select({ id: purchaseOrders.id })
+    .from(purchaseOrders)
+    .where(eq(purchaseOrders.vendorId, id))
+    .limit(1)
+  if (ordered) {
+    throw new DomainError(
+      'invalid_state',
+      'Vendor sudah punya PO. Nonaktifkan saja supaya tidak muncul di pilihan.',
+    )
+  }
   if (used) {
     throw new DomainError(
       'invalid_state',

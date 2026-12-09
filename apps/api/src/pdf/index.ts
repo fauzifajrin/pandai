@@ -6,6 +6,7 @@ import {
   getDeliveryOrder,
   getInvoice,
   getPublicQuote,
+  getPurchase,
   getQuote,
   withholdingLabel,
 } from '@fabrikasi/core'
@@ -15,6 +16,7 @@ import { loadBrand } from './brand'
 import { moneyDot } from './common'
 import { deliveryPdf } from './delivery'
 import { invoicePdf } from './invoice'
+import { purchasePdf } from './purchase'
 import { quotePdf } from './quote'
 import { receiptPdf } from './receipt'
 
@@ -80,4 +82,10 @@ export async function bastFile(tx: Tx, id: string): Promise<PdfFile> {
   const bast = await getBast(tx, id)
   const bytes = bastPdf(bast, await loadBrand(tx))
   return { bytes, name: `BAST ${bast.number}` }
+}
+
+export async function purchaseFile(tx: Tx, id: string): Promise<PdfFile> {
+  const po = await getPurchase(tx, id)
+  const bytes = purchasePdf(po, await loadBrand(tx))
+  return { bytes, name: `PO ${po.number}` }
 }

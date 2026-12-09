@@ -16,7 +16,8 @@
     "./handover": "./src/handover.ts",
     "./costing": "./src/costing.ts",
     "./setup": "./src/setup.ts",
-    "./plans": "./src/plans.ts"
+    "./plans": "./src/plans.ts",
+    "./purchasing": "./src/purchasing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

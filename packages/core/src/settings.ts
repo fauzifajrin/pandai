@@ -108,6 +108,7 @@ export async function getSettings(tx: Tx) {
   const receiptLastNumbers = await lastNumbers(tx, 'receipt', today)
   const deliveryLastNumbers = await lastNumbers(tx, 'delivery', today)
   const bastLastNumbers = await lastNumbers(tx, 'bast', today)
+  const purchaseLastNumbers = await lastNumbers(tx, 'purchase', today)
 
   const company: CompanyProfile = {
     name: org.name,
@@ -156,6 +157,10 @@ export async function getSettings(tx: Tx) {
     bastNumberFormat: s.bastNumberFormat,
     bastNumberReset: s.bastNumberReset,
     bastNextNumber: bastLastNumbers[s.bastNumberReset] + 1,
+    purchaseNumberFormat: s.purchaseNumberFormat,
+    purchaseNumberReset: s.purchaseNumberReset,
+    purchaseNextNumber: purchaseLastNumbers[s.purchaseNumberReset] + 1,
+    purchaseTerms: s.purchaseTerms,
     constructionQualification: s.constructionQualification,
   }
   return {
@@ -167,6 +172,7 @@ export async function getSettings(tx: Tx) {
     receiptLastNumbers,
     deliveryLastNumbers,
     bastLastNumbers,
+    purchaseLastNumbers,
     taxRate: s.taxRate,
     today,
   }
@@ -249,6 +255,7 @@ export async function updateDocumentSettings(tx: Tx, data: DocumentSettings) {
     receiptNextNumber,
     deliveryNextNumber,
     bastNextNumber,
+    purchaseNextNumber,
     ...fields
   } = data
   await tx
@@ -283,6 +290,12 @@ export async function updateDocumentSettings(tx: Tx, data: DocumentSettings) {
     deliveryNextNumber - 1,
   )
   await setCounter(tx, 'bast', counterPeriod(data.bastNumberReset, today), bastNextNumber - 1)
+  await setCounter(
+    tx,
+    'purchase',
+    counterPeriod(data.purchaseNumberReset, today),
+    purchaseNextNumber - 1,
+  )
   return getSettings(tx)
 }
 

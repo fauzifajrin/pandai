@@ -28,6 +28,9 @@ import { client, ok } from '@/lib/api'
 import { formatDate, taxModeLabel } from '@/lib/quotes'
 import { numberResetLabel, numberTokens, settingsQuery } from '@/lib/settings'
 
+const purchaseTermsPlaceholder =
+  'Barang dikirim sesuai spesifikasi, jumlah dan jadwal di PO ini.\nSetiap pengiriman disertai surat jalan yang mencantumkan nomor PO.'
+
 export const Route = createFileRoute('/_app/pengaturan/dokumen')({
   component: DocumentSettingsPage,
 })
@@ -50,6 +53,7 @@ function DocumentSettingsPage() {
       await queryClient.invalidateQueries({ queryKey: ['quotes', 'defaults'] })
       await queryClient.invalidateQueries({ queryKey: ['projects', 'defaults'] })
       await queryClient.invalidateQueries({ queryKey: ['invoices', 'defaults'] })
+      await queryClient.invalidateQueries({ queryKey: ['purchases', 'defaults'] })
     },
   })
 
@@ -118,6 +122,13 @@ function DocumentSettingsPage() {
             title="BAST"
             form={form}
             lastNumbers={data.bastLastNumbers}
+            today={data.today}
+          />
+          <NumberFormatFields
+            doc="purchase"
+            title="PO pembelian"
+            form={form}
+            lastNumbers={data.purchaseLastNumbers}
             today={data.today}
           />
         </Card>
@@ -237,6 +248,30 @@ function DocumentSettingsPage() {
           </div>
         </Card>
 
+        <Card>
+          <CardHeader className="block">
+            <CardTitle>Default PO pembelian</CardTitle>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Terisi otomatis di PO baru, tetap bisa diubah per PO.
+            </p>
+          </CardHeader>
+          <div className="grid gap-4 p-5">
+            <Field
+              id="purchaseTerms"
+              label="Ketentuan PO"
+              hint="Satu ketentuan per baris, dicetak sebagai poin. Kosongkan untuk memakai ketentuan bawaan."
+              error={errors.purchaseTerms?.message}
+            >
+              <Textarea
+                id="purchaseTerms"
+                rows={4}
+                placeholder={purchaseTermsPlaceholder}
+                {...form.register('purchaseTerms')}
+              />
+            </Field>
+          </div>
+        </Card>
+
         {data.canEdit ? (
           <FormActions
             dirty={isDirty}
@@ -274,6 +309,11 @@ const fieldNames = {
     next: 'deliveryNextNumber',
   },
   bast: { format: 'bastNumberFormat', reset: 'bastNumberReset', next: 'bastNextNumber' },
+  purchase: {
+    format: 'purchaseNumberFormat',
+    reset: 'purchaseNumberReset',
+    next: 'purchaseNextNumber',
+  },
 } as const
 
 /** Format, reset and next number for one document type, with a live preview. */

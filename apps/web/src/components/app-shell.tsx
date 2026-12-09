@@ -17,6 +17,7 @@ import {
   ReceiptText,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   Store,
   Truck,
   Users,
@@ -47,6 +48,7 @@ type NavItem = {
     | '/kas'
     | '/pelanggan'
     | '/vendor'
+    | '/pembelian'
     | '/pengaturan'
   label: string
   icon: LucideIcon
@@ -71,6 +73,7 @@ const main: NavItem[] = [
     alsoActive: '/bast',
   },
   { to: '/invoice', label: 'Invoice', icon: ReceiptText, permission: 'invoices.view' },
+  { to: '/pembelian', label: 'Pembelian', icon: ShoppingCart, permission: 'purchases.view' },
   { to: '/kas', label: 'Kas & biaya', icon: Wallet, permission: ['cash.view', 'cash.record'] },
 ]
 const masterData: NavItem[] = [
