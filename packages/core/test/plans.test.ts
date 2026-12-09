@@ -15,6 +15,7 @@ const paid = (
   plan: 'starter',
   cycle: 'monthly',
   subtotal: '299000',
+  addons: [],
   ...p,
 })
 
@@ -110,6 +111,58 @@ describe('checkout', () => {
       renewal: true,
     })
     expect(renewal).toMatchObject({ periodStart: '2027-01-31', credit: 0, startsNow: false })
+  })
+
+  it('bills the website add-on on top of the plan and starts it today', () => {
+    expect(periodPrice('starter', 'monthly', ['website'])).toBe(448_000)
+    expect(periodPrice('pro', 'yearly', ['website'])).toBe(8_480_000)
+    const current = paid({ periodStart: '2027-01-01', periodEnd: '2027-01-30', subtotal: '300000' })
+    const state = subscriptionState(
+      { trialEndsOn: '2026-12-23', suspended: false, paid: [current] },
+      '2027-01-16',
+    )
+    expect(state.addons).toEqual([])
+    // Adding an add-on to the same plan starts a new period now, like an upgrade.
+    const t = checkoutTerms(
+      state,
+      { plan: 'starter', cycle: 'monthly', addons: ['website', 'website'] },
+      '2027-01-16',
+    )
+    expect(t).toMatchObject({ addons: ['website'], subtotal: 448_000, credit: 150_000 })
+    expect(t.startsNow).toBe(true)
+    // Keeping the same add-on is a normal renewal.
+    const withSite = subscriptionState(
+      {
+        trialEndsOn: '2026-12-23',
+        suspended: false,
+        paid: [{ ...current, addons: ['website'] }],
+      },
+      '2027-01-16',
+    )
+    expect(withSite.addons).toEqual(['website'])
+    const same = checkoutTerms(
+      withSite,
+      { plan: 'starter', cycle: 'monthly', addons: ['website'] },
+      '2027-01-16',
+    )
+    expect(same).toMatchObject({ startsNow: false, periodStart: '2027-01-31', credit: 0 })
+  })
+
+  it('includes every add-on in the trial and none once read-only', () => {
+    const trial = subscriptionState(
+      { trialEndsOn: '2026-12-23', suspended: false, paid: [] },
+      '2026-12-10',
+    )
+    expect(trial.addons).toEqual(['website'])
+    const lapsed = subscriptionState(
+      {
+        trialEndsOn: '2026-12-01',
+        suspended: false,
+        paid: [paid({ periodStart: '2026-11-01', periodEnd: '2026-11-30', addons: ['website'] })],
+      },
+      '2026-12-20',
+    )
+    expect(lapsed).toMatchObject({ phase: 'read_only', addons: [] })
   })
 
   it('restarts a read-only tenant today', () => {

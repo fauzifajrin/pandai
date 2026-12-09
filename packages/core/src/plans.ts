@@ -17,6 +17,30 @@ export const planFeatureLabel: Record<PlanFeature, string> = {
   projectProfit: 'Laba per proyek',
 }
 
+/** Paid extras on top of any plan, billed per month like the plan. */
+export const addonKeys = ['website'] as const
+export type AddonKey = (typeof addonKeys)[number]
+
+export interface Addon {
+  name: string
+  /** Rupiah per month before PPN. */
+  monthlyPrice: number
+  description: string
+}
+
+/** PRD "Add-on: website company profile Rp149rb/bln". */
+export const addons: Record<AddonKey, Addon> = {
+  website: {
+    name: 'Website company profile',
+    monthlyPrice: 149_000,
+    description: 'Website perusahaan dari data proyek, dengan form penawaran yang masuk ke Leads.',
+  },
+}
+
+/** Add-ons in their fixed order, without duplicates or unknown keys. */
+export const normalizeAddons = (keys: readonly string[]): AddonKey[] =>
+  addonKeys.filter((k) => keys.includes(k))
+
 export interface PlanLimits {
   users: number
   /** Projects in persiapan, fabrikasi or kirim/pasang. Null: no limit. */
@@ -94,9 +118,10 @@ export const RETENTION_DAYS = 90
 /** PPN on the subscription: 12% of DPP nilai lain (11/12), i.e. 11% of the price. */
 export const SUBSCRIPTION_PPN_PERCENT = 11
 
-/** Price before PPN for one period. Paying yearly gets two months free. */
-export const periodPrice = (plan: PlanKey, cycle: BillingCycle) =>
-  plans[plan].monthlyPrice * (cycle === 'yearly' ? 10 : 1)
+/** Price before PPN for one period, add-ons included. Paying yearly gets two months free. */
+export const periodPrice = (plan: PlanKey, cycle: BillingCycle, extras: readonly AddonKey[] = []) =>
+  (plans[plan].monthlyPrice + extras.reduce((sum, k) => sum + addons[k].monthlyPrice, 0)) *
+  (cycle === 'yearly' ? 10 : 1)
 
 export const hasFeature = (plan: PlanKey, feature: PlanFeature) =>
   plans[plan].features.includes(feature)
@@ -129,6 +154,8 @@ export interface PaidPeriod {
   periodStart: string
   periodEnd: string
   subtotal: string
+  /** Add-ons the period paid for. */
+  addons: readonly AddonKey[]
 }
 
 export interface SubscriptionFacts {
@@ -152,6 +179,8 @@ export interface SubscriptionState {
   deleteOn: string
   /** Changes are refused: the tenant can only read, pay and export. */
   readOnly: boolean
+  /** Add-ons in use today: every one during the trial, the paid ones after. */
+  addons: AddonKey[]
 }
 
 export function subscriptionState(facts: SubscriptionFacts, today: string): SubscriptionState {
@@ -175,6 +204,14 @@ export function subscriptionState(facts: SubscriptionFacts, today: string): Subs
   else phase = 'read_only'
 
   const plan: PlanKey = phase === 'trial' ? 'pro' : (current?.plan ?? lastPaid?.plan ?? 'pro')
+  const readOnly = phase === 'read_only' || phase === 'suspended'
+  // During the trial a paid period can't have started yet (it follows the trial),
+  // unless the tenant upgraded early; either way the trial includes everything.
+  const inUse = readOnly
+    ? []
+    : phase === 'trial'
+      ? [...addonKeys]
+      : normalizeAddons((current ?? lastPaid)?.addons ?? [])
   return {
     phase,
     plan,
@@ -182,13 +219,15 @@ export function subscriptionState(facts: SubscriptionFacts, today: string): Subs
     accessEnd,
     graceEnd,
     deleteOn,
-    readOnly: phase === 'read_only' || phase === 'suspended',
+    readOnly,
+    addons: inUse,
   }
 }
 
 export interface CheckoutTerms {
   plan: PlanKey
   cycle: BillingCycle
+  addons: AddonKey[]
   periodStart: string
   periodEnd: string
   /** Pay by this day. */
@@ -203,22 +242,29 @@ export interface CheckoutTerms {
 }
 
 /**
- * What choosing `plan`/`cycle` today costs and when it starts. An upgrade
- * starts today with the unused part of the current period credited. Anything
- * else, and every renewal, follows on from the trial or the current period; a
- * read-only tenant starts again today.
+ * What choosing `plan`/`cycle` (and add-ons) today costs and when it starts. An
+ * upgrade, or an add-on the current period lacks, starts today with the unused
+ * part of the current period credited. Anything else, and every renewal,
+ * follows on from the trial or the current period; a read-only tenant starts
+ * again today.
  */
 export function checkoutTerms(
   state: SubscriptionState,
-  choice: { plan: PlanKey; cycle: BillingCycle },
+  choice: { plan: PlanKey; cycle: BillingCycle; addons?: readonly AddonKey[] },
   today: string,
   { renewal = false }: { renewal?: boolean } = {},
 ): CheckoutTerms {
   const { current } = state
-  const upgrade = !renewal && current !== null && planRank[choice.plan] > planRank[current.plan]
+  const extras = normalizeAddons(choice.addons ?? [])
+  const addsAddon = current !== null && extras.some((k) => !current.addons.includes(k))
+  const upgrade =
+    !renewal &&
+    current !== null &&
+    (planRank[choice.plan] > planRank[current.plan] ||
+      (planRank[choice.plan] === planRank[current.plan] && addsAddon))
   const startsNow = upgrade || state.phase === 'read_only' || state.phase === 'suspended'
   const periodStart = startsNow ? today : addDays(state.accessEnd, 1)
-  const subtotal = periodPrice(choice.plan, choice.cycle)
+  const subtotal = periodPrice(choice.plan, choice.cycle, extras)
   let credit = 0
   if (upgrade && current) {
     const length = daysBetween(current.periodStart, current.periodEnd) + 1
@@ -228,7 +274,9 @@ export function checkoutTerms(
   const taxable = subtotal - credit
   const ppn = Math.round((taxable * SUBSCRIPTION_PPN_PERCENT) / 100)
   return {
-    ...choice,
+    plan: choice.plan,
+    cycle: choice.cycle,
+    addons: extras,
     periodStart,
     periodEnd: periodEnd(periodStart, choice.cycle),
     dueDate: periodStart > today ? addDays(periodStart, -1) : today,

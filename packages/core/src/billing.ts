@@ -20,8 +20,10 @@ import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { DomainError } from './errors'
 import { addDays, todayIn } from './numbering'
 import {
+  type AddonKey,
   type BillingCycle,
   checkoutTerms,
+  normalizeAddons,
   type PlanFeature,
   type PlanKey,
   periodEnd,
@@ -73,13 +75,18 @@ export async function loadSubscription(tx: Tx, tenantId: string, today = todayIn
       periodStart: subscriptionInvoices.periodStart,
       periodEnd: subscriptionInvoices.periodEnd,
       subtotal: subscriptionInvoices.subtotal,
+      addons: subscriptionInvoices.addons,
     })
     .from(subscriptionInvoices)
     .where(
       and(eq(subscriptionInvoices.tenantId, tenantId), eq(subscriptionInvoices.status, 'paid')),
     )
   const state = subscriptionState(
-    { trialEndsOn: row.trialEndsOn, suspended: row.suspendedAt !== null, paid },
+    {
+      trialEndsOn: row.trialEndsOn,
+      suspended: row.suspendedAt !== null,
+      paid: paid.map((p) => ({ ...p, addons: normalizeAddons(p.addons) })),
+    },
     today,
   )
   return { subscription: row, state }
@@ -186,6 +193,7 @@ const invoiceColumns = {
   number: subscriptionInvoices.number,
   plan: subscriptionInvoices.plan,
   cycle: subscriptionInvoices.cycle,
+  addons: subscriptionInvoices.addons,
   periodStart: subscriptionInvoices.periodStart,
   periodEnd: subscriptionInvoices.periodEnd,
   subtotal: subscriptionInvoices.subtotal,
@@ -226,6 +234,7 @@ export async function billingOverview(tx: Tx, tenantId: string, today = todayIn(
     subscription: {
       plan: subscription.plan,
       cycle: subscription.cycle,
+      addons: normalizeAddons(subscription.addons),
       trialEndsOn: subscription.trialEndsOn,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
       suspendReason: subscription.suspendReason,
@@ -253,6 +262,7 @@ async function insertInvoice(tx: Tx, terms: ReturnType<typeof checkoutTerms>) {
     .values({
       plan: terms.plan,
       cycle: terms.cycle,
+      addons: terms.addons,
       periodStart: terms.periodStart,
       periodEnd: terms.periodEnd,
       subtotal: String(terms.subtotal),
@@ -273,7 +283,7 @@ async function insertInvoice(tx: Tx, terms: ReturnType<typeof checkoutTerms>) {
 export async function chooseSubscriptionPlan(
   tx: Tx,
   tenantId: string,
-  choice: { plan: PlanKey; cycle: BillingCycle },
+  choice: { plan: PlanKey; cycle: BillingCycle; addons?: readonly AddonKey[] },
   today = todayIn(),
 ) {
   const { state } = await loadSubscription(tx, tenantId, today)
@@ -286,6 +296,7 @@ export async function chooseSubscriptionPlan(
     open &&
     open.plan === terms.plan &&
     open.cycle === terms.cycle &&
+    normalizeAddons(open.addons).join() === terms.addons.join() &&
     open.periodStart === terms.periodStart &&
     Number(open.total) === terms.total
   ) {
@@ -294,7 +305,7 @@ export async function chooseSubscriptionPlan(
   const voided = await voidOpenInvoices(tx)
   await tx
     .update(subscriptions)
-    .set({ plan: choice.plan, cycle: choice.cycle, cancelAtPeriodEnd: false })
+    .set({ plan: terms.plan, cycle: terms.cycle, addons: terms.addons, cancelAtPeriodEnd: false })
     .where(eq(subscriptions.tenantId, tenantId))
   return { invoice: await insertInvoice(tx, terms), voided }
 }
@@ -311,7 +322,11 @@ export async function ensureRenewalInvoice(tx: Tx, tenantId: string, today = tod
   if (addDays(today, 7) < state.accessEnd) return null
   const terms = checkoutTerms(
     state,
-    { plan: subscription.plan, cycle: subscription.cycle },
+    {
+      plan: subscription.plan,
+      cycle: subscription.cycle,
+      addons: normalizeAddons(subscription.addons),
+    },
     today,
     { renewal: true },
   )

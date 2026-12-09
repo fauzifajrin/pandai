@@ -1,5 +1,5 @@
 import type { Permission } from '@fabrikasi/core/permissions'
-import type { PlanFeature } from '@fabrikasi/core/plans'
+import type { AddonKey, PlanFeature } from '@fabrikasi/core/plans'
 import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 import { ApiError, client, ok } from './api'
 
@@ -39,6 +39,12 @@ export function useSubscription() {
 export function useFeature(feature: PlanFeature) {
   const subscription = useSubscription()
   return subscription ? subscription.features.includes(feature) : true
+}
+
+/** Whether a paid add-on is on: every one during the trial, the paid ones after. */
+export function useAddon(addon: AddonKey) {
+  const subscription = useSubscription()
+  return subscription ? subscription.addons.includes(addon) : true
 }
 
 /** The active tenant's name and head count; refetch `meQuery` after renaming or changing the team. */

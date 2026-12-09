@@ -1,9 +1,13 @@
 import { formatRupiah } from '@fabrikasi/core/money'
 import { addDays } from '@fabrikasi/core/numbering'
 import {
+  type AddonKey,
+  addonKeys,
+  addons,
   type BillingCycle,
   cycleLabel,
   daysBetween,
+  normalizeAddons,
   type PlanKey,
   periodPrice,
   phaseLabel,
@@ -171,10 +175,13 @@ function Meter({
 const periodText = (i: {
   plan: PlanKey
   cycle: BillingCycle
+  addons: string[]
   periodStart: string
   periodEnd: string
 }) =>
-  `Paket ${plans[i.plan].name} ${cycleLabel[i.cycle].toLowerCase()} · ${formatDate(i.periodStart)} – ${formatDate(i.periodEnd)}`
+  `Paket ${plans[i.plan].name} ${cycleLabel[i.cycle].toLowerCase()}${normalizeAddons(i.addons)
+    .map((k) => ` + ${addons[k].name}`)
+    .join('')} · ${formatDate(i.periodStart)} – ${formatDate(i.periodEnd)}`
 
 function OpenInvoice({
   invoice,
@@ -206,7 +213,10 @@ function OpenInvoice({
       <div className="grid gap-4 p-5">
         <p className="text-sm text-ink-2">{periodText(invoice)}</p>
         <dl className="grid max-w-sm gap-1.5 text-sm">
-          <Row label="Harga paket" value={formatRupiah(invoice.subtotal)} />
+          <Row
+            label={invoice.addons.length ? 'Harga paket + add-on' : 'Harga paket'}
+            value={formatRupiah(invoice.subtotal)}
+          />
           {credit > 0 ? (
             <Row label="Potongan sisa paket lama" value={`− ${formatRupiah(invoice.credit)}`} />
           ) : null}
@@ -259,10 +269,15 @@ const rank = (plan: PlanKey) => planKeys.indexOf(plan)
 function Plans({ data }: { data: Billing }) {
   const queryClient = useQueryClient()
   const [cycle, setCycle] = useState<BillingCycle>(data.subscription.cycle)
+  const [extras, setExtras] = useState<AddonKey[]>(data.subscription.addons)
   const { state, today, usage } = data
+  const sameAddons = (list: readonly string[]) =>
+    normalizeAddons(list).join() === normalizeAddons(extras).join()
   const choose = useMutation({
     mutationFn: async (plan: PlanKey) =>
-      (await ok(client.api.billing.checkout.$post({ json: { plan, cycle } }))).json(),
+      (
+        await ok(client.api.billing.checkout.$post({ json: { plan, cycle, addons: extras } }))
+      ).json(),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['billing'] })
       await queryClient.invalidateQueries({ queryKey: ['me'] })
@@ -272,7 +287,12 @@ function Plans({ data }: { data: Billing }) {
 
   const startsWhen = (plan: PlanKey) => {
     if (state.readOnly) return 'Mulai hari ini setelah dibayar.'
-    if (state.current && rank(plan) > rank(state.current.plan)) {
+    const addsAddon = extras.some((k) => !state.current?.addons.includes(k))
+    if (
+      state.current &&
+      (rank(plan) > rank(state.current.plan) ||
+        (rank(plan) === rank(state.current.plan) && addsAddon))
+    ) {
       return 'Mulai hari ini. Sisa hari paket sekarang dipotong dari tagihan.'
     }
     if (state.phase === 'trial')
@@ -309,8 +329,14 @@ function Plans({ data }: { data: Billing }) {
         {planKeys.map((key) => {
           const p = plans[key]
           const price = periodPrice(key, cycle)
-          const current = state.current?.plan === key && state.current.cycle === cycle
-          const pending = data.openInvoice?.plan === key && data.openInvoice.cycle === cycle
+          const current =
+            state.current?.plan === key &&
+            state.current.cycle === cycle &&
+            sameAddons(state.current.addons)
+          const pending =
+            data.openInvoice?.plan === key &&
+            data.openInvoice.cycle === cycle &&
+            sameAddons(data.openInvoice.addons)
           const tooSmall =
             usage.users + usage.pendingInvites > p.limits.users ||
             (p.limits.activeProjects !== null && usage.activeProjects > p.limits.activeProjects)
@@ -382,6 +408,41 @@ function Plans({ data }: { data: Billing }) {
             </div>
           )
         })}
+      </div>
+      <div className="grid gap-2 border-t border-divider px-5 py-4">
+        <h3 className="text-sm font-semibold">Add-on</h3>
+        {addonKeys.map((k) => (
+          <label key={k} className="flex cursor-pointer items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={extras.includes(k)}
+              onChange={(e) =>
+                setExtras(
+                  normalizeAddons(
+                    e.target.checked ? [...extras, k] : extras.filter((x) => x !== k),
+                  ),
+                )
+              }
+              className="mt-0.5 size-4 accent-[var(--color-primary)]"
+            />
+            <span>
+              <span className="font-medium">{addons[k].name}</span>{' '}
+              <span className="tabular-nums text-muted-foreground">
+                + {formatRupiah(periodPrice('starter', cycle, [k]) - periodPrice('starter', cycle))}
+                {cycle === 'yearly' ? '/tahun' : '/bulan'}
+              </span>
+              <span className="block text-[13px] text-muted-foreground">
+                {addons[k].description}
+                {state.addons.includes(k) && state.phase === 'trial'
+                  ? ' Aktif selama masa coba.'
+                  : ''}
+              </span>
+            </span>
+          </label>
+        ))}
+        <p className="text-xs text-faint">
+          Centang dulu, lalu pilih paket: add-on ikut di tagihan paket yang sama.
+        </p>
       </div>
       {choose.error ? <p className="px-5 pb-5 text-sm text-err">{choose.error.message}</p> : null}
       <p className="border-t border-divider px-5 py-3 text-xs text-faint">

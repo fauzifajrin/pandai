@@ -30,6 +30,8 @@ import { settings } from './routes/settings'
 import { stock } from './routes/stock'
 import { invitations, team } from './routes/team'
 import { vendors } from './routes/vendors'
+import { website } from './routes/website'
+import { sites } from './website/routes'
 
 export const app = new Hono()
 
@@ -65,6 +67,7 @@ const routes = app
   .route('/api/estimates', estimates)
   .route('/api/estimate-templates', estimateTemplates)
   .route('/api/settings', settings)
+  .route('/api/website', website)
   .route('/api/team', team)
   .route('/api/invitations', invitations)
   .route('/api/notifications', notifications)
@@ -76,6 +79,9 @@ const routes = app
   .route('/api/public/quotes', publicQuotes)
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
+
+// Public company websites, outside the typed API.
+app.route('/w', sites)
 
 const domainStatus = {
   not_found: 404,

@@ -10,19 +10,26 @@ export type UploadedFile = { id: string; name: string; contentType: string; size
 
 export const fileUrl = (id: string) => `/api/files/${id}`
 
-/** Kinds that are usually phone photos, shrunk before upload to save data and storage. */
-const photoKinds: FileKind[] = ['receipt', 'attachment']
+/**
+ * Kinds that are usually phone photos, shrunk before upload to save data and
+ * storage, with their longest side. Website photos fill a screen, so they stay bigger.
+ */
+const photoSides: Partial<Record<FileKind, number>> = {
+  receipt: 1600,
+  attachment: 1600,
+  website: 2400,
+}
 
 /**
- * A phone photo resized to at most 1600px as JPEG; other files and small images pass through.
+ * A phone photo resized to at most `maxSide` px as JPEG; other files and small images pass through.
  * Other image types the browser can decode (HEIC on iPhone) are converted whatever their size.
  */
-async function shrinkPhoto(file: File): Promise<File> {
+async function shrinkPhoto(file: File, maxSide = 1600): Promise<File> {
   const common = /^image\/(jpeg|png|webp)$/.test(file.type)
   if (!file.type.startsWith('image/') || (common && file.size < 600 * 1024)) return file
   try {
     const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(bitmap.width * scale)
     canvas.height = Math.round(bitmap.height * scale)
@@ -38,15 +45,18 @@ async function shrinkPhoto(file: File): Promise<File> {
   }
 }
 
-/** Uploads one file of a kind; checks type and size in the browser first. */
+/** Uploads one file of a kind, shrinking photos; checks type and size in the browser first. */
+export async function uploadFile(kind: FileKind, picked: File): Promise<UploadedFile> {
+  const side = photoSides[kind]
+  const file = side ? await shrinkPhoto(picked, side) : picked
+  const problem = uploadProblem(kind, { type: file.type, size: file.size })
+  if (problem) throw new Error(problem)
+  return (await ok(client.api.files.$post({ form: { file, kind } }))).json()
+}
+
 function useUpload(kind: FileKind, onUploaded: (file: UploadedFile) => void) {
   return useMutation({
-    mutationFn: async (picked: File) => {
-      const file = photoKinds.includes(kind) ? await shrinkPhoto(picked) : picked
-      const problem = uploadProblem(kind, { type: file.type, size: file.size })
-      if (problem) throw new Error(problem)
-      return (await ok(client.api.files.$post({ form: { file, kind } }))).json()
-    },
+    mutationFn: (picked: File) => uploadFile(kind, picked),
     onSuccess: onUploaded,
   })
 }
@@ -54,11 +64,14 @@ function useUpload(kind: FileKind, onUploaded: (file: UploadedFile) => void) {
 /** Hidden file input opened by a button. */
 function Picker({
   kind,
+  accept,
   disabled,
   onPick,
   children,
 }: {
   kind: FileKind
+  /** Narrower than the kind allows, e.g. only images for a website photo. */
+  accept?: string
   disabled?: boolean
   onPick: (file: File) => void
   children: (open: () => void) => React.ReactNode
@@ -70,7 +83,7 @@ function Picker({
         ref={input}
         type="file"
         hidden
-        accept={uploadRules[kind].types.join(',')}
+        accept={accept ?? uploadRules[kind].types.join(',')}
         disabled={disabled}
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -91,8 +104,11 @@ export function ImageUpload({
   value,
   onChange,
   disabled,
+  cover,
 }: {
   kind: FileKind
+  /** Fill the preview (a photo) instead of fitting it (a logo). */
+  cover?: boolean
   label: string
   hint?: string
   value: string | null
@@ -109,14 +125,21 @@ export function ImageUpload({
             <img
               src={fileUrl(value)}
               alt={label}
-              className="max-h-full max-w-full object-contain p-1.5"
+              className={
+                cover ? 'size-full object-cover' : 'max-h-full max-w-full object-contain p-1.5'
+              }
             />
           ) : (
             <ImagePlus className="size-6 text-faint" aria-hidden="true" />
           )}
         </div>
         <div className="flex flex-col items-start gap-1">
-          <Picker kind={kind} disabled={disabled} onPick={(f) => upload.mutate(f)}>
+          <Picker
+            kind={kind}
+            accept={cover ? 'image/*' : undefined}
+            disabled={disabled}
+            onPick={(f) => upload.mutate(f)}
+          >
             {(open) => (
               <Button size="sm" disabled={disabled || upload.isPending} onClick={open}>
                 <Upload aria-hidden="true" />

@@ -38,6 +38,7 @@ export const me = new Hono<AppEnv>().use(requireTenant).get('/', async (c) => {
       deleteOn: c.var.subscription.deleteOn,
       readOnly: c.var.subscription.readOnly,
       features: plans[c.var.subscription.plan].features,
+      addons: c.var.subscription.addons,
     },
   })
 })
