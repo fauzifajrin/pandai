@@ -30,6 +30,7 @@ type RecordPage =
   | '/invoice/$id'
   | '/surat-jalan/$id'
   | '/bast/$id'
+  | '/leads/$id'
 
 export const auditEntities: Record<string, { label: string; to?: RecordPage; verb?: string }> = {
   quotes: { label: 'Penawaran', to: '/penawaran/$id' },
@@ -45,6 +46,7 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage; ver
   basts: { label: 'BAST', to: '/bast/$id' },
   customers: { label: 'Pelanggan' },
   vendors: { label: 'Vendor' },
+  leads: { label: 'Lead', to: '/leads/$id' },
   materials: { label: 'Material' },
   service_rates: { label: 'Tarif upah & jasa' },
   estimate_templates: { label: 'Template HPP' },
@@ -156,6 +158,19 @@ const fieldLabels: Record<string, string> = {
   to: 'Kepada',
   cc: 'Cc',
   pdf: 'Lampiran PDF',
+  company: 'Perusahaan',
+  location: 'Lokasi',
+  job_type: 'Kebutuhan',
+  quantity: 'Ukuran / jumlah',
+  estimated_value: 'Perkiraan nilai',
+  source: 'Sumber',
+  stage: 'Tahap',
+  stage_changed_at: 'Tahap berubah',
+  lost_reason: 'Alasan kalah',
+  follow_up_on: 'Follow-up',
+  assigned_to: 'Penanggung jawab',
+  quote_base_number: 'Penawaran',
+  customer_id: 'Pelanggan',
 }
 
 const moneyFields = new Set([

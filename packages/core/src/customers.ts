@@ -67,5 +67,7 @@ export async function deleteCustomer(tx: Tx, id: string) {
       `Pelanggan sudah dipakai di ${row.uses} dokumen, jadi tidak bisa dihapus.`,
     )
   }
+  // A lead that was turned into this customer simply loses the link.
+  await tx.update(schema.leads).set({ customerId: null }).where(eq(schema.leads.customerId, id))
   await tx.delete(customers).where(eq(customers.id, id))
 }

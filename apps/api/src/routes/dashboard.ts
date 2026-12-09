@@ -16,6 +16,7 @@ export const dashboard = new Hono<AppEnv>().use(requireTenant).get('/', async (c
         allowed(c, 'cash.view') &&
         hasFeature(c.var.subscription.plan, 'projectProfit'),
       plan: allowed(c, 'costing.view'),
+      leads: allowed(c, 'leads.view'),
     }),
   ),
 )

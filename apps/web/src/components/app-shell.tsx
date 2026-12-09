@@ -9,6 +9,7 @@ import {
   ChevronsUpDown,
   FileText,
   FolderKanban,
+  Inbox,
   LayoutDashboard,
   LogOut,
   type LucideIcon,
@@ -37,6 +38,7 @@ import { cn, initials } from '@/lib/utils'
 type NavItem = {
   to:
     | '/'
+    | '/leads'
     | '/estimasi'
     | '/penawaran'
     | '/proyek'
@@ -57,6 +59,7 @@ type NavItem = {
 
 const main: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+  { to: '/leads', label: 'Leads', icon: Inbox, permission: 'leads.view' },
   { to: '/estimasi', label: 'Estimasi HPP', icon: Calculator, permission: 'costing.view' },
   { to: '/penawaran', label: 'Penawaran', icon: FileText, permission: 'quotes.view' },
   { to: '/proyek', label: 'Proyek', icon: FolderKanban, permission: 'projects.view' },

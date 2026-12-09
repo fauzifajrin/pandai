@@ -4,6 +4,7 @@ import { schema } from '@fabrikasi/db'
 import { and, desc, eq, max, ne, sql } from 'drizzle-orm'
 import { recordAudit, transactionActor } from './audit'
 import { DomainError } from './errors'
+import { linkLeadToQuote, winLeadsForQuote } from './leads'
 import { calculateTotals, lineAmount } from './money'
 import { addDays, quoteNumber, todayIn } from './numbering'
 import type { QuoteAction, QuoteData } from './schemas'
@@ -118,7 +119,11 @@ export async function getQuote(tx: Tx, id: string) {
   }
 }
 
-export async function createQuote(tx: Tx, data: QuoteData, { userId }: { userId: string }) {
+export async function createQuote(
+  tx: Tx,
+  data: QuoteData,
+  { userId, leadId, actorName }: { userId: string; leadId?: string | null; actorName?: string },
+) {
   const settings = await getTenantSettings(tx)
   const customerSnapshot = await loadCustomerSnapshot(tx, data.customerId)
   const baseNumber = await allocateQuoteNumber(tx, settings, data.issueDate)
@@ -139,6 +144,14 @@ export async function createQuote(tx: Tx, data: QuoteData, { userId }: { userId:
   if (!quote) throw new Error('createQuote: insert returned no row')
 
   await insertItems(tx, quote.id, items)
+  if (leadId) {
+    await linkLeadToQuote(
+      tx,
+      leadId,
+      { baseNumber, customerId: data.customerId },
+      { userId, name: actorName ?? '' },
+    )
+  }
   return getQuote(tx, quote.id)
 }
 
@@ -191,6 +204,9 @@ export async function transitionQuote(tx: Tx, id: string, action: QuoteAction, a
         : {}),
     })
     .where(eq(quotes.id, id))
+  if (action === 'accept') {
+    await winLeadsForQuote(tx, quote.baseNumber, { userId: actor.userId, name: actor.name })
+  }
   // Sending makes the customer link available right away.
   if (action === 'send') await ensureQuoteLink(tx, quote.baseNumber, actor.userId)
   return getQuote(tx, id)
