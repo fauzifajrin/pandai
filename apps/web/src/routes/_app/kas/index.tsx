@@ -79,7 +79,8 @@ function Ledger() {
   const can = useCan()
   const canEdit = can('cash.edit')
   const active = accounts.filter((a) => !a.archived)
-  const totalBalance = sumDecimals(accounts.map((a) => a.balance ?? '0'))
+  // Archived accounts are hidden below and left out of the dashboard total too.
+  const totalBalance = sumDecimals(active.map((a) => a.balance ?? '0'))
   const single = search.akun ? accounts.find((a) => a.id === search.akun) : undefined
   const category = categories?.find((c) => c.id === search.kategori)
   const project = search.proyek ? book.rows.find((r) => r.project)?.project : undefined
