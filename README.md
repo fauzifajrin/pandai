@@ -97,3 +97,23 @@ docker run --env-file .env fabrikasi node --import tsx src/worker.ts            
 File upload (logo, PO, nota) disimpan di `/data/files` di dalam container, jadi pasang volume di `/data`. Untuk Cloudflare R2 atau MinIO, set `STORAGE_DRIVER=s3` dan variabel `S3_*` (lihat `.env.example`).
 
 Sebelum migrasi pertama di production, buat role `app_user` dengan password kuat (lihat `docker/postgres/init/01-roles.sql`), lalu jalankan `pnpm db:migrate` dengan `DATABASE_URL_ADMIN`.
+
+## Migrasi data IJT (tenant #1)
+
+`import-ijt` memindahkan data aplikasi IJT lama ke satu tenant: customer, vendor, penawaran, invoice, pembayaran (dengan nomor kwitansinya), buku kas, data perusahaan, tanda tangan, dan nomor dokumen yang lanjut dari urutan lama. Database IJT hanya dibaca, dalam satu transaksi read-only.
+
+1. Owner IJT daftar di aplikasi dan membuat tenant-nya. Tenant harus masih kosong: belum ada customer, penawaran, invoice, atau transaksi kas.
+2. Uji coba dulu. Semua data ditulis dan direkonsiliasi di dalam transaksi, laporannya dicetak, lalu transaksinya dibatalkan:
+
+   ```bash
+   pnpm --filter @fabrikasi/api import-ijt --source "<url postgres IJT>" --tenant <slug atau id tenant> --logo ijt-logo.png
+   ```
+
+3. Baca bagian **Catatan** dan **Tidak dibawa**, lalu jalankan lagi dengan `--commit`.
+
+Kalau satu angka saja tidak cocok, tidak ada yang disimpan. Yang dicek: jumlah dan total penawaran, jumlah dan total invoice, total pembayaran, terbayar di invoice, serta saldo akhir buku kas yang harus sama dengan aplikasi lama. Yang perlu diketahui:
+
+- Saldo setelah setiap baris buku kas sama dengan kolom saldo IJT. Kalau saldo lama loncat di antara dua file impor, selisihnya dicatat sebagai transaksi "Penyesuaian saldo" yang terlihat jelas di buku kas.
+- Pembayaran invoice di IJT dicatat terpisah dari buku kasnya, jadi masuk ke akun arsip "Arsip pembayaran invoice IJT". Akun ini tidak dihitung di saldo dashboard maupun halaman Kas.
+- Seluruh migrasi tercatat sebagai satu entri di Log aktivitas, bukan satu entri per baris.
+- Biaya operasional IJT tidak dibawa karena setiap barisnya sudah ada di buku kas. Produk dan bahan baku juga tidak dibawa karena isinya data contoh. Faktur pajak, PO, dan leads masuk Fase 2.

@@ -56,6 +56,8 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage; ver
   support_access: { label: 'Sesi support' },
   // Logged once per email sent, so "mengirim" reads better than "membuat".
   quote_emails: { label: 'Email penawaran', to: '/penawaran/$id', verb: 'mengirim' },
+  // One entry for a whole data migration (`import-ijt`), with row counts.
+  data_import: { label: 'Data', verb: 'mengimpor' },
 }
 
 export const auditActionLabel = { insert: 'membuat', update: 'mengubah', delete: 'menghapus' }
@@ -138,6 +140,13 @@ const fieldLabels: Record<string, string> = {
   plan: 'Paket',
   cycle: 'Siklus',
   cancel_at_period_end: 'Berhenti di akhir periode',
+  // Row counts of a data import
+  customers: 'Pelanggan',
+  vendors: 'Vendor',
+  quotes: 'Penawaran',
+  invoices: 'Invoice',
+  payments: 'Pembayaran',
+  cash_transactions: 'Transaksi kas',
   paid_through: 'Dibayar sampai',
   trial_ends_on: 'Masa coba sampai',
   last_reminder: 'Pengingat terakhir',
