@@ -33,6 +33,9 @@ export const permissions = [
   /** Purchase orders to vendors, goods received and what is still owed. */
   'purchases.view',
   'purchases.edit',
+  /** Warehouse stock, material taken for projects, and leftover pieces (offcuts). */
+  'stock.view',
+  'stock.edit',
   'settings.edit',
   /** The audit log: who changed what and when. */
   'audit.view',
@@ -68,6 +71,8 @@ const grants: Record<Role, readonly Permission[]> = {
     'vendors.edit',
     'purchases.view',
     'purchases.edit',
+    'stock.view',
+    'stock.edit',
   ],
   estimator: [
     'costing.view',
@@ -82,8 +87,16 @@ const grants: Record<Role, readonly Permission[]> = {
     'customers.edit',
     'vendors.view',
     'purchases.view',
+    'stock.view',
   ],
-  field: ['projects.view', 'projects.progress', 'documents.edit', 'cash.record'],
+  field: [
+    'projects.view',
+    'projects.progress',
+    'documents.edit',
+    'cash.record',
+    'stock.view',
+    'stock.edit',
+  ],
   viewer: [
     'costing.view',
     'quotes.view',
@@ -96,6 +109,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'customers.view',
     'vendors.view',
     'purchases.view',
+    'stock.view',
     'audit.view',
   ],
   member: [
@@ -130,12 +144,12 @@ export const roleInfo: Record<Role, { label: string; hint: string }> = {
   admin: { label: 'Admin', hint: 'Semua modul, pengaturan dan pengguna' },
   finance: {
     label: 'Keuangan',
-    hint: 'Kas, vendor, pembelian, invoice, pembayaran, surat jalan & BAST; lihat penawaran & proyek',
+    hint: 'Kas, vendor, pembelian, stok, invoice, pembayaran, surat jalan & BAST; lihat penawaran & proyek',
   },
   estimator: { label: 'Estimator', hint: 'Leads, estimasi HPP dan penawaran; lihat proyek' },
   field: {
     label: 'Lapangan',
-    hint: 'Update tahap proyek, surat jalan & BAST, catat biaya proyek',
+    hint: 'Update tahap proyek, surat jalan & BAST, catat biaya proyek, ambil material dari gudang',
   },
   viewer: { label: 'Viewer', hint: 'Lihat semua data tanpa mengubah, misalnya akuntan' },
   member: { label: 'Staf', hint: 'Penawaran, proyek dan pelanggan' },

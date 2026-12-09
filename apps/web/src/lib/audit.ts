@@ -32,6 +32,7 @@ type RecordPage =
   | '/bast/$id'
   | '/leads/$id'
   | '/pembelian/$id'
+  | '/stok/$id'
 
 export const auditEntities: Record<string, { label: string; to?: RecordPage; verb?: string }> = {
   quotes: { label: 'Penawaran', to: '/penawaran/$id' },
@@ -49,6 +50,8 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage; ver
   vendors: { label: 'Vendor' },
   leads: { label: 'Lead', to: '/leads/$id' },
   purchase_orders: { label: 'PO pembelian', to: '/pembelian/$id' },
+  stock_items: { label: 'Barang stok', to: '/stok/$id' },
+  offcuts: { label: 'Sisa potongan' },
   materials: { label: 'Material' },
   service_rates: { label: 'Tarif upah & jasa' },
   estimate_templates: { label: 'Template HPP' },
@@ -112,6 +115,8 @@ const fieldLabels: Record<string, string> = {
   withholding_amount: 'Potongan',
   cancel_reason: 'Alasan batal',
   expected_date: 'Dikirim paling lambat',
+  min_qty: 'Stok minimum',
+  size: 'Ukuran',
   ordered_at: 'Dipesan',
   purchase_terms: 'Ketentuan PO',
   purchase_number_format: 'Format nomor PO',

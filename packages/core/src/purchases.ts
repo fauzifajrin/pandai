@@ -17,6 +17,7 @@ import type {
   PurchaseStatus,
 } from './schemas'
 import { allocateNumber, getTenantSettings } from './settings'
+import { assertReceiptStockRemovable, stockFromReceipt } from './stock'
 
 const {
   cashAccounts,
@@ -28,6 +29,7 @@ const {
   purchaseOrders,
   purchaseReceiptItems,
   purchaseReceipts,
+  stockMovements,
   vendors,
 } = schema
 
@@ -151,6 +153,17 @@ export async function getPurchase(tx: Tx, id: string) {
           ),
         )
     : []
+  const stocked = receipts.length
+    ? await tx
+        .selectDistinct({ receiptId: stockMovements.purchaseReceiptId })
+        .from(stockMovements)
+        .where(
+          inArray(
+            stockMovements.purchaseReceiptId,
+            receipts.map((r) => r.id),
+          ),
+        )
+    : []
   const payments = await tx
     .select({
       id: cashTransactions.id,
@@ -187,6 +200,7 @@ export async function getPurchase(tx: Tx, id: string) {
       ...r,
       file: r.file?.id ? r.file : null,
       lines: receiptLines.filter((l) => l.receiptId === r.id),
+      stocked: stocked.some((s) => s.receiptId === r.id),
     })),
     payments,
     paid,
@@ -445,6 +459,15 @@ export async function receivePurchase(
       .set({ receivedQty: sql`${purchaseOrderItems.receivedQty} + ${line.qty}::numeric` })
       .where(eq(purchaseOrderItems.id, line.itemId))
   }
+  // Goods bought for the warehouse (no project) can go into stock line by line.
+  if (!po.projectId) {
+    await stockFromReceipt(
+      tx,
+      { id: receipt.id, date: data.date },
+      lines.filter((l) => l.toStock),
+      actor,
+    )
+  }
   await refreshReceivedStatus(tx, id)
   return { purchase: await getPurchase(tx, id), receiptId: receipt.id }
 }
@@ -459,6 +482,7 @@ export async function deletePurchaseReceipt(tx: Tx, id: string, receiptId: strin
     .innerJoin(purchaseReceipts, eq(purchaseReceipts.id, purchaseReceiptItems.receiptId))
     .where(and(eq(purchaseReceipts.id, receiptId), eq(purchaseReceipts.purchaseOrderId, id)))
   if (lines.length === 0) throw new DomainError('not_found', 'Penerimaan tidak ditemukan')
+  await assertReceiptStockRemovable(tx, receiptId)
   for (const line of lines) {
     await tx
       .update(purchaseOrderItems)

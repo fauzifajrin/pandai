@@ -26,6 +26,7 @@ import { publicQuotes } from './routes/public'
 import { purchases } from './routes/purchases'
 import { quotes } from './routes/quotes'
 import { settings } from './routes/settings'
+import { stock } from './routes/stock'
 import { invitations, team } from './routes/team'
 import { vendors } from './routes/vendors'
 
@@ -52,6 +53,7 @@ const routes = app
   .route('/api/quotes', quotes)
   .route('/api/projects', projects)
   .route('/api/purchases', purchases)
+  .route('/api/stock', stock)
   .route('/api/cash', cash)
   .route('/api/invoices', invoices)
   .route('/api/deliveries', deliveries)

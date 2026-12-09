@@ -54,6 +54,9 @@ import { Route as AppPengaturanLanggananRouteImport } from './routes/_app/pengat
 import { Route as AppPengaturanPenggunaRouteImport } from './routes/_app/pengaturan/pengguna'
 import { Route as AppProyekIndexRouteImport } from './routes/_app/proyek/index'
 import { Route as AppProyekBaruRouteImport } from './routes/_app/proyek/baru'
+import { Route as AppStokIndexRouteImport } from './routes/_app/stok/index'
+import { Route as AppStokIdRouteImport } from './routes/_app/stok/$id'
+import { Route as AppStokSisaRouteImport } from './routes/_app/stok/sisa'
 import { Route as AppSuratJalanIndexRouteImport } from './routes/_app/surat-jalan/index'
 import { Route as AppSuratJalanBaruRouteImport } from './routes/_app/surat-jalan/baru'
 import { Route as AppBastIdIndexRouteImport } from './routes/_app/bast/$id/index'
@@ -294,6 +297,21 @@ const AppProyekBaruRoute = AppProyekBaruRouteImport.update({
   path: '/proyek/baru',
   getParentRoute: () => AppRoute,
 } as any)
+const AppStokIndexRoute = AppStokIndexRouteImport.update({
+  id: '/stok/',
+  path: '/stok/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStokIdRoute = AppStokIdRouteImport.update({
+  id: '/stok/$id',
+  path: '/stok/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStokSisaRoute = AppStokSisaRouteImport.update({
+  id: '/stok/sisa',
+  path: '/stok/sisa',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSuratJalanIndexRoute = AppSuratJalanIndexRouteImport.update({
   id: '/surat-jalan/',
   path: '/surat-jalan/',
@@ -406,6 +424,8 @@ export interface FileRoutesByFullPath {
   '/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/proyek/baru': typeof AppProyekBaruRoute
+  '/stok/$id': typeof AppStokIdRoute
+  '/stok/sisa': typeof AppStokSisaRoute
   '/surat-jalan/baru': typeof AppSuratJalanBaruRoute
   '/bast/': typeof AppBastIndexRoute
   '/estimasi/': typeof AppEstimasiIndexRoute
@@ -416,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/penawaran/': typeof AppPenawaranIndexRoute
   '/pengaturan/': typeof AppPengaturanIndexRoute
   '/proyek/': typeof AppProyekIndexRoute
+  '/stok/': typeof AppStokIndexRoute
   '/surat-jalan/': typeof AppSuratJalanIndexRoute
   '/bast/$id/edit': typeof AppBastIdEditRoute
   '/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
@@ -465,6 +486,8 @@ export interface FileRoutesByTo {
   '/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/proyek/baru': typeof AppProyekBaruRoute
+  '/stok/$id': typeof AppStokIdRoute
+  '/stok/sisa': typeof AppStokSisaRoute
   '/surat-jalan/baru': typeof AppSuratJalanBaruRoute
   '/bast': typeof AppBastIndexRoute
   '/estimasi': typeof AppEstimasiIndexRoute
@@ -475,6 +498,7 @@ export interface FileRoutesByTo {
   '/penawaran': typeof AppPenawaranIndexRoute
   '/pengaturan': typeof AppPengaturanIndexRoute
   '/proyek': typeof AppProyekIndexRoute
+  '/stok': typeof AppStokIndexRoute
   '/surat-jalan': typeof AppSuratJalanIndexRoute
   '/bast/$id/edit': typeof AppBastIdEditRoute
   '/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
@@ -528,6 +552,8 @@ export interface FileRoutesById {
   '/_app/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/_app/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
   '/_app/proyek/baru': typeof AppProyekBaruRoute
+  '/_app/stok/$id': typeof AppStokIdRoute
+  '/_app/stok/sisa': typeof AppStokSisaRoute
   '/_app/surat-jalan/baru': typeof AppSuratJalanBaruRoute
   '/_app/bast/': typeof AppBastIndexRoute
   '/_app/estimasi/': typeof AppEstimasiIndexRoute
@@ -538,6 +564,7 @@ export interface FileRoutesById {
   '/_app/penawaran/': typeof AppPenawaranIndexRoute
   '/_app/pengaturan/': typeof AppPengaturanIndexRoute
   '/_app/proyek/': typeof AppProyekIndexRoute
+  '/_app/stok/': typeof AppStokIndexRoute
   '/_app/surat-jalan/': typeof AppSuratJalanIndexRoute
   '/_app/bast/$id/edit': typeof AppBastIdEditRoute
   '/_app/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
@@ -591,6 +618,8 @@ export interface FileRouteTypes {
     | '/pengaturan/langganan'
     | '/pengaturan/pengguna'
     | '/proyek/baru'
+    | '/stok/$id'
+    | '/stok/sisa'
     | '/surat-jalan/baru'
     | '/bast/'
     | '/estimasi/'
@@ -601,6 +630,7 @@ export interface FileRouteTypes {
     | '/penawaran/'
     | '/pengaturan/'
     | '/proyek/'
+    | '/stok/'
     | '/surat-jalan/'
     | '/bast/$id/edit'
     | '/invoice/$id/bayar'
@@ -650,6 +680,8 @@ export interface FileRouteTypes {
     | '/pengaturan/langganan'
     | '/pengaturan/pengguna'
     | '/proyek/baru'
+    | '/stok/$id'
+    | '/stok/sisa'
     | '/surat-jalan/baru'
     | '/bast'
     | '/estimasi'
@@ -660,6 +692,7 @@ export interface FileRouteTypes {
     | '/penawaran'
     | '/pengaturan'
     | '/proyek'
+    | '/stok'
     | '/surat-jalan'
     | '/bast/$id/edit'
     | '/invoice/$id/bayar'
@@ -712,6 +745,8 @@ export interface FileRouteTypes {
     | '/_app/pengaturan/langganan'
     | '/_app/pengaturan/pengguna'
     | '/_app/proyek/baru'
+    | '/_app/stok/$id'
+    | '/_app/stok/sisa'
     | '/_app/surat-jalan/baru'
     | '/_app/bast/'
     | '/_app/estimasi/'
@@ -722,6 +757,7 @@ export interface FileRouteTypes {
     | '/_app/penawaran/'
     | '/_app/pengaturan/'
     | '/_app/proyek/'
+    | '/_app/stok/'
     | '/_app/surat-jalan/'
     | '/_app/bast/$id/edit'
     | '/_app/invoice/$id/bayar'
@@ -1064,6 +1100,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProyekBaruRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/stok/': {
+      id: '/_app/stok/'
+      path: '/stok'
+      fullPath: '/stok/'
+      preLoaderRoute: typeof AppStokIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/stok/$id': {
+      id: '/_app/stok/$id'
+      path: '/stok/$id'
+      fullPath: '/stok/$id'
+      preLoaderRoute: typeof AppStokIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/stok/sisa': {
+      id: '/_app/stok/sisa'
+      path: '/stok/sisa'
+      fullPath: '/stok/sisa'
+      preLoaderRoute: typeof AppStokSisaRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/surat-jalan/': {
       id: '/_app/surat-jalan/'
       path: '/surat-jalan'
@@ -1230,6 +1287,8 @@ interface AppRouteChildren {
   AppPembelianBaruRoute: typeof AppPembelianBaruRoute
   AppPenawaranBaruRoute: typeof AppPenawaranBaruRoute
   AppProyekBaruRoute: typeof AppProyekBaruRoute
+  AppStokIdRoute: typeof AppStokIdRoute
+  AppStokSisaRoute: typeof AppStokSisaRoute
   AppSuratJalanBaruRoute: typeof AppSuratJalanBaruRoute
   AppBastIndexRoute: typeof AppBastIndexRoute
   AppEstimasiIndexRoute: typeof AppEstimasiIndexRoute
@@ -1239,6 +1298,7 @@ interface AppRouteChildren {
   AppPembelianIndexRoute: typeof AppPembelianIndexRoute
   AppPenawaranIndexRoute: typeof AppPenawaranIndexRoute
   AppProyekIndexRoute: typeof AppProyekIndexRoute
+  AppStokIndexRoute: typeof AppStokIndexRoute
   AppSuratJalanIndexRoute: typeof AppSuratJalanIndexRoute
   AppBastIdEditRoute: typeof AppBastIdEditRoute
   AppInvoiceIdBayarRoute: typeof AppInvoiceIdBayarRoute
@@ -1280,6 +1340,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppPembelianBaruRoute: AppPembelianBaruRoute,
   AppPenawaranBaruRoute: AppPenawaranBaruRoute,
   AppProyekBaruRoute: AppProyekBaruRoute,
+  AppStokIdRoute: AppStokIdRoute,
+  AppStokSisaRoute: AppStokSisaRoute,
   AppSuratJalanBaruRoute: AppSuratJalanBaruRoute,
   AppBastIndexRoute: AppBastIndexRoute,
   AppEstimasiIndexRoute: AppEstimasiIndexRoute,
@@ -1289,6 +1351,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPembelianIndexRoute: AppPembelianIndexRoute,
   AppPenawaranIndexRoute: AppPenawaranIndexRoute,
   AppProyekIndexRoute: AppProyekIndexRoute,
+  AppStokIndexRoute: AppStokIndexRoute,
   AppSuratJalanIndexRoute: AppSuratJalanIndexRoute,
   AppBastIdEditRoute: AppBastIdEditRoute,
   AppInvoiceIdBayarRoute: AppInvoiceIdBayarRoute,

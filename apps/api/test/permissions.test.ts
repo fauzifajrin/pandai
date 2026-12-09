@@ -46,6 +46,8 @@ describe('roles and permissions', () => {
       'projects.progress',
       'documents.edit',
       'cash.record',
+      'stock.view',
+      'stock.edit',
     ])
     const mine = await json<{ permissions: string[] }>(call('/api/me', { cookie: owner }))
     expect(mine.permissions).toContain('billing.manage')

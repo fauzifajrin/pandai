@@ -979,7 +979,14 @@ export const purchaseReceiveInput = z
     notes: optionalText(1000),
     fileId: optionalId,
     items: z
-      .array(z.object({ itemId: z.uuid(), qty: decimal('0') }))
+      .array(
+        z.object({
+          itemId: z.uuid(),
+          qty: decimal('0'),
+          /** Put what arrived into warehouse stock (POs without a project). */
+          toStock: z.boolean().default(false),
+        }),
+      )
       .min(1)
       .max(200),
   })
@@ -999,3 +1006,96 @@ export const purchasePaymentInput = z.object({
 })
 export type PurchasePaymentInput = z.input<typeof purchasePaymentInput>
 export type PurchasePaymentData = z.output<typeof purchasePaymentInput>
+
+/** A whole number of pieces typed as text or a number. */
+const pieces = z.coerce
+  .number({ error: 'Angka tidak valid' })
+  .int('Harus bilangan bulat')
+  .min(1, 'Minimal 1')
+  .max(100_000)
+
+export const stockItemInput = z.object({
+  name: z.string().trim().min(1, 'Nama wajib diisi').max(200),
+  unit: z.string().trim().min(1, 'Satuan wajib diisi').max(20),
+  materialId: optionalId,
+  minQty: z
+    .union([decimal(''), z.null()])
+    .optional()
+    .transform((v) => (v ? v : null)),
+  location: optionalText(100),
+  notes: optionalText(1000),
+  active: z.boolean().default(true),
+})
+export type StockItemInput = z.input<typeof stockItemInput>
+export type StockItemData = z.output<typeof stockItemInput>
+
+/** A new stock item, with what is already on the shelf. */
+export const stockItemCreateInput = stockItemInput.extend({
+  openingQty: decimal('0')
+    .optional()
+    .transform((v) => v ?? '0'),
+  openingCost: z
+    .union([decimal(''), z.null()])
+    .optional()
+    .transform((v) => (v ? v : null)),
+})
+export type StockItemCreateInput = z.input<typeof stockItemCreateInput>
+export type StockItemCreateData = z.output<typeof stockItemCreateInput>
+
+export const stockMoveKinds = ['in', 'use', 'return', 'adjust'] as const
+export type StockMoveKind = (typeof stockMoveKinds)[number]
+
+/**
+ * A change recorded by hand. `qty` is how much came in, went to or came back
+ * from a project; for `adjust` it is the counted balance.
+ */
+export const stockMoveInput = z
+  .object({
+    kind: z.enum(stockMoveKinds),
+    date: z.iso.date('Tanggal tidak valid'),
+    qty: decimal(),
+    projectId: optionalId,
+    unitCost: z
+      .union([decimal(''), z.null()])
+      .optional()
+      .transform((v) => (v ? v : null)),
+    notes: optionalText(500),
+  })
+  .superRefine((m, ctx) => {
+    if (m.kind !== 'adjust' && !isPositive(m.qty)) {
+      ctx.addIssue({ code: 'custom', path: ['qty'], message: 'Harus lebih dari 0' })
+    }
+    if ((m.kind === 'use' || m.kind === 'return') && !m.projectId) {
+      ctx.addIssue({ code: 'custom', path: ['projectId'], message: 'Pilih proyek' })
+    }
+  })
+  .transform((m) => ({
+    ...m,
+    projectId: m.kind === 'use' || m.kind === 'return' ? (m.projectId ?? null) : null,
+    unitCost: m.kind === 'in' ? m.unitCost : null,
+  }))
+export type StockMoveInput = z.input<typeof stockMoveInput>
+export type StockMoveData = z.output<typeof stockMoveInput>
+
+export const offcutInput = z.object({
+  description: z.string().trim().min(1, 'Nama barang wajib diisi').max(200),
+  size: z.string().trim().min(1, 'Ukuran wajib diisi').max(60),
+  qty: pieces,
+  materialId: optionalId,
+  location: optionalText(100),
+  sourceProjectId: optionalId,
+  notes: optionalText(500),
+})
+export type OffcutInput = z.input<typeof offcutInput>
+export type OffcutData = z.output<typeof offcutInput>
+
+export const offcutStatusInput = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('use'), projectId: z.uuid('Pilih proyek'), date: z.iso.date() }),
+  z.object({ action: z.literal('scrap') }),
+  z.object({ action: z.literal('restore') }),
+])
+export type OffcutStatusInput = z.input<typeof offcutStatusInput>
+
+export const offcutListQuery = z.object({
+  view: z.enum(['available', 'all']).default('available'),
+})
