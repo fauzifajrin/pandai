@@ -118,6 +118,18 @@ Yang perlu diketahui:
 
 3. Baca bagian **Catatan** dan **Tidak dibawa**, lalu jalankan lagi dengan `--commit`.
 
+Di production (`deploy/`), jalankan dari image yang sedang dipakai supaya logo dan tanda tangan masuk ke volume file production:
+
+```bash
+set -a; . ~/fabrikasi-prod/.env; set +a
+docker run --rm --network host --env-file ~/fabrikasi-prod/.env -e NODE_ENV=production \
+  -e DATABASE_URL="postgres://app_user:$APP_USER_PASSWORD@127.0.0.1:5436/fabrikasi" \
+  -e DATABASE_URL_ADMIN="postgres://fabrikasi:$POSTGRES_PASSWORD@127.0.0.1:5436/fabrikasi" \
+  -v fabrikasi-prod_files:/data -v "$PWD/ijt-logo.png:/tmp/ijt-logo.png:ro" \
+  fabrikasi:<commit> node --import tsx src/import-ijt.ts \
+  --source "<url postgres IJT>" --tenant <slug> --logo /tmp/ijt-logo.png [--commit]
+```
+
 Kalau satu angka saja tidak cocok, tidak ada yang disimpan. Yang dicek: jumlah dan total penawaran, jumlah dan total invoice, total pembayaran, terbayar di invoice, serta saldo akhir buku kas yang harus sama dengan aplikasi lama. Yang perlu diketahui:
 
 - Saldo setelah setiap baris buku kas sama dengan kolom saldo IJT. Kalau saldo lama loncat di antara dua file impor, selisihnya dicatat sebagai transaksi "Penyesuaian saldo" yang terlihat jelas di buku kas.
