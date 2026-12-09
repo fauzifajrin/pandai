@@ -52,6 +52,7 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage; ver
   purchase_orders: { label: 'PO pembelian', to: '/pembelian/$id' },
   stock_items: { label: 'Barang stok', to: '/stok/$id' },
   offcuts: { label: 'Sisa potongan' },
+  project_updates: { label: 'Laporan lapangan' },
   materials: { label: 'Material' },
   service_rates: { label: 'Tarif upah & jasa' },
   estimate_templates: { label: 'Template HPP' },

@@ -3,16 +3,7 @@ import { todayIn } from '@fabrikasi/core/numbering'
 import { setupStepInfo } from '@fabrikasi/core/setup'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, type LinkProps } from '@tanstack/react-router'
-import {
-  AlertTriangle,
-  CalendarClock,
-  Check,
-  FileSpreadsheet,
-  FolderKanban,
-  Inbox,
-  ReceiptText,
-  Wallet,
-} from 'lucide-react'
+import { AlertTriangle, CalendarClock, Check, FileSpreadsheet, FolderKanban, HardHat, Inbox, ReceiptText, Wallet } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { PageHeader } from '@/components/page-header'
 import { PlanNotice } from '@/components/plan-notice'
@@ -65,15 +56,21 @@ function DashboardPage() {
             <Card className="p-6">
               <h2 className="text-[15px] font-semibold">Pekerjaan di lapangan</h2>
               <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-                Lihat proyek yang sedang berjalan dan pindahkan tahapnya saat pekerjaan maju.
+                Lapor progress, kendala, dan foto pekerjaan dari HP. Kantor langsung melihatnya di
+                halaman proyek.
               </p>
-              <Link
-                to="/proyek"
-                className={buttonVariants({ variant: 'primary', className: 'mt-4' })}
-              >
-                <FolderKanban aria-hidden="true" />
-                Buka proyek
-              </Link>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {can('projects.progress') ? (
+                  <Link to="/lapangan" className={buttonVariants({ variant: 'primary' })}>
+                    <HardHat aria-hidden="true" />
+                    Lapor progress
+                  </Link>
+                ) : null}
+                <Link to="/proyek" className={buttonVariants()}>
+                  <FolderKanban aria-hidden="true" />
+                  Buka proyek
+                </Link>
+              </div>
             </Card>
           )}
         </>

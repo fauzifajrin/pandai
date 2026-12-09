@@ -13,6 +13,7 @@ import { cash } from './routes/cash'
 import { customers } from './routes/customers'
 import { dashboard } from './routes/dashboard'
 import { estimates, estimateTemplates, materials, serviceRates } from './routes/estimates'
+import { field } from './routes/field'
 import { files } from './routes/files'
 import { basts, deliveries } from './routes/handovers'
 import { invoices } from './routes/invoices'
@@ -49,6 +50,7 @@ const routes = app
   .route('/api/customers', customers)
   .route('/api/vendors', vendors)
   .route('/api/files', files)
+  .route('/api/field', field)
   .route('/api/leads', leads)
   .route('/api/quotes', quotes)
   .route('/api/projects', projects)

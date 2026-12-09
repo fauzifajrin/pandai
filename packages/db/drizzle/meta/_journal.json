@@ -176,6 +176,13 @@
       "when": 1796829489182,
       "tag": "0024_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796830241571,
+      "tag": "0025_field_progress",
+      "breakpoints": true
     }
   ]
 }

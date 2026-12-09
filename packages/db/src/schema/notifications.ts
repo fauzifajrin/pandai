@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { invoices } from './invoices'
+import { projects } from './projects'
 import { quotes } from './quotes'
 import { tenantId, tenantIsolation } from './tenancy'
 
@@ -23,6 +24,8 @@ export const notificationKind = pgEnum('notification_kind', [
   'billing_due',
   /** The subscription lapsed and the tenant is read-only. */
   'billing_read_only',
+  /** A progress report from the field mentions a problem (kendala). */
+  'project_issue',
 ])
 
 /** Things that happened in a tenant that its members should see, newest first. */
@@ -37,6 +40,7 @@ export const notifications = pgTable(
     /** The quote the notification is about; the app links to it. */
     quoteId: uuid('quote_id'),
     invoiceId: uuid('invoice_id'),
+    projectId: uuid('project_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -52,6 +56,11 @@ export const notifications = pgTable(
       foreignColumns: [invoices.tenantId, invoices.id],
     }).onDelete('cascade'),
     index('notifications_invoice_idx').on(t.invoiceId, t.kind, t.createdAt),
+    foreignKey({
+      name: 'notifications_project_fk',
+      columns: [t.tenantId, t.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('cascade'),
     tenantIsolation('notifications'),
   ],
 )

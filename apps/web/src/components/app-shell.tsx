@@ -10,6 +10,7 @@ import {
   ChevronsUpDown,
   FileText,
   FolderKanban,
+  HardHat,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -51,6 +52,7 @@ type NavItem = {
     | '/vendor'
     | '/pembelian'
     | '/stok'
+    | '/lapangan'
     | '/pengaturan'
   label: string
   icon: LucideIcon
@@ -67,6 +69,7 @@ const main: NavItem[] = [
   { to: '/estimasi', label: 'Estimasi HPP', icon: Calculator, permission: 'costing.view' },
   { to: '/penawaran', label: 'Penawaran', icon: FileText, permission: 'quotes.view' },
   { to: '/proyek', label: 'Proyek', icon: FolderKanban, permission: 'projects.view' },
+  { to: '/lapangan', label: 'Lapangan', icon: HardHat, permission: 'projects.progress' },
   {
     to: '/surat-jalan',
     label: 'Surat jalan & BAST',
@@ -271,7 +274,9 @@ function NotificationBell() {
                 <li key={n.id}>
                   <button
                     type="button"
-                    disabled={!n.quoteId && !n.invoiceId && !n.kind.startsWith('billing_')}
+                    disabled={
+                      !n.quoteId && !n.invoiceId && !n.projectId && !n.kind.startsWith('billing_')
+                    }
                     onClick={async () => {
                       close()
                       if (n.kind.startsWith('billing_'))
@@ -280,6 +285,8 @@ function NotificationBell() {
                         await navigate({ to: '/invoice/$id', params: { id: n.invoiceId } })
                       else if (n.quoteId)
                         await navigate({ to: '/penawaran/$id', params: { id: n.quoteId } })
+                      else if (n.projectId)
+                        await navigate({ to: '/proyek/$id', params: { id: n.projectId } })
                     }}
                     className={cn(
                       'flex w-full cursor-pointer gap-3 px-4 py-3 text-left hover:bg-hover disabled:cursor-default',
