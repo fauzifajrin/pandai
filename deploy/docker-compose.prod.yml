@@ -1,0 +1,69 @@
+# Production on one server: Postgres, the API (which also serves the web app) and
+# the worker. Run it through deploy/deploy.sh, which builds the image and passes
+# the env file that holds the secrets (kept outside the repo).
+name: fabrikasi-prod
+
+x-app: &app
+  image: fabrikasi:${FABRIKASI_TAG:?set by deploy.sh}
+  restart: unless-stopped
+  env_file: ${FABRIKASI_ENV_FILE:?set by deploy.sh}
+  environment:
+    NODE_ENV: production
+    # Runtime role: no superuser and no BYPASSRLS, so Row-Level Security always applies.
+    DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD:?}@postgres:5432/fabrikasi
+    # Owner role: migrations and the pg-boss schema only.
+    DATABASE_URL_ADMIN: postgres://fabrikasi:${POSTGRES_PASSWORD:?}@postgres:5432/fabrikasi
+  volumes:
+    - files:/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: fabrikasi-prod-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fabrikasi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: fabrikasi
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
+    ports:
+      # Host-only, for backups and one-off scripts such as import-ijt.
+      - "127.0.0.1:${FABRIKASI_PG_PORT:-5436}:5432"
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fabrikasi -d fabrikasi"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *app
+    restart: "no"
+    working_dir: /app/packages/db
+    command: ["node", "--import", "tsx", "src/migrate.ts"]
+    profiles: [tools]
+
+  api:
+    <<: *app
+    container_name: fabrikasi-api
+    ports:
+      - "127.0.0.1:${FABRIKASI_PORT:-8795}:8787"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    container_name: fabrikasi-worker
+    command: ["node", "--import", "tsx", "src/worker.ts"]
+
+volumes:
+  pg:
+  files:

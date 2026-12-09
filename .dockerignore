@@ -4,3 +4,6 @@
 .git
 .env
 .env.*
+apps/api/data
+**/coverage
+**/*.tsbuildinfo
