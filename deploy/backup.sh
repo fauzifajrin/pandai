@@ -4,6 +4,7 @@
 # them elsewhere too. Restore: pg_restore --clean -d <url> db-<stamp>.dump
 #   crontab: 30 2 * * * /path/to/repo/deploy/backup.sh >> ~/fabrikasi-prod/backups/backup.log 2>&1
 set -euo pipefail
+umask 077
 
 dir="${FABRIKASI_BACKUP_DIR:-$HOME/fabrikasi-prod/backups}"
 keep="${FABRIKASI_BACKUP_DAYS:-14}"
