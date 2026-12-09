@@ -24,8 +24,11 @@ const {
   estimateVersions,
   estimates,
   materials,
+  offcuts,
   projects,
+  purchaseOrderItems,
   quotes,
+  stockItems,
 } = schema
 
 type Actor = { userId: string }
@@ -159,6 +162,20 @@ export async function deleteMaterial(tx: Tx, id: string) {
       'Material sudah dipakai di estimasi. Nonaktifkan saja supaya tidak muncul di pilihan.',
     )
   }
+  const [ordered] = await tx
+    .select({ id: purchaseOrderItems.id })
+    .from(purchaseOrderItems)
+    .where(eq(purchaseOrderItems.materialId, id))
+    .limit(1)
+  if (ordered) {
+    throw new DomainError(
+      'invalid_state',
+      'Material sudah dipakai di PO. Nonaktifkan saja supaya tidak muncul di pilihan.',
+    )
+  }
+  // Stock and offcuts keep their own name; they only lose the catalog link.
+  await tx.update(stockItems).set({ materialId: null }).where(eq(stockItems.materialId, id))
+  await tx.update(offcuts).set({ materialId: null }).where(eq(offcuts.materialId, id))
   const [row] = await tx
     .delete(materials)
     .where(eq(materials.id, id))

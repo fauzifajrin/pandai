@@ -345,6 +345,7 @@ describe('cash accounts and transactions', () => {
       costs: { material: '4200000.00', labor: '1500000.00', subcontract: '0.00', other: '0.00' },
       totalCost: '5700000.00',
       totalIn: '0.00',
+      fromStock: '0.00',
       transactions: 2,
     })
     const forProject = await asA((tx) => listCashTransactions(tx, { project: projectId }))

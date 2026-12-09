@@ -27,12 +27,14 @@ describe('permissions', () => {
     expect(can(['estimator'], 'projects.edit')).toBe(false)
     expect(can(['estimator'], 'cash.view')).toBe(false)
     expect(can(['estimator'], 'reports.view')).toBe(false)
-    // Lapangan: update progress, surat jalan & BAST, dan catat biaya proyek saja.
+    // Lapangan: update progress, surat jalan & BAST, catat biaya proyek, ambil material gudang.
     expect(permissionsOf(['field'])).toEqual([
       'projects.view',
       'projects.progress',
       'documents.edit',
       'cash.record',
+      'stock.view',
+      'stock.edit',
     ])
     expect(can(['estimator'], 'documents.edit')).toBe(false)
     expect(can(['finance'], 'documents.edit')).toBe(true)

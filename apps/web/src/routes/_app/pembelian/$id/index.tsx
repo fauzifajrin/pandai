@@ -20,6 +20,7 @@ import { cashAccountsQuery, cashCategoriesQuery } from '@/lib/cash'
 import { requireCan, useCan } from '@/lib/me'
 import { type PurchaseDetail, purchaseQuery, purchaseStatusMeta } from '@/lib/purchases'
 import { formatDate } from '@/lib/quotes'
+import { notStocked } from '@/lib/stock'
 import { cn, whatsappUrl } from '@/lib/utils'
 
 export const Route = createFileRoute('/_app/pembelian/$id/')({
@@ -284,6 +285,8 @@ function Receipts({
     item: i,
     left: Math.max(Number(i.qty) - Number(i.receivedQty), 0),
   }))
+  // A PO without a project buys for the warehouse, so what arrives can go into stock.
+  const forStock = !po.project
   const [form, setForm] = useState<PurchaseReceiveInput>(() => blank())
   const [file, setFile] = useState<UploadedFile | null>(null)
   function blank(): PurchaseReceiveInput {
@@ -292,7 +295,11 @@ function Receipts({
       reference: '',
       notes: '',
       fileId: null,
-      items: remaining.map((r) => ({ itemId: r.item.id, qty: formatDecimalInput(r.left) })),
+      items: remaining.map((r) => ({
+        itemId: r.item.id,
+        qty: formatDecimalInput(r.left),
+        toStock: forStock && !notStocked(r.item.unit),
+      })),
     }
   }
 
@@ -373,7 +380,12 @@ function Receipts({
             {remaining.map(({ item, left }, i) => (
               <div
                 key={item.id}
-                className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 text-sm"
+                className={cn(
+                  'grid items-center gap-3 text-sm',
+                  forStock
+                    ? 'grid-cols-[minmax(0,1fr)_6rem_auto]'
+                    : 'grid-cols-[minmax(0,1fr)_6rem]',
+                )}
               >
                 <label htmlFor={`recv-${item.id}`} className="min-w-0">
                   <span className="block truncate">{item.description}</span>
@@ -396,6 +408,25 @@ function Receipts({
                     })
                   }
                 />
+                {forStock ? (
+                  <label className="flex items-center gap-1.5 text-[13px] whitespace-nowrap text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-primary"
+                      disabled={left === 0}
+                      checked={form.items[i]?.toStock ?? false}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          items: form.items.map((row, j) =>
+                            j === i ? { ...row, toStock: e.target.checked } : row,
+                          ),
+                        })
+                      }
+                    />
+                    Masuk stok
+                  </label>
+                ) : null}
               </div>
             ))}
           </fieldset>
@@ -435,6 +466,7 @@ function Receipts({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="font-medium">{formatDate(r.date)}</span>
                 {r.reference ? <span className="text-faint">SJ {r.reference}</span> : null}
+                {r.stocked ? <Badge tone="info">Masuk stok</Badge> : null}
                 {r.file ? (
                   <a
                     href={fileUrl(r.file.id)}

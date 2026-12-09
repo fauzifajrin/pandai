@@ -32,6 +32,7 @@ import type {
   CashTransferData,
   ProjectCostType,
 } from './schemas'
+import { projectStockCost } from './stock'
 import { usableVendor } from './vendors'
 
 const {
@@ -729,10 +730,15 @@ export async function projectCashSummary(tx: Tx, projectId: string) {
       costs[type] = new Decimal(costs[type]).plus(r.total).toFixed(2)
     }
   }
+  // Material taken from the warehouse counts as material cost at its average price.
+  const fromStock = await projectStockCost(tx, projectId)
+  costs.material = new Decimal(costs.material).plus(fromStock).toFixed(2)
+  totalCost = totalCost.plus(fromStock)
   return {
     costs,
     totalCost: totalCost.toFixed(2),
     totalIn: totalIn.toFixed(2),
+    fromStock,
     transactions,
   }
 }

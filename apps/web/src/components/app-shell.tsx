@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   Bell,
+  Boxes,
   Calculator,
   ChevronsUpDown,
   FileText,
@@ -49,6 +50,7 @@ type NavItem = {
     | '/pelanggan'
     | '/vendor'
     | '/pembelian'
+    | '/stok'
     | '/pengaturan'
   label: string
   icon: LucideIcon
@@ -74,6 +76,7 @@ const main: NavItem[] = [
   },
   { to: '/invoice', label: 'Invoice', icon: ReceiptText, permission: 'invoices.view' },
   { to: '/pembelian', label: 'Pembelian', icon: ShoppingCart, permission: 'purchases.view' },
+  { to: '/stok', label: 'Stok material', icon: Boxes, permission: 'stock.view' },
   { to: '/kas', label: 'Kas & biaya', icon: Wallet, permission: ['cash.view', 'cash.record'] },
 ]
 const masterData: NavItem[] = [

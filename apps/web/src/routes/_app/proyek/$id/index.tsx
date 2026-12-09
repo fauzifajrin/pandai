@@ -46,6 +46,7 @@ import {
   quoteStatusMeta,
   taxModeLabel,
 } from '@/lib/quotes'
+import { projectStockQuery } from '@/lib/stock'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_app/proyek/$id/')({
@@ -227,6 +228,8 @@ function ProjectDetailPage() {
             projectId={id}
             canEdit={can('documents.edit') && !cancelled && handovers}
           />
+
+          {can('stock.view') ? <ProjectStock projectId={id} /> : null}
 
           {!project.valueHidden && project.quote ? (
             <Card className="overflow-hidden">
@@ -691,6 +694,12 @@ function ProjectCosts({
           <span>
             Total biaya{' '}
             <span className="font-semibold tabular-nums">{formatRupiah(data.totalCost)}</span>
+            {Number(data.fromStock) > 0 ? (
+              <span className="text-muted-foreground">
+                {' '}
+                (termasuk material gudang {formatRupiah(data.fromStock)})
+              </span>
+            ) : null}
           </span>
           <span className="text-muted-foreground">
             Sisa dari nilai kontrak{' '}
@@ -945,6 +954,49 @@ function ProjectHandovers({ projectId, canEdit }: { projectId: string; canEdit: 
           })}
         </ul>
       )}
+    </Card>
+  )
+}
+
+/** Material the project took from the warehouse, less what came back, and leftover pieces used on it. */
+function ProjectStock({ projectId }: { projectId: string }) {
+  const { data } = useQuery(projectStockQuery(projectId))
+  if (!data || (data.rows.length === 0 && data.offcuts.length === 0)) return null
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader>
+        <CardTitle>Material dari gudang</CardTitle>
+        {data.total ? (
+          <span className="text-[13px] font-medium tabular-nums">{formatRupiah(data.total)}</span>
+        ) : null}
+      </CardHeader>
+      <ul className="divide-y divide-divider text-sm">
+        {data.rows.map((r) => (
+          <li key={r.stockItemId} className="flex items-baseline justify-between gap-3 px-5 py-2.5">
+            <Link
+              to="/stok/$id"
+              params={{ id: r.stockItemId }}
+              className="min-w-0 truncate text-foreground no-underline hover:underline"
+            >
+              {r.name}
+            </Link>
+            <span className="whitespace-nowrap tabular-nums">
+              {formatQty(r.qty)} {r.unit}
+              {r.value ? <span className="text-faint"> · {formatRupiah(r.value)}</span> : null}
+            </span>
+          </li>
+        ))}
+        {data.offcuts.map((o) => (
+          <li key={o.id} className="flex items-baseline justify-between gap-3 px-5 py-2.5">
+            <span className="min-w-0 truncate">
+              {o.description} <span className="text-faint">(sisa potongan)</span>
+            </span>
+            <span className="whitespace-nowrap tabular-nums">
+              {o.size} × {o.qty}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Card>
   )
 }

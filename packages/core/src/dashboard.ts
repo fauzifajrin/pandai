@@ -8,7 +8,7 @@ import { receivableSummary } from './invoices'
 import { dueLeadFollowUps } from './leads'
 import { todayIn } from './numbering'
 
-const { cashTransactions, customers, projects } = schema
+const { cashTransactions, customers, projects, stockMovements } = schema
 
 const activeStatuses = ['preparation', 'fabrication', 'delivery'] as const
 
@@ -78,6 +78,18 @@ export async function projectProfits(tx: Tx, { withPlan }: { withPlan: boolean }
     .where(and(isNotNull(cashTransactions.projectId), eq(cashTransactions.direction, 'out')))
     .groupBy(cashTransactions.projectId)
     .as('spent')
+  // Material taken from the warehouse, at the cost it was charged at.
+  const taken = tx
+    .select({
+      projectId: stockMovements.projectId,
+      value: sql<string>`-sum(${stockMovements.qty} * coalesce(${stockMovements.unitCost}, 0))`.as(
+        'taken_value',
+      ),
+    })
+    .from(stockMovements)
+    .where(inArray(stockMovements.kind, ['use', 'return']))
+    .groupBy(stockMovements.projectId)
+    .as('taken')
   const rows = await tx
     .select({
       id: projects.id,
@@ -86,11 +98,12 @@ export async function projectProfits(tx: Tx, { withPlan }: { withPlan: boolean }
       status: projects.status,
       customerName: customers.name,
       contractValue: projects.contractValue,
-      actual: sql<string>`coalesce(${spent.actual}, 0)::numeric(15,2)::text`,
+      actual: sql<string>`(coalesce(${spent.actual}, 0) + coalesce(${taken.value}, 0))::numeric(15,2)::text`,
     })
     .from(projects)
     .innerJoin(customers, eq(customers.id, projects.customerId))
     .leftJoin(spent, eq(spent.projectId, projects.id))
+    .leftJoin(taken, eq(taken.projectId, projects.id))
     .where(ne(projects.status, 'cancelled'))
     .orderBy(desc(projects.createdAt))
   const plans = withPlan
