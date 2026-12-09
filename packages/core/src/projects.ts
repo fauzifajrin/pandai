@@ -3,6 +3,7 @@ import { schema } from '@fabrikasi/db'
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { assertCanActivateProject, isActiveProjectStatus } from './billing'
 import { DomainError } from './errors'
+import { latestProgress } from './field-updates'
 import { assertFileKind, fileSummary } from './files'
 import { calculateTotals, splitByPercent, type TaxMode } from './money'
 import { quoteNumber, todayIn } from './numbering'
@@ -56,7 +57,15 @@ export async function listProjects(
       ...(view === 'active' ? [sql`${projects.targetDate} asc nulls last`] : []),
       desc(projects.createdAt),
     )
-  return rows.map((r) => ({ ...r, total: showValue ? r.total : null }))
+  const progress = await latestProgress(
+    tx,
+    rows.map((r) => r.id),
+  )
+  return rows.map((r) => ({
+    ...r,
+    total: showValue ? r.total : null,
+    percent: progress.get(r.id)?.percent ?? null,
+  }))
 }
 
 export async function getProject(tx: Tx, id: string) {

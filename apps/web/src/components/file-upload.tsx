@@ -1,7 +1,7 @@
 import { type FileKind, uploadProblem, uploadRules } from '@fabrikasi/core/uploads'
 import { useMutation } from '@tanstack/react-query'
-import { FileText, ImagePlus, Paperclip, Trash2, Upload } from 'lucide-react'
-import { useRef } from 'react'
+import { Camera, FileText, ImagePlus, Paperclip, Trash2, Upload, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -13,9 +13,13 @@ export const fileUrl = (id: string) => `/api/files/${id}`
 /** Kinds that are usually phone photos, shrunk before upload to save data and storage. */
 const photoKinds: FileKind[] = ['receipt', 'attachment']
 
-/** A phone photo resized to at most 1600px as JPEG; other files and small images pass through. */
+/**
+ * A phone photo resized to at most 1600px as JPEG; other files and small images pass through.
+ * Other image types the browser can decode (HEIC on iPhone) are converted whatever their size.
+ */
 async function shrinkPhoto(file: File): Promise<File> {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 600 * 1024) return file
+  const common = /^image\/(jpeg|png|webp)$/.test(file.type)
+  if (!file.type.startsWith('image/') || (common && file.size < 600 * 1024)) return file
   try {
     const bitmap = await createImageBitmap(file)
     const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
@@ -27,7 +31,7 @@ async function shrinkPhoto(file: File): Promise<File> {
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', 0.82),
     )
-    if (!blob || blob.size >= file.size) return file
+    if (!blob || (common && blob.size >= file.size)) return file
     return new File([blob], `${file.name.replace(/\.\w+$/, '')}.jpg`, { type: 'image/jpeg' })
   } catch {
     return file
@@ -206,6 +210,103 @@ export function FileAttachment({
           )
         }
       </Picker>
+      {upload.error ? (
+        <p role="alert" className="text-[13px] text-err">
+          {upload.error.message}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+type Photo = Pick<UploadedFile, 'id' | 'name'>
+
+/** Several phone photos (progress reports): pick many at once, thumbnails, remove. */
+export function PhotoUploads({
+  value,
+  onChange,
+  max,
+  disabled,
+}: {
+  value: Photo[]
+  onChange: (photos: Photo[]) => void
+  max: number
+  disabled?: boolean
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const upload = useMutation({
+    mutationFn: async (picked: File[]) => {
+      const room = max - value.length
+      const list = picked.slice(0, room)
+      const added: UploadedFile[] = []
+      setProgress({ done: 0, total: list.length })
+      try {
+        for (const original of list) {
+          if (!original.type.startsWith('image/')) throw new Error(`${original.name} bukan foto`)
+          const file = await shrinkPhoto(original)
+          const problem = uploadProblem('attachment', { type: file.type, size: file.size })
+          if (problem) throw new Error(problem)
+          const res = await ok(client.api.files.$post({ form: { file, kind: 'attachment' } }))
+          added.push(await res.json())
+          setProgress({ done: added.length, total: list.length })
+        }
+      } finally {
+        setProgress(null)
+        if (added.length > 0) onChange([...value, ...added])
+      }
+      if (picked.length > room) throw new Error(`Maksimal ${max} foto per laporan`)
+    },
+  })
+  const busy = disabled || upload.isPending
+  return (
+    <div className="grid gap-2">
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept="image/*"
+        disabled={busy}
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          if (files.length > 0) upload.mutate(files)
+        }}
+      />
+      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+        {value.map((photo) => (
+          <li key={photo.id} className="relative aspect-square">
+            <img
+              src={fileUrl(photo.id)}
+              alt={photo.name}
+              className="size-full rounded-lg border border-border object-cover"
+            />
+            <button
+              type="button"
+              aria-label={`Hapus foto ${photo.name}`}
+              disabled={busy}
+              onClick={() => onChange(value.filter((p) => p.id !== photo.id))}
+              className="absolute top-1 right-1 grid size-6 cursor-pointer place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+        {value.length < max ? (
+          <li className="aspect-square">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => input.current?.click()}
+              className="flex size-full cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-input bg-subtle text-xs font-medium text-muted-foreground hover:border-primary hover:text-foreground disabled:cursor-default disabled:opacity-60"
+            >
+              <Camera className="size-5" aria-hidden="true" />
+              {progress ? `${progress.done}/${progress.total}` : 'Foto'}
+            </button>
+          </li>
+        ) : null}
+      </ul>
       {upload.error ? (
         <p role="alert" className="text-[13px] text-err">
           {upload.error.message}

@@ -16,6 +16,7 @@ import {
   Check,
   FileCheck,
   FileText,
+  HardHat,
   Paperclip,
   Pencil,
   Plus,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Breadcrumb } from '@/components/breadcrumb'
+import { ProgressBar, UpdateFeed } from '@/components/field-updates'
 import { fileUrl } from '@/components/file-upload'
 import { PageHeader } from '@/components/page-header'
 import { TotalsTable } from '@/components/quote-editor'
@@ -35,6 +37,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
 import { projectCashQuery } from '@/lib/cash'
 import { projectBudgetQuery } from '@/lib/estimates'
+import { projectUpdatesQuery } from '@/lib/field'
 import { bastStatusMeta, deliveryStatusMeta, projectHandoversQuery } from '@/lib/handovers'
 import { invoiceStatusMeta, projectBillingQuery } from '@/lib/invoices'
 import { useCan, useFeature } from '@/lib/me'
@@ -187,6 +190,12 @@ function ProjectDetailPage() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-5">
+          <ProjectProgress
+            projectId={id}
+            canReport={canProgress && !cancelled}
+            canManage={canEdit}
+          />
+
           {project.valueHidden ? null : (
             <Card className="overflow-hidden">
               <CardHeader>
@@ -997,6 +1006,67 @@ function ProjectStock({ projectId }: { projectId: string }) {
           </li>
         ))}
       </ul>
+    </Card>
+  )
+}
+
+/** Latest field reports: percent done, what was worked on, problems and photos. */
+function ProjectProgress({
+  projectId,
+  canReport,
+  canManage,
+}: {
+  projectId: string
+  canReport: boolean
+  canManage: boolean
+}) {
+  const { data: updates } = useQuery(projectUpdatesQuery(projectId))
+  if (!updates || (updates.length === 0 && !canReport)) return null
+  const percent = updates.find((u) => u.percent !== null)?.percent ?? null
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader>
+        <CardTitle>Progress lapangan</CardTitle>
+        <Link
+          to="/lapangan/$id"
+          params={{ id: projectId }}
+          className={buttonVariants({ size: 'sm', variant: canReport ? 'default' : 'ghost' })}
+        >
+          {canReport ? <HardHat aria-hidden="true" /> : null}
+          {canReport ? 'Lapor progress' : 'Semua laporan'}
+        </Link>
+      </CardHeader>
+      {updates.length === 0 ? (
+        <p className="px-5 py-6 text-sm text-muted-foreground">
+          Belum ada laporan. Mandor bisa lapor progress, kendala, dan foto dari HP lewat menu
+          Lapangan.
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center gap-3 border-b border-divider px-5 py-4">
+            <ProgressBar percent={percent} className="flex-1" />
+            <span className="text-lg font-semibold tabular-nums">
+              {percent === null ? '—' : `${percent}%`}
+            </span>
+          </div>
+          <UpdateFeed
+            projectId={projectId}
+            updates={updates}
+            canReport={canReport}
+            canManage={canManage}
+            limit={3}
+          />
+          {updates.length > 3 ? (
+            <Link
+              to="/lapangan/$id"
+              params={{ id: projectId }}
+              className="block border-t border-divider px-5 py-3 text-sm font-medium text-accent-foreground no-underline hover:bg-subtle"
+            >
+              Lihat {updates.length - 3} laporan lainnya
+            </Link>
+          ) : null}
+        </>
+      )}
     </Card>
   )
 }

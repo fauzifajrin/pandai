@@ -1099,3 +1099,34 @@ export type OffcutStatusInput = z.input<typeof offcutStatusInput>
 export const offcutListQuery = z.object({
   view: z.enum(['available', 'all']).default('available'),
 })
+
+/** A whole number typed as text; empty → null. */
+const optionalWhole = (max: number) =>
+  z
+    .union([
+      z.literal(''),
+      z.coerce.number({ error: 'Angka tidak valid' }).int('Harus bilangan bulat').min(0).max(max),
+    ])
+    .nullish()
+    .transform((v) => (v === '' || v === undefined ? null : v))
+
+export const maxUpdatePhotos = 12
+
+export const projectUpdateInput = z
+  .object({
+    date: z.iso.date('Tanggal tidak valid'),
+    percent: optionalWhole(100),
+    workDone: optionalText(2000),
+    issues: optionalText(1000),
+    workers: optionalWhole(500),
+    photoIds: z
+      .array(z.uuid())
+      .max(maxUpdatePhotos, `Maksimal ${maxUpdatePhotos} foto`)
+      .default([]),
+  })
+  .refine((u) => u.percent !== null || u.workDone || u.issues || u.photoIds.length > 0, {
+    message: 'Isi progress, pekerjaan, kendala, atau foto',
+    path: ['workDone'],
+  })
+export type ProjectUpdateInput = z.input<typeof projectUpdateInput>
+export type ProjectUpdateData = z.output<typeof projectUpdateInput>

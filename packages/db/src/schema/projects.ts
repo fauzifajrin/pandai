@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm'
 import {
   boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -153,5 +155,67 @@ export const projectActivities = pgTable(
       foreignColumns: [projects.tenantId, projects.id],
     }).onDelete('cascade'),
     tenantIsolation('project_activities'),
+  ],
+)
+
+/**
+ * A report from the site or the workshop: how far the job is, what was done
+ * today, what is holding it up, with photos. Usually sent by the mandor from a phone.
+ */
+export const projectUpdates = pgTable(
+  'project_updates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    projectId: uuid('project_id').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    /** Overall progress of the job, 0–100. */
+    percent: integer('percent'),
+    workDone: text('work_done'),
+    /** Kendala: waiting for material, rain, client changes. */
+    issues: text('issues'),
+    /** Workers on the job that day. */
+    workers: integer('workers'),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    actorName: text('actor_name').notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('project_updates_tenant_id_uq').on(t.tenantId, t.id),
+    index('project_updates_project_idx').on(t.tenantId, t.projectId, t.date),
+    foreignKey({
+      name: 'project_updates_project_fk',
+      columns: [t.tenantId, t.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('cascade'),
+    check('project_updates_percent_range', sql`${t.percent} between 0 and 100`),
+    check('project_updates_workers_range', sql`${t.workers} >= 0`),
+    tenantIsolation('project_updates'),
+  ],
+)
+
+export const projectUpdatePhotos = pgTable(
+  'project_update_photos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    updateId: uuid('update_id').notNull(),
+    fileId: uuid('file_id').notNull(),
+    position: integer('position').notNull(),
+  },
+  (t) => [
+    index('project_update_photos_update_idx').on(t.updateId, t.position),
+    uniqueIndex('project_update_photos_file_uq').on(t.tenantId, t.fileId),
+    foreignKey({
+      name: 'project_update_photos_update_fk',
+      columns: [t.tenantId, t.updateId],
+      foreignColumns: [projectUpdates.tenantId, projectUpdates.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'project_update_photos_file_fk',
+      columns: [t.tenantId, t.fileId],
+      foreignColumns: [files.tenantId, files.id],
+    }).onDelete('restrict'),
+    tenantIsolation('project_update_photos'),
   ],
 )

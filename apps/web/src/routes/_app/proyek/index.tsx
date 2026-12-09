@@ -4,6 +4,7 @@ import { type ProjectView, projectViews } from '@fabrikasi/core/schemas'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight, FileSpreadsheet, Plus } from 'lucide-react'
+import { ProgressBar } from '@/components/field-updates'
 import { PageHeader } from '@/components/page-header'
 import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
@@ -128,6 +129,7 @@ function ProjectsPage() {
                   <div className="mt-0.5 truncate text-xs text-faint">
                     {p.number} · {p.customerName}
                   </div>
+                  <Percent value={p.percent} />
                   <div className="mt-1 flex items-baseline justify-between gap-3 text-xs">
                     <span className={cn(late > 0 ? 'font-medium text-err' : 'text-faint')}>
                       {p.targetDate
@@ -205,6 +207,7 @@ function ProjectsPage() {
                         )}
                         <td className={td}>
                           <Badge tone={meta.tone}>{meta.label}</Badge>
+                          <Percent value={p.percent} />
                         </td>
                       </tr>
                     )
@@ -290,5 +293,16 @@ function exportProjects(rows: ProjectRow[], showValue: boolean) {
       date(p.targetDate),
       ...(showValue ? [p.total === null ? null : Number(p.total)] : []),
     ]),
+  )
+}
+
+/** Latest percent reported from the field, when there is one. */
+function Percent({ value }: { value: number | null }) {
+  if (value === null) return null
+  return (
+    <div className="mt-1.5 flex items-center gap-2 text-xs text-faint tabular-nums">
+      <ProgressBar percent={value} className="h-1.5 w-16" />
+      {value}%
+    </div>
   )
 }

@@ -41,6 +41,8 @@ import { Route as AppKasBaruRouteImport } from './routes/_app/kas/baru'
 import { Route as AppKasImporRouteImport } from './routes/_app/kas/impor'
 import { Route as AppKasKategoriRouteImport } from './routes/_app/kas/kategori'
 import { Route as AppKasTransferRouteImport } from './routes/_app/kas/transfer'
+import { Route as AppLapanganIndexRouteImport } from './routes/_app/lapangan/index'
+import { Route as AppLapanganIdRouteImport } from './routes/_app/lapangan/$id'
 import { Route as AppLeadsIndexRouteImport } from './routes/_app/leads/index'
 import { Route as AppLeadsIdRouteImport } from './routes/_app/leads/$id'
 import { Route as AppPembelianIndexRouteImport } from './routes/_app/pembelian/index'
@@ -232,6 +234,16 @@ const AppKasTransferRoute = AppKasTransferRouteImport.update({
   path: '/kas/transfer',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLapanganIndexRoute = AppLapanganIndexRouteImport.update({
+  id: '/lapangan/',
+  path: '/lapangan/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLapanganIdRoute = AppLapanganIdRouteImport.update({
+  id: '/lapangan/$id',
+  path: '/lapangan/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppLeadsIndexRoute = AppLeadsIndexRouteImport.update({
   id: '/leads/',
   path: '/leads/',
@@ -416,6 +428,7 @@ export interface FileRoutesByFullPath {
   '/kas/impor': typeof AppKasImporRoute
   '/kas/kategori': typeof AppKasKategoriRoute
   '/kas/transfer': typeof AppKasTransferRoute
+  '/lapangan/$id': typeof AppLapanganIdRoute
   '/leads/$id': typeof AppLeadsIdRoute
   '/pembelian/baru': typeof AppPembelianBaruRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
@@ -431,6 +444,7 @@ export interface FileRoutesByFullPath {
   '/estimasi/': typeof AppEstimasiIndexRoute
   '/invoice/': typeof AppInvoiceIndexRoute
   '/kas/': typeof AppKasIndexRoute
+  '/lapangan/': typeof AppLapanganIndexRoute
   '/leads/': typeof AppLeadsIndexRoute
   '/pembelian/': typeof AppPembelianIndexRoute
   '/penawaran/': typeof AppPenawaranIndexRoute
@@ -478,6 +492,7 @@ export interface FileRoutesByTo {
   '/kas/impor': typeof AppKasImporRoute
   '/kas/kategori': typeof AppKasKategoriRoute
   '/kas/transfer': typeof AppKasTransferRoute
+  '/lapangan/$id': typeof AppLapanganIdRoute
   '/leads/$id': typeof AppLeadsIdRoute
   '/pembelian/baru': typeof AppPembelianBaruRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
@@ -493,6 +508,7 @@ export interface FileRoutesByTo {
   '/estimasi': typeof AppEstimasiIndexRoute
   '/invoice': typeof AppInvoiceIndexRoute
   '/kas': typeof AppKasIndexRoute
+  '/lapangan': typeof AppLapanganIndexRoute
   '/leads': typeof AppLeadsIndexRoute
   '/pembelian': typeof AppPembelianIndexRoute
   '/penawaran': typeof AppPenawaranIndexRoute
@@ -544,6 +560,7 @@ export interface FileRoutesById {
   '/_app/kas/impor': typeof AppKasImporRoute
   '/_app/kas/kategori': typeof AppKasKategoriRoute
   '/_app/kas/transfer': typeof AppKasTransferRoute
+  '/_app/lapangan/$id': typeof AppLapanganIdRoute
   '/_app/leads/$id': typeof AppLeadsIdRoute
   '/_app/pembelian/baru': typeof AppPembelianBaruRoute
   '/_app/penawaran/baru': typeof AppPenawaranBaruRoute
@@ -559,6 +576,7 @@ export interface FileRoutesById {
   '/_app/estimasi/': typeof AppEstimasiIndexRoute
   '/_app/invoice/': typeof AppInvoiceIndexRoute
   '/_app/kas/': typeof AppKasIndexRoute
+  '/_app/lapangan/': typeof AppLapanganIndexRoute
   '/_app/leads/': typeof AppLeadsIndexRoute
   '/_app/pembelian/': typeof AppPembelianIndexRoute
   '/_app/penawaran/': typeof AppPenawaranIndexRoute
@@ -610,6 +628,7 @@ export interface FileRouteTypes {
     | '/kas/impor'
     | '/kas/kategori'
     | '/kas/transfer'
+    | '/lapangan/$id'
     | '/leads/$id'
     | '/pembelian/baru'
     | '/penawaran/baru'
@@ -625,6 +644,7 @@ export interface FileRouteTypes {
     | '/estimasi/'
     | '/invoice/'
     | '/kas/'
+    | '/lapangan/'
     | '/leads/'
     | '/pembelian/'
     | '/penawaran/'
@@ -672,6 +692,7 @@ export interface FileRouteTypes {
     | '/kas/impor'
     | '/kas/kategori'
     | '/kas/transfer'
+    | '/lapangan/$id'
     | '/leads/$id'
     | '/pembelian/baru'
     | '/penawaran/baru'
@@ -687,6 +708,7 @@ export interface FileRouteTypes {
     | '/estimasi'
     | '/invoice'
     | '/kas'
+    | '/lapangan'
     | '/leads'
     | '/pembelian'
     | '/penawaran'
@@ -737,6 +759,7 @@ export interface FileRouteTypes {
     | '/_app/kas/impor'
     | '/_app/kas/kategori'
     | '/_app/kas/transfer'
+    | '/_app/lapangan/$id'
     | '/_app/leads/$id'
     | '/_app/pembelian/baru'
     | '/_app/penawaran/baru'
@@ -752,6 +775,7 @@ export interface FileRouteTypes {
     | '/_app/estimasi/'
     | '/_app/invoice/'
     | '/_app/kas/'
+    | '/_app/lapangan/'
     | '/_app/leads/'
     | '/_app/pembelian/'
     | '/_app/penawaran/'
@@ -1007,6 +1031,20 @@ declare module '@tanstack/react-router' {
       path: '/kas/transfer'
       fullPath: '/kas/transfer'
       preLoaderRoute: typeof AppKasTransferRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/lapangan/': {
+      id: '/_app/lapangan/'
+      path: '/lapangan'
+      fullPath: '/lapangan/'
+      preLoaderRoute: typeof AppLapanganIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/lapangan/$id': {
+      id: '/_app/lapangan/$id'
+      path: '/lapangan/$id'
+      fullPath: '/lapangan/$id'
+      preLoaderRoute: typeof AppLapanganIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/leads/': {
@@ -1283,6 +1321,7 @@ interface AppRouteChildren {
   AppKasImporRoute: typeof AppKasImporRoute
   AppKasKategoriRoute: typeof AppKasKategoriRoute
   AppKasTransferRoute: typeof AppKasTransferRoute
+  AppLapanganIdRoute: typeof AppLapanganIdRoute
   AppLeadsIdRoute: typeof AppLeadsIdRoute
   AppPembelianBaruRoute: typeof AppPembelianBaruRoute
   AppPenawaranBaruRoute: typeof AppPenawaranBaruRoute
@@ -1294,6 +1333,7 @@ interface AppRouteChildren {
   AppEstimasiIndexRoute: typeof AppEstimasiIndexRoute
   AppInvoiceIndexRoute: typeof AppInvoiceIndexRoute
   AppKasIndexRoute: typeof AppKasIndexRoute
+  AppLapanganIndexRoute: typeof AppLapanganIndexRoute
   AppLeadsIndexRoute: typeof AppLeadsIndexRoute
   AppPembelianIndexRoute: typeof AppPembelianIndexRoute
   AppPenawaranIndexRoute: typeof AppPenawaranIndexRoute
@@ -1336,6 +1376,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppKasImporRoute: AppKasImporRoute,
   AppKasKategoriRoute: AppKasKategoriRoute,
   AppKasTransferRoute: AppKasTransferRoute,
+  AppLapanganIdRoute: AppLapanganIdRoute,
   AppLeadsIdRoute: AppLeadsIdRoute,
   AppPembelianBaruRoute: AppPembelianBaruRoute,
   AppPenawaranBaruRoute: AppPenawaranBaruRoute,
@@ -1347,6 +1388,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEstimasiIndexRoute: AppEstimasiIndexRoute,
   AppInvoiceIndexRoute: AppInvoiceIndexRoute,
   AppKasIndexRoute: AppKasIndexRoute,
+  AppLapanganIndexRoute: AppLapanganIndexRoute,
   AppLeadsIndexRoute: AppLeadsIndexRoute,
   AppPembelianIndexRoute: AppPembelianIndexRoute,
   AppPenawaranIndexRoute: AppPenawaranIndexRoute,
