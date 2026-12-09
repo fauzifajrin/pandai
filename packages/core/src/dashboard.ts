@@ -5,6 +5,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from 'd
 import { listCashAccounts } from './cash'
 import { projectBudgets } from './estimates'
 import { receivableSummary } from './invoices'
+import { dueLeadFollowUps } from './leads'
 import { todayIn } from './numbering'
 
 const { cashTransactions, customers, projects } = schema
@@ -126,6 +127,7 @@ export async function dashboardData(
     projects: boolean
     profit: boolean
     plan: boolean
+    leads?: boolean
   },
 ) {
   const today = todayIn()
@@ -134,5 +136,6 @@ export async function dashboardData(
   const receivables = allowed.receivables ? await receivableSummary(tx) : null
   const projectStats = allowed.projects ? await projectCounts(tx, today) : null
   const profit = allowed.profit ? await projectProfits(tx, { withPlan: allowed.plan }) : null
-  return { today, cash, receivables, projects: projectStats, profit }
+  const leadFollowUps = allowed.leads ? await dueLeadFollowUps(tx, today) : null
+  return { today, cash, receivables, projects: projectStats, profit, leadFollowUps }
 }

@@ -41,8 +41,21 @@ export const quotes = new Hono<AppEnv>()
   .get('/:id', view, idParam, async (c) =>
     c.json(await getQuote(c.var.tx, c.req.valid('param').id)),
   )
-  .post('/', edit, zValidator('json', quoteInput), async (c) =>
-    c.json(await createQuote(c.var.tx, c.req.valid('json'), { userId: c.var.user.id }), 201),
+  .post(
+    '/',
+    edit,
+    zValidator('json', quoteInput),
+    // The lead this quote answers, when it was made from one.
+    zValidator('query', z.object({ lead: z.uuid().optional() })),
+    async (c) =>
+      c.json(
+        await createQuote(c.var.tx, c.req.valid('json'), {
+          userId: c.var.user.id,
+          leadId: c.req.valid('query').lead,
+          actorName: c.var.user.name,
+        }),
+        201,
+      ),
   )
   .put('/:id', edit, idParam, zValidator('json', quoteInput), async (c) =>
     c.json(await updateQuote(c.var.tx, c.req.valid('param').id, c.req.valid('json'))),

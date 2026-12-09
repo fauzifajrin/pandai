@@ -4,6 +4,7 @@ import { schema } from '@fabrikasi/db'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
 import { getFile } from './files'
+import { winLeadsForQuote } from './leads'
 import { notify } from './notifications'
 import { quoteNumber, todayIn } from './numbering'
 import type { QuoteDecision } from './schemas'
@@ -190,6 +191,9 @@ export async function decideQuote(tx: Tx, baseNumber: string, input: QuoteDecisi
     })
     .where(eq(quotes.id, quote.id))
 
+  if (accepted) {
+    await winLeadsForQuote(tx, quote.baseNumber, { userId: null, name: `${name} (pelanggan)` })
+  }
   const number = quoteNumber(quote.baseNumber, quote.revision)
   await notify(tx, {
     kind: accepted ? 'quote_accepted' : 'quote_rejected',

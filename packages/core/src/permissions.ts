@@ -7,6 +7,9 @@ export const permissions = [
   'costing.edit',
   'quotes.view',
   'quotes.edit',
+  /** Prospective jobs (leads) before they become quotes. */
+  'leads.view',
+  'leads.edit',
   'projects.view',
   /** Contract value, termin amounts and the quote behind a project. */
   'projects.value',
@@ -46,6 +49,7 @@ const grants: Record<Role, readonly Permission[]> = {
   finance: [
     'costing.view',
     'quotes.view',
+    'leads.view',
     'projects.view',
     'projects.value',
     'documents.edit',
@@ -65,6 +69,8 @@ const grants: Record<Role, readonly Permission[]> = {
     'costing.edit',
     'quotes.view',
     'quotes.edit',
+    'leads.view',
+    'leads.edit',
     'projects.view',
     'projects.value',
     'customers.view',
@@ -75,6 +81,7 @@ const grants: Record<Role, readonly Permission[]> = {
   viewer: [
     'costing.view',
     'quotes.view',
+    'leads.view',
     'projects.view',
     'projects.value',
     'cash.view',
@@ -89,6 +96,8 @@ const grants: Record<Role, readonly Permission[]> = {
     'costing.edit',
     'quotes.view',
     'quotes.edit',
+    'leads.view',
+    'leads.edit',
     'projects.view',
     'projects.value',
     'projects.progress',
@@ -116,7 +125,7 @@ export const roleInfo: Record<Role, { label: string; hint: string }> = {
     label: 'Keuangan',
     hint: 'Kas, vendor, invoice, pembayaran, surat jalan & BAST; lihat penawaran & proyek',
   },
-  estimator: { label: 'Estimator', hint: 'Estimasi HPP dan penawaran; lihat proyek' },
+  estimator: { label: 'Estimator', hint: 'Leads, estimasi HPP dan penawaran; lihat proyek' },
   field: {
     label: 'Lapangan',
     hint: 'Update tahap proyek, surat jalan & BAST, catat biaya proyek',

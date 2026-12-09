@@ -870,3 +870,52 @@ export type EstimateTemplateInput = z.input<typeof estimateTemplateInput>
 export const estimateTemplateFromInput = estimateTemplateInput.extend({
   version: z.number().int().min(1).optional(),
 })
+
+export const leadSources = ['whatsapp', 'website', 'phone', 'referral', 'walk_in', 'other'] as const
+export type LeadSource = (typeof leadSources)[number]
+export const leadStages = ['new', 'contacted', 'survey', 'quoted', 'won', 'lost'] as const
+export type LeadStage = (typeof leadStages)[number]
+
+export const leadInput = z.object({
+  name: z.string().trim().min(1, 'Nama wajib diisi').max(200),
+  company: optionalText(200),
+  phone: optionalText(40),
+  email: optionalEmail,
+  location: optionalText(300),
+  jobType: optionalText(300),
+  quantity: optionalText(300),
+  description: optionalText(4000),
+  estimatedValue: z
+    .union([decimal(''), z.null()])
+    .optional()
+    .transform((v) => (v ? v : null)),
+  source: z.enum(leadSources).default('whatsapp'),
+  followUpOn: optionalDate,
+  assignedTo: optionalText(64),
+})
+export type LeadInput = z.input<typeof leadInput>
+export type LeadData = z.output<typeof leadInput>
+
+export const leadStageInput = z
+  .object({
+    stage: z.enum(leadStages),
+    note: optionalText(1000),
+  })
+  .refine((v) => v.stage !== 'lost' || !!v.note, {
+    message: 'Tulis alasan kalah, supaya bisa dievaluasi',
+    path: ['note'],
+  })
+export type LeadStageInput = z.input<typeof leadStageInput>
+
+export const leadNoteInput = z.object({
+  body: z.string().trim().min(1, 'Catatan kosong').max(2000),
+  /** Optionally set the next follow-up date in the same step. */
+  followUpOn: optionalDate,
+})
+export type LeadNoteInput = z.input<typeof leadNoteInput>
+
+export const leadListQuery = z.object({
+  view: z.enum(['open', 'closed', 'all']).default('open'),
+})
+
+export const leadFileInput = z.object({ fileId: z.uuid() })
