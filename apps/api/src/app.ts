@@ -23,6 +23,7 @@ import { onboarding } from './routes/onboarding'
 import { platform } from './routes/platform'
 import { projects } from './routes/projects'
 import { publicQuotes } from './routes/public'
+import { purchases } from './routes/purchases'
 import { quotes } from './routes/quotes'
 import { settings } from './routes/settings'
 import { invitations, team } from './routes/team'
@@ -50,6 +51,7 @@ const routes = app
   .route('/api/leads', leads)
   .route('/api/quotes', quotes)
   .route('/api/projects', projects)
+  .route('/api/purchases', purchases)
   .route('/api/cash', cash)
   .route('/api/invoices', invoices)
   .route('/api/deliveries', deliveries)

@@ -18,6 +18,7 @@ import {
 import { user } from './auth'
 import { files } from './files'
 import { projects } from './projects'
+import { purchaseOrders } from './purchases'
 import { tenantId, tenantIsolation, timestamps } from './tenancy'
 import { vendors } from './vendors'
 
@@ -122,6 +123,8 @@ export const cashTransactions = pgTable(
     receiptFileId: uuid('receipt_file_id'),
     /** Who was paid, for money out. */
     vendorId: uuid('vendor_id'),
+    /** The purchase order this money out pays for. */
+    purchaseOrderId: uuid('purchase_order_id'),
     source: cashSource('source').notNull().default('manual'),
     transferId: uuid('transfer_id'),
     importId: uuid('import_id'),
@@ -166,6 +169,12 @@ export const cashTransactions = pgTable(
       foreignColumns: [vendors.tenantId, vendors.id],
       // Vendors with history are deactivated, not deleted.
     }).onDelete('restrict'),
+    foreignKey({
+      name: 'cash_transactions_purchase_fk',
+      columns: [t.tenantId, t.purchaseOrderId],
+      foreignColumns: [purchaseOrders.tenantId, purchaseOrders.id],
+    }).onDelete('restrict'),
+    index('cash_transactions_purchase_idx').on(t.tenantId, t.purchaseOrderId),
     foreignKey({
       name: 'cash_transactions_receipt_fk',
       columns: [t.tenantId, t.receiptFileId],

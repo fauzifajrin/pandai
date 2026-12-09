@@ -67,6 +67,10 @@ const documents = (overrides: Record<string, unknown> = {}) =>
     bastNumberFormat: 'BAST/{YYYY}/{####}',
     bastNumberReset: 'yearly',
     bastNextNumber: '1',
+    purchaseNumberFormat: 'PO/{YYYY}/{MM}/{####}',
+    purchaseNumberReset: 'monthly',
+    purchaseNextNumber: '1',
+    purchaseTerms: '',
     constructionQualification: '',
     ...overrides,
   })

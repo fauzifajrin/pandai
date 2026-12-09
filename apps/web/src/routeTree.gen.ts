@@ -43,6 +43,8 @@ import { Route as AppKasKategoriRouteImport } from './routes/_app/kas/kategori'
 import { Route as AppKasTransferRouteImport } from './routes/_app/kas/transfer'
 import { Route as AppLeadsIndexRouteImport } from './routes/_app/leads/index'
 import { Route as AppLeadsIdRouteImport } from './routes/_app/leads/$id'
+import { Route as AppPembelianIndexRouteImport } from './routes/_app/pembelian/index'
+import { Route as AppPembelianBaruRouteImport } from './routes/_app/pembelian/baru'
 import { Route as AppPenawaranIndexRouteImport } from './routes/_app/penawaran/index'
 import { Route as AppPenawaranBaruRouteImport } from './routes/_app/penawaran/baru'
 import { Route as AppPengaturanIndexRouteImport } from './routes/_app/pengaturan/index'
@@ -59,6 +61,8 @@ import { Route as AppBastIdEditRouteImport } from './routes/_app/bast/$id/edit'
 import { Route as AppInvoiceIdIndexRouteImport } from './routes/_app/invoice/$id/index'
 import { Route as AppInvoiceIdBayarRouteImport } from './routes/_app/invoice/$id/bayar'
 import { Route as AppInvoiceIdEditRouteImport } from './routes/_app/invoice/$id/edit'
+import { Route as AppPembelianIdIndexRouteImport } from './routes/_app/pembelian/$id/index'
+import { Route as AppPembelianIdEditRouteImport } from './routes/_app/pembelian/$id/edit'
 import { Route as AppPenawaranIdIndexRouteImport } from './routes/_app/penawaran/$id/index'
 import { Route as AppPenawaranIdEditRouteImport } from './routes/_app/penawaran/$id/edit'
 import { Route as AppProyekIdIndexRouteImport } from './routes/_app/proyek/$id/index'
@@ -235,6 +239,16 @@ const AppLeadsIdRoute = AppLeadsIdRouteImport.update({
   path: '/leads/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPembelianIndexRoute = AppPembelianIndexRouteImport.update({
+  id: '/pembelian/',
+  path: '/pembelian/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPembelianBaruRoute = AppPembelianBaruRouteImport.update({
+  id: '/pembelian/baru',
+  path: '/pembelian/baru',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPenawaranIndexRoute = AppPenawaranIndexRouteImport.update({
   id: '/penawaran/',
   path: '/penawaran/',
@@ -315,6 +329,16 @@ const AppInvoiceIdEditRoute = AppInvoiceIdEditRouteImport.update({
   path: '/invoice/$id/edit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPembelianIdIndexRoute = AppPembelianIdIndexRouteImport.update({
+  id: '/pembelian/$id/',
+  path: '/pembelian/$id/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPembelianIdEditRoute = AppPembelianIdEditRouteImport.update({
+  id: '/pembelian/$id/edit',
+  path: '/pembelian/$id/edit',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPenawaranIdIndexRoute = AppPenawaranIdIndexRouteImport.update({
   id: '/penawaran/$id/',
   path: '/penawaran/$id/',
@@ -375,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/kas/kategori': typeof AppKasKategoriRoute
   '/kas/transfer': typeof AppKasTransferRoute
   '/leads/$id': typeof AppLeadsIdRoute
+  '/pembelian/baru': typeof AppPembelianBaruRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
   '/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
   '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
@@ -387,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/invoice/': typeof AppInvoiceIndexRoute
   '/kas/': typeof AppKasIndexRoute
   '/leads/': typeof AppLeadsIndexRoute
+  '/pembelian/': typeof AppPembelianIndexRoute
   '/penawaran/': typeof AppPenawaranIndexRoute
   '/pengaturan/': typeof AppPengaturanIndexRoute
   '/proyek/': typeof AppProyekIndexRoute
@@ -394,11 +420,13 @@ export interface FileRoutesByFullPath {
   '/bast/$id/edit': typeof AppBastIdEditRoute
   '/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
   '/invoice/$id/edit': typeof AppInvoiceIdEditRoute
+  '/pembelian/$id/edit': typeof AppPembelianIdEditRoute
   '/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
   '/proyek/$id/edit': typeof AppProyekIdEditRoute
   '/surat-jalan/$id/edit': typeof AppSuratJalanIdEditRoute
   '/bast/$id/': typeof AppBastIdIndexRoute
   '/invoice/$id/': typeof AppInvoiceIdIndexRoute
+  '/pembelian/$id/': typeof AppPembelianIdIndexRoute
   '/penawaran/$id/': typeof AppPenawaranIdIndexRoute
   '/proyek/$id/': typeof AppProyekIdIndexRoute
   '/surat-jalan/$id/': typeof AppSuratJalanIdIndexRoute
@@ -430,6 +458,7 @@ export interface FileRoutesByTo {
   '/kas/kategori': typeof AppKasKategoriRoute
   '/kas/transfer': typeof AppKasTransferRoute
   '/leads/$id': typeof AppLeadsIdRoute
+  '/pembelian/baru': typeof AppPembelianBaruRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
   '/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
   '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
@@ -442,6 +471,7 @@ export interface FileRoutesByTo {
   '/invoice': typeof AppInvoiceIndexRoute
   '/kas': typeof AppKasIndexRoute
   '/leads': typeof AppLeadsIndexRoute
+  '/pembelian': typeof AppPembelianIndexRoute
   '/penawaran': typeof AppPenawaranIndexRoute
   '/pengaturan': typeof AppPengaturanIndexRoute
   '/proyek': typeof AppProyekIndexRoute
@@ -449,11 +479,13 @@ export interface FileRoutesByTo {
   '/bast/$id/edit': typeof AppBastIdEditRoute
   '/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
   '/invoice/$id/edit': typeof AppInvoiceIdEditRoute
+  '/pembelian/$id/edit': typeof AppPembelianIdEditRoute
   '/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
   '/proyek/$id/edit': typeof AppProyekIdEditRoute
   '/surat-jalan/$id/edit': typeof AppSuratJalanIdEditRoute
   '/bast/$id': typeof AppBastIdIndexRoute
   '/invoice/$id': typeof AppInvoiceIdIndexRoute
+  '/pembelian/$id': typeof AppPembelianIdIndexRoute
   '/penawaran/$id': typeof AppPenawaranIdIndexRoute
   '/proyek/$id': typeof AppProyekIdIndexRoute
   '/surat-jalan/$id': typeof AppSuratJalanIdIndexRoute
@@ -489,6 +521,7 @@ export interface FileRoutesById {
   '/_app/kas/kategori': typeof AppKasKategoriRoute
   '/_app/kas/transfer': typeof AppKasTransferRoute
   '/_app/leads/$id': typeof AppLeadsIdRoute
+  '/_app/pembelian/baru': typeof AppPembelianBaruRoute
   '/_app/penawaran/baru': typeof AppPenawaranBaruRoute
   '/_app/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
   '/_app/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
@@ -501,6 +534,7 @@ export interface FileRoutesById {
   '/_app/invoice/': typeof AppInvoiceIndexRoute
   '/_app/kas/': typeof AppKasIndexRoute
   '/_app/leads/': typeof AppLeadsIndexRoute
+  '/_app/pembelian/': typeof AppPembelianIndexRoute
   '/_app/penawaran/': typeof AppPenawaranIndexRoute
   '/_app/pengaturan/': typeof AppPengaturanIndexRoute
   '/_app/proyek/': typeof AppProyekIndexRoute
@@ -508,11 +542,13 @@ export interface FileRoutesById {
   '/_app/bast/$id/edit': typeof AppBastIdEditRoute
   '/_app/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
   '/_app/invoice/$id/edit': typeof AppInvoiceIdEditRoute
+  '/_app/pembelian/$id/edit': typeof AppPembelianIdEditRoute
   '/_app/penawaran/$id/edit': typeof AppPenawaranIdEditRoute
   '/_app/proyek/$id/edit': typeof AppProyekIdEditRoute
   '/_app/surat-jalan/$id/edit': typeof AppSuratJalanIdEditRoute
   '/_app/bast/$id/': typeof AppBastIdIndexRoute
   '/_app/invoice/$id/': typeof AppInvoiceIdIndexRoute
+  '/_app/pembelian/$id/': typeof AppPembelianIdIndexRoute
   '/_app/penawaran/$id/': typeof AppPenawaranIdIndexRoute
   '/_app/proyek/$id/': typeof AppProyekIdIndexRoute
   '/_app/surat-jalan/$id/': typeof AppSuratJalanIdIndexRoute
@@ -548,6 +584,7 @@ export interface FileRouteTypes {
     | '/kas/kategori'
     | '/kas/transfer'
     | '/leads/$id'
+    | '/pembelian/baru'
     | '/penawaran/baru'
     | '/pengaturan/aktivitas'
     | '/pengaturan/dokumen'
@@ -560,6 +597,7 @@ export interface FileRouteTypes {
     | '/invoice/'
     | '/kas/'
     | '/leads/'
+    | '/pembelian/'
     | '/penawaran/'
     | '/pengaturan/'
     | '/proyek/'
@@ -567,11 +605,13 @@ export interface FileRouteTypes {
     | '/bast/$id/edit'
     | '/invoice/$id/bayar'
     | '/invoice/$id/edit'
+    | '/pembelian/$id/edit'
     | '/penawaran/$id/edit'
     | '/proyek/$id/edit'
     | '/surat-jalan/$id/edit'
     | '/bast/$id/'
     | '/invoice/$id/'
+    | '/pembelian/$id/'
     | '/penawaran/$id/'
     | '/proyek/$id/'
     | '/surat-jalan/$id/'
@@ -603,6 +643,7 @@ export interface FileRouteTypes {
     | '/kas/kategori'
     | '/kas/transfer'
     | '/leads/$id'
+    | '/pembelian/baru'
     | '/penawaran/baru'
     | '/pengaturan/aktivitas'
     | '/pengaturan/dokumen'
@@ -615,6 +656,7 @@ export interface FileRouteTypes {
     | '/invoice'
     | '/kas'
     | '/leads'
+    | '/pembelian'
     | '/penawaran'
     | '/pengaturan'
     | '/proyek'
@@ -622,11 +664,13 @@ export interface FileRouteTypes {
     | '/bast/$id/edit'
     | '/invoice/$id/bayar'
     | '/invoice/$id/edit'
+    | '/pembelian/$id/edit'
     | '/penawaran/$id/edit'
     | '/proyek/$id/edit'
     | '/surat-jalan/$id/edit'
     | '/bast/$id'
     | '/invoice/$id'
+    | '/pembelian/$id'
     | '/penawaran/$id'
     | '/proyek/$id'
     | '/surat-jalan/$id'
@@ -661,6 +705,7 @@ export interface FileRouteTypes {
     | '/_app/kas/kategori'
     | '/_app/kas/transfer'
     | '/_app/leads/$id'
+    | '/_app/pembelian/baru'
     | '/_app/penawaran/baru'
     | '/_app/pengaturan/aktivitas'
     | '/_app/pengaturan/dokumen'
@@ -673,6 +718,7 @@ export interface FileRouteTypes {
     | '/_app/invoice/'
     | '/_app/kas/'
     | '/_app/leads/'
+    | '/_app/pembelian/'
     | '/_app/penawaran/'
     | '/_app/pengaturan/'
     | '/_app/proyek/'
@@ -680,11 +726,13 @@ export interface FileRouteTypes {
     | '/_app/bast/$id/edit'
     | '/_app/invoice/$id/bayar'
     | '/_app/invoice/$id/edit'
+    | '/_app/pembelian/$id/edit'
     | '/_app/penawaran/$id/edit'
     | '/_app/proyek/$id/edit'
     | '/_app/surat-jalan/$id/edit'
     | '/_app/bast/$id/'
     | '/_app/invoice/$id/'
+    | '/_app/pembelian/$id/'
     | '/_app/penawaran/$id/'
     | '/_app/proyek/$id/'
     | '/_app/surat-jalan/$id/'
@@ -939,6 +987,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLeadsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/pembelian/': {
+      id: '/_app/pembelian/'
+      path: '/pembelian'
+      fullPath: '/pembelian/'
+      preLoaderRoute: typeof AppPembelianIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pembelian/baru': {
+      id: '/_app/pembelian/baru'
+      path: '/pembelian/baru'
+      fullPath: '/pembelian/baru'
+      preLoaderRoute: typeof AppPembelianBaruRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/penawaran/': {
       id: '/_app/penawaran/'
       path: '/penawaran'
@@ -1051,6 +1113,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInvoiceIdEditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/pembelian/$id/': {
+      id: '/_app/pembelian/$id/'
+      path: '/pembelian/$id'
+      fullPath: '/pembelian/$id/'
+      preLoaderRoute: typeof AppPembelianIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pembelian/$id/edit': {
+      id: '/_app/pembelian/$id/edit'
+      path: '/pembelian/$id/edit'
+      fullPath: '/pembelian/$id/edit'
+      preLoaderRoute: typeof AppPembelianIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/penawaran/$id/': {
       id: '/_app/penawaran/$id/'
       path: '/penawaran/$id'
@@ -1151,6 +1227,7 @@ interface AppRouteChildren {
   AppKasKategoriRoute: typeof AppKasKategoriRoute
   AppKasTransferRoute: typeof AppKasTransferRoute
   AppLeadsIdRoute: typeof AppLeadsIdRoute
+  AppPembelianBaruRoute: typeof AppPembelianBaruRoute
   AppPenawaranBaruRoute: typeof AppPenawaranBaruRoute
   AppProyekBaruRoute: typeof AppProyekBaruRoute
   AppSuratJalanBaruRoute: typeof AppSuratJalanBaruRoute
@@ -1159,17 +1236,20 @@ interface AppRouteChildren {
   AppInvoiceIndexRoute: typeof AppInvoiceIndexRoute
   AppKasIndexRoute: typeof AppKasIndexRoute
   AppLeadsIndexRoute: typeof AppLeadsIndexRoute
+  AppPembelianIndexRoute: typeof AppPembelianIndexRoute
   AppPenawaranIndexRoute: typeof AppPenawaranIndexRoute
   AppProyekIndexRoute: typeof AppProyekIndexRoute
   AppSuratJalanIndexRoute: typeof AppSuratJalanIndexRoute
   AppBastIdEditRoute: typeof AppBastIdEditRoute
   AppInvoiceIdBayarRoute: typeof AppInvoiceIdBayarRoute
   AppInvoiceIdEditRoute: typeof AppInvoiceIdEditRoute
+  AppPembelianIdEditRoute: typeof AppPembelianIdEditRoute
   AppPenawaranIdEditRoute: typeof AppPenawaranIdEditRoute
   AppProyekIdEditRoute: typeof AppProyekIdEditRoute
   AppSuratJalanIdEditRoute: typeof AppSuratJalanIdEditRoute
   AppBastIdIndexRoute: typeof AppBastIdIndexRoute
   AppInvoiceIdIndexRoute: typeof AppInvoiceIdIndexRoute
+  AppPembelianIdIndexRoute: typeof AppPembelianIdIndexRoute
   AppPenawaranIdIndexRoute: typeof AppPenawaranIdIndexRoute
   AppProyekIdIndexRoute: typeof AppProyekIdIndexRoute
   AppSuratJalanIdIndexRoute: typeof AppSuratJalanIdIndexRoute
@@ -1197,6 +1277,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppKasKategoriRoute: AppKasKategoriRoute,
   AppKasTransferRoute: AppKasTransferRoute,
   AppLeadsIdRoute: AppLeadsIdRoute,
+  AppPembelianBaruRoute: AppPembelianBaruRoute,
   AppPenawaranBaruRoute: AppPenawaranBaruRoute,
   AppProyekBaruRoute: AppProyekBaruRoute,
   AppSuratJalanBaruRoute: AppSuratJalanBaruRoute,
@@ -1205,17 +1286,20 @@ const AppRouteChildren: AppRouteChildren = {
   AppInvoiceIndexRoute: AppInvoiceIndexRoute,
   AppKasIndexRoute: AppKasIndexRoute,
   AppLeadsIndexRoute: AppLeadsIndexRoute,
+  AppPembelianIndexRoute: AppPembelianIndexRoute,
   AppPenawaranIndexRoute: AppPenawaranIndexRoute,
   AppProyekIndexRoute: AppProyekIndexRoute,
   AppSuratJalanIndexRoute: AppSuratJalanIndexRoute,
   AppBastIdEditRoute: AppBastIdEditRoute,
   AppInvoiceIdBayarRoute: AppInvoiceIdBayarRoute,
   AppInvoiceIdEditRoute: AppInvoiceIdEditRoute,
+  AppPembelianIdEditRoute: AppPembelianIdEditRoute,
   AppPenawaranIdEditRoute: AppPenawaranIdEditRoute,
   AppProyekIdEditRoute: AppProyekIdEditRoute,
   AppSuratJalanIdEditRoute: AppSuratJalanIdEditRoute,
   AppBastIdIndexRoute: AppBastIdIndexRoute,
   AppInvoiceIdIndexRoute: AppInvoiceIdIndexRoute,
+  AppPembelianIdIndexRoute: AppPembelianIdIndexRoute,
   AppPenawaranIdIndexRoute: AppPenawaranIdIndexRoute,
   AppProyekIdIndexRoute: AppProyekIdIndexRoute,
   AppSuratJalanIdIndexRoute: AppSuratJalanIdIndexRoute,

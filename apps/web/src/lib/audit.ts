@@ -31,6 +31,7 @@ type RecordPage =
   | '/surat-jalan/$id'
   | '/bast/$id'
   | '/leads/$id'
+  | '/pembelian/$id'
 
 export const auditEntities: Record<string, { label: string; to?: RecordPage; verb?: string }> = {
   quotes: { label: 'Penawaran', to: '/penawaran/$id' },
@@ -47,6 +48,7 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage; ver
   customers: { label: 'Pelanggan' },
   vendors: { label: 'Vendor' },
   leads: { label: 'Lead', to: '/leads/$id' },
+  purchase_orders: { label: 'PO pembelian', to: '/pembelian/$id' },
   materials: { label: 'Material' },
   service_rates: { label: 'Tarif upah & jasa' },
   estimate_templates: { label: 'Template HPP' },
@@ -109,6 +111,10 @@ const fieldLabels: Record<string, string> = {
   withholding_kind: 'Potongan pajak',
   withholding_amount: 'Potongan',
   cancel_reason: 'Alasan batal',
+  expected_date: 'Dikirim paling lambat',
+  ordered_at: 'Dipesan',
+  purchase_terms: 'Ketentuan PO',
+  purchase_number_format: 'Format nomor PO',
   decision_note: 'Catatan pelanggan',
   quote_opening: 'Kalimat pembuka',
   quote_closing: 'Kalimat penutup',

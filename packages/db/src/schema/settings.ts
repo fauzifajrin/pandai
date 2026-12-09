@@ -93,6 +93,10 @@ export const tenantSettings = pgTable(
     deliveryNumberReset: numberReset('delivery_number_reset').notNull().default('monthly'),
     bastNumberFormat: text('bast_number_format').notNull().default('BAST/{YYYY}/{####}'),
     bastNumberReset: numberReset('bast_number_reset').notNull().default('yearly'),
+    purchaseNumberFormat: text('purchase_number_format').notNull().default('PO/{YYYY}/{MM}/{####}'),
+    purchaseNumberReset: numberReset('purchase_number_reset').notNull().default('monthly'),
+    /** Default terms printed on a new PO; blank uses the template's wording. */
+    purchaseTerms: blank('purchase_terms'),
     /** Null until the tenant fills it in; then PPh 4(2) withholding gets a suggested rate. */
     constructionQualification: constructionQualification('construction_qualification'),
     taxMode: taxMode('tax_mode').notNull().default('ppn_dpp_nilai_lain'),
