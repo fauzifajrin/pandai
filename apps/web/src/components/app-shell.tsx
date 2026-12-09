@@ -334,13 +334,19 @@ function UserMenu() {
           Admin
         </Link>
       ) : null}
-      <span className="flex size-8 items-center justify-center rounded-full bg-accent-tint text-xs font-semibold text-accent-foreground">
-        {user ? initials(user.name) : ''}
-      </span>
-      <span className="hidden flex-col sm:flex">
-        <span className="text-[13px] font-semibold">{user?.name}</span>
-        <span className="text-xs text-faint">{user?.email}</span>
-      </span>
+      <Link
+        to="/akun"
+        title="Akun saya"
+        className="flex items-center gap-2.5 rounded-md py-0.5 pr-1.5 pl-0.5 hover:bg-hover"
+      >
+        <span className="flex size-8 items-center justify-center rounded-full bg-accent-tint text-xs font-semibold text-accent-foreground">
+          {user ? initials(user.name) : ''}
+        </span>
+        <span className="hidden flex-col sm:flex">
+          <span className="text-[13px] font-semibold">{user?.name}</span>
+          <span className="text-xs text-faint">{user?.email}</span>
+        </span>
+      </Link>
       <Button variant="ghost" size="icon" aria-label="Keluar" title="Keluar" onClick={signOut}>
         <LogOut />
       </Button>

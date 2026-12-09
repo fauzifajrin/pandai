@@ -86,17 +86,24 @@ Menambah modul baru: tambah izinnya di `permissions`, beri ke peran yang sesuai,
 
 ## Deploy
 
-Satu image untuk dua proses:
+Satu image untuk API (sekaligus menyajikan build web) dan worker. Production jalan di satu server lewat `deploy/docker-compose.prod.yml`: Postgres 17, API, dan worker.
 
-```bash
-docker build -t fabrikasi .
-docker run --env-file .env -p 8787:8787 -v fabrikasi-files:/data fabrikasi        # API + web
-docker run --env-file .env fabrikasi node --import tsx src/worker.ts              # worker
-```
+1. Salin `deploy/env.production.example` ke `~/fabrikasi-prod/.env` (di luar repo, `chmod 600`), lalu isi password database, `BETTER_AUTH_SECRET`, dan `BETTER_AUTH_URL`.
+2. Commit, lalu jalankan:
 
-File upload (logo, PO, nota) disimpan di `/data/files` di dalam container, jadi pasang volume di `/data`. Untuk Cloudflare R2 atau MinIO, set `STORAGE_DRIVER=s3` dan variabel `S3_*` (lihat `.env.example`).
+   ```bash
+   deploy/deploy.sh
+   ```
 
-Sebelum migrasi pertama di production, buat role `app_user` dengan password kuat (lihat `docker/postgres/init/01-roles.sql`), lalu jalankan `pnpm db:migrate` dengan `DATABASE_URL_ADMIN`.
+   Script ini build image `fabrikasi:<commit>`, menyalakan Postgres, menjalankan migrasi, lalu (re)start API dan worker sampai health check lolos. Deploy berikutnya cukup jalankan lagi.
+
+Yang perlu diketahui:
+
+- API listen di `127.0.0.1:8795` dan Postgres di `127.0.0.1:5436`, hanya dari server itu sendiri. Akses publik lewat reverse proxy atau Cloudflare Tunnel ke port API.
+- Role `app_user` dibuat sekali saat database pertama kali dibuat (`deploy/postgres-init`), dengan password dari env file.
+- File upload disimpan di volume `fabrikasi-prod_files` (`/data/files` di container). Untuk Cloudflare R2 atau MinIO, set `STORAGE_DRIVER=s3` dan variabel `S3_*` (lihat `.env.example`).
+- Backup harian: `deploy/backup.sh` lewat cron menyimpan dump database dan arsip file upload di `~/fabrikasi-prod/backups`, 14 hari terakhir. Masih di disk yang sama dengan server, jadi salin juga ke tempat lain.
+- Tanpa `RESEND_API_KEY`, email tidak terkirim. Undangan tetap jalan lewat link yang disalin atau dikirim via WhatsApp. Lupa password juga belum bisa direset sendiri tanpa email. Password bisa diganti di menu Akun saya (klik nama di pojok kanan atas).
 
 ## Migrasi data IJT (tenant #1)
 

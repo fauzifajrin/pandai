@@ -12,6 +12,8 @@ const messages: Record<string, string> = {
   USER_ALREADY_EXISTS: 'Email ini sudah terdaftar. Silakan masuk.',
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Email ini sudah terdaftar. Silakan masuk.',
   PASSWORD_TOO_SHORT: 'Password minimal 8 karakter.',
+  INVALID_PASSWORD: 'Password sekarang salah.',
+  CREDENTIAL_ACCOUNT_NOT_FOUND: 'Akun ini masuk dengan Google, jadi tidak punya password.',
   ORGANIZATION_ALREADY_EXISTS: 'Nama usaha ini sudah dipakai. Coba nama lain.',
   INVALID_EMAIL: 'Format email tidak valid.',
   USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: 'Email ini sudah jadi anggota.',
