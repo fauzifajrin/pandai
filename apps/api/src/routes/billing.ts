@@ -7,7 +7,7 @@ import {
   savePaymentLink,
   setSubscriptionCancelled,
 } from '@fabrikasi/core'
-import { billingCycles, cycleLabel, planKeys, plans } from '@fabrikasi/core/plans'
+import { addonKeys, billingCycles, cycleLabel, planKeys, plans } from '@fabrikasi/core/plans'
 import { withTenant } from '@fabrikasi/db'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
@@ -18,7 +18,11 @@ import { requirePermission, requireTenant } from '../middleware/tenant'
 import { expireLinks, paymentGateway } from '../payments'
 import type { AppEnv } from '../types'
 
-const choice = z.object({ plan: z.enum(planKeys), cycle: z.enum(billingCycles) })
+const choice = z.object({
+  plan: z.enum(planKeys),
+  cycle: z.enum(billingCycles),
+  addons: z.array(z.enum(addonKeys)).max(addonKeys.length).default([]),
+})
 const idParam = zValidator('param', z.object({ id: z.uuid() }))
 
 /** The tenant's subscription: plan, usage, invoices, paying and the data export. */

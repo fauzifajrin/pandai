@@ -3,7 +3,17 @@ import { todayIn } from '@fabrikasi/core/numbering'
 import { setupStepInfo } from '@fabrikasi/core/setup'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, type LinkProps } from '@tanstack/react-router'
-import { AlertTriangle, CalendarClock, Check, FileSpreadsheet, FolderKanban, HardHat, Inbox, ReceiptText, Wallet } from 'lucide-react'
+import {
+  AlertTriangle,
+  CalendarClock,
+  Check,
+  FileSpreadsheet,
+  FolderKanban,
+  HardHat,
+  Inbox,
+  ReceiptText,
+  Wallet,
+} from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { PageHeader } from '@/components/page-header'
 import { PlanNotice } from '@/components/plan-notice'

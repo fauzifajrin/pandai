@@ -10,6 +10,7 @@ import {
   ChevronsUpDown,
   FileText,
   FolderKanban,
+  Globe,
   HardHat,
   Inbox,
   LayoutDashboard,
@@ -53,6 +54,7 @@ type NavItem = {
     | '/pembelian'
     | '/stok'
     | '/lapangan'
+    | '/website'
     | '/pengaturan'
   label: string
   icon: LucideIcon
@@ -86,7 +88,10 @@ const masterData: NavItem[] = [
   { to: '/pelanggan', label: 'Pelanggan', icon: Users, permission: 'customers.view' },
   { to: '/vendor', label: 'Vendor', icon: Store, permission: 'vendors.view' },
 ]
-const system: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Settings }]
+const system: NavItem[] = [
+  { to: '/website', label: 'Website', icon: Globe, permission: 'settings.edit' },
+  { to: '/pengaturan', label: 'Pengaturan', icon: Settings },
+]
 
 const navLink =
   'flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-ink-2 no-underline hover:bg-hover hover:text-foreground [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-faint data-[status=active]:bg-accent data-[status=active]:font-semibold data-[status=active]:text-accent-foreground [&[data-status=active]_svg]:text-primary'
@@ -275,7 +280,11 @@ function NotificationBell() {
                   <button
                     type="button"
                     disabled={
-                      !n.quoteId && !n.invoiceId && !n.projectId && !n.kind.startsWith('billing_')
+                      !n.quoteId &&
+                      !n.invoiceId &&
+                      !n.projectId &&
+                      !n.leadId &&
+                      !n.kind.startsWith('billing_')
                     }
                     onClick={async () => {
                       close()
@@ -287,6 +296,8 @@ function NotificationBell() {
                         await navigate({ to: '/penawaran/$id', params: { id: n.quoteId } })
                       else if (n.projectId)
                         await navigate({ to: '/proyek/$id', params: { id: n.projectId } })
+                      else if (n.leadId)
+                        await navigate({ to: '/leads/$id', params: { id: n.leadId } })
                     }}
                     className={cn(
                       'flex w-full cursor-pointer gap-3 px-4 py-3 text-left hover:bg-hover disabled:cursor-default',

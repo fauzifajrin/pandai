@@ -36,6 +36,8 @@ export const subscriptions = pgTable(
     /** Plan and cycle the next invoice is for. */
     plan: planKey('plan').notNull().default('pro'),
     cycle: billingCycle('cycle').notNull().default('monthly'),
+    /** Add-ons the next invoice is for, e.g. `website`. */
+    addons: text('addons').array().notNull().default(sql`'{}'::text[]`),
     /** Last day of the free trial (Pro features). */
     trialEndsOn: date('trial_ends_on', { mode: 'string' }).notNull(),
     /** Last day of the latest paid period, copied from the invoices for the platform list. */
@@ -71,6 +73,8 @@ export const subscriptionInvoices = pgTable(
       ),
     plan: planKey('plan').notNull(),
     cycle: billingCycle('cycle').notNull(),
+    /** Add-ons the period pays for. */
+    addons: text('addons').array().notNull().default(sql`'{}'::text[]`),
     periodStart: date('period_start', { mode: 'string' }).notNull(),
     periodEnd: date('period_end', { mode: 'string' }).notNull(),
     subtotal: money('subtotal'),

@@ -52,6 +52,7 @@ function rowState(r: TenantRow, today: string): SubscriptionState | null {
           periodStart: '1970-01-01',
           periodEnd: r.paid_through,
           subtotal: '0',
+          addons: [],
         },
       ]
     : []

@@ -17,7 +17,8 @@
     "./costing": "./src/costing.ts",
     "./setup": "./src/setup.ts",
     "./plans": "./src/plans.ts",
-    "./purchasing": "./src/purchasing.ts"
+    "./purchasing": "./src/purchasing.ts",
+    "./website": "./src/website-content.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

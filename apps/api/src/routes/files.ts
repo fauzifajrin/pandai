@@ -35,6 +35,7 @@ const uploadPermission: Record<FileKind, Permission> = {
   signed_document: 'documents.edit',
   // Site photos and similar, added while working on a project.
   attachment: 'projects.progress',
+  website: 'settings.edit',
 }
 
 /** Kinds that show money, so only some roles may open them. Any of the permissions will do. */
@@ -46,21 +47,52 @@ const readPermissions: Partial<Record<FileKind, Permission[]>> = {
 
 const forbidden = { error: 'forbidden' as const, message: 'Peranmu tidak punya akses untuk ini' }
 
-/** Serves a stored file. Files never change, so they can be cached for good. */
+/**
+ * Serves a stored file. Files never change, so they can be cached for good.
+ * Honours a single byte range (`range` header), which Safari needs to play video.
+ */
 export function fileResponse(
   file: { name: string; contentType: string },
   body: Bytes,
   cache: 'private' | 'public' = 'private',
+  range?: string | null,
 ) {
-  return new Response(body, {
-    headers: {
-      'content-type': file.contentType,
-      'content-length': String(body.byteLength),
-      'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-      'cache-control': `${cache}, max-age=31536000, immutable`,
-      'x-content-type-options': 'nosniff',
-    },
-  })
+  const headers: Record<string, string> = {
+    'content-type': file.contentType,
+    'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    'cache-control': `${cache}, max-age=31536000, immutable`,
+    'x-content-type-options': 'nosniff',
+    'accept-ranges': 'bytes',
+  }
+  const size = body.byteLength
+  const match = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null
+  if (match && (match[1] || match[2])) {
+    let start: number
+    let end: number
+    if (match[1]) {
+      start = Number(match[1])
+      end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1
+    } else {
+      // "bytes=-500": the last 500 bytes.
+      start = Math.max(0, size - Number(match[2]))
+      end = size - 1
+    }
+    if (start > end || start >= size) {
+      return new Response(null, {
+        status: 416,
+        headers: { ...headers, 'content-range': `bytes */${size}` },
+      })
+    }
+    return new Response(body.slice(start, end + 1), {
+      status: 206,
+      headers: {
+        ...headers,
+        'content-length': String(end - start + 1),
+        'content-range': `bytes ${start}-${end}/${size}`,
+      },
+    })
+  }
+  return new Response(body, { headers: { ...headers, 'content-length': String(size) } })
 }
 
 export const files = new Hono<AppEnv>()
@@ -111,5 +143,5 @@ export const files = new Hono<AppEnv>()
     if (needs && !needs.some((p) => allowed(c, p))) return c.json(forbidden, 403)
     const body = await storage.get(file.storageKey)
     if (!body) return c.json({ error: 'not_found', message: 'File tidak ditemukan' }, 404)
-    return fileResponse(file, body)
+    return fileResponse(file, body, 'private', c.req.header('range'))
   })

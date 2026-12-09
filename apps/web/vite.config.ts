@@ -23,7 +23,8 @@ export default defineConfig({
         background_color: '#F6F7F9',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
-      workbox: { navigateFallbackDenylist: [/^\/api\//] },
+      // Company websites are pages of their own, not the app.
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/w\//] },
     }),
   ],
   resolve: {
@@ -32,6 +33,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { '/api': `http://localhost:${apiPort}` },
+    proxy: {
+      '/api': `http://localhost:${apiPort}`,
+      '/w/': `http://localhost:${apiPort}`,
+    },
   },
 })

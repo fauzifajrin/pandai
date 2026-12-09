@@ -61,6 +61,7 @@ import { Route as AppStokIdRouteImport } from './routes/_app/stok/$id'
 import { Route as AppStokSisaRouteImport } from './routes/_app/stok/sisa'
 import { Route as AppSuratJalanIndexRouteImport } from './routes/_app/surat-jalan/index'
 import { Route as AppSuratJalanBaruRouteImport } from './routes/_app/surat-jalan/baru'
+import { Route as AppWebsiteIndexRouteImport } from './routes/_app/website/index'
 import { Route as AppBastIdIndexRouteImport } from './routes/_app/bast/$id/index'
 import { Route as AppBastIdEditRouteImport } from './routes/_app/bast/$id/edit'
 import { Route as AppInvoiceIdIndexRouteImport } from './routes/_app/invoice/$id/index'
@@ -334,6 +335,11 @@ const AppSuratJalanBaruRoute = AppSuratJalanBaruRouteImport.update({
   path: '/surat-jalan/baru',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWebsiteIndexRoute = AppWebsiteIndexRouteImport.update({
+  id: '/website/',
+  path: '/website/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppBastIdIndexRoute = AppBastIdIndexRouteImport.update({
   id: '/bast/$id/',
   path: '/bast/$id/',
@@ -452,6 +458,7 @@ export interface FileRoutesByFullPath {
   '/proyek/': typeof AppProyekIndexRoute
   '/stok/': typeof AppStokIndexRoute
   '/surat-jalan/': typeof AppSuratJalanIndexRoute
+  '/website/': typeof AppWebsiteIndexRoute
   '/bast/$id/edit': typeof AppBastIdEditRoute
   '/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
   '/invoice/$id/edit': typeof AppInvoiceIdEditRoute
@@ -516,6 +523,7 @@ export interface FileRoutesByTo {
   '/proyek': typeof AppProyekIndexRoute
   '/stok': typeof AppStokIndexRoute
   '/surat-jalan': typeof AppSuratJalanIndexRoute
+  '/website': typeof AppWebsiteIndexRoute
   '/bast/$id/edit': typeof AppBastIdEditRoute
   '/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
   '/invoice/$id/edit': typeof AppInvoiceIdEditRoute
@@ -584,6 +592,7 @@ export interface FileRoutesById {
   '/_app/proyek/': typeof AppProyekIndexRoute
   '/_app/stok/': typeof AppStokIndexRoute
   '/_app/surat-jalan/': typeof AppSuratJalanIndexRoute
+  '/_app/website/': typeof AppWebsiteIndexRoute
   '/_app/bast/$id/edit': typeof AppBastIdEditRoute
   '/_app/invoice/$id/bayar': typeof AppInvoiceIdBayarRoute
   '/_app/invoice/$id/edit': typeof AppInvoiceIdEditRoute
@@ -652,6 +661,7 @@ export interface FileRouteTypes {
     | '/proyek/'
     | '/stok/'
     | '/surat-jalan/'
+    | '/website/'
     | '/bast/$id/edit'
     | '/invoice/$id/bayar'
     | '/invoice/$id/edit'
@@ -716,6 +726,7 @@ export interface FileRouteTypes {
     | '/proyek'
     | '/stok'
     | '/surat-jalan'
+    | '/website'
     | '/bast/$id/edit'
     | '/invoice/$id/bayar'
     | '/invoice/$id/edit'
@@ -783,6 +794,7 @@ export interface FileRouteTypes {
     | '/_app/proyek/'
     | '/_app/stok/'
     | '/_app/surat-jalan/'
+    | '/_app/website/'
     | '/_app/bast/$id/edit'
     | '/_app/invoice/$id/bayar'
     | '/_app/invoice/$id/edit'
@@ -1173,6 +1185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSuratJalanBaruRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/website/': {
+      id: '/_app/website/'
+      path: '/website'
+      fullPath: '/website/'
+      preLoaderRoute: typeof AppWebsiteIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/bast/$id/': {
       id: '/_app/bast/$id/'
       path: '/bast/$id'
@@ -1340,6 +1359,7 @@ interface AppRouteChildren {
   AppProyekIndexRoute: typeof AppProyekIndexRoute
   AppStokIndexRoute: typeof AppStokIndexRoute
   AppSuratJalanIndexRoute: typeof AppSuratJalanIndexRoute
+  AppWebsiteIndexRoute: typeof AppWebsiteIndexRoute
   AppBastIdEditRoute: typeof AppBastIdEditRoute
   AppInvoiceIdBayarRoute: typeof AppInvoiceIdBayarRoute
   AppInvoiceIdEditRoute: typeof AppInvoiceIdEditRoute
@@ -1395,6 +1415,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProyekIndexRoute: AppProyekIndexRoute,
   AppStokIndexRoute: AppStokIndexRoute,
   AppSuratJalanIndexRoute: AppSuratJalanIndexRoute,
+  AppWebsiteIndexRoute: AppWebsiteIndexRoute,
   AppBastIdEditRoute: AppBastIdEditRoute,
   AppInvoiceIdBayarRoute: AppInvoiceIdBayarRoute,
   AppInvoiceIdEditRoute: AppInvoiceIdEditRoute,
