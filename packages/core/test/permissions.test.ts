@@ -35,6 +35,8 @@ describe('permissions', () => {
       'cash.record',
       'stock.view',
       'stock.edit',
+      'assets.view',
+      'assets.edit',
     ])
     expect(can(['estimator'], 'documents.edit')).toBe(false)
     expect(can(['finance'], 'documents.edit')).toBe(true)

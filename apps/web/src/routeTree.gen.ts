@@ -23,6 +23,8 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminIdRouteImport } from './routes/admin/$id'
 import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as UndanganIdRouteImport } from './routes/undangan.$id'
+import { Route as AppAsetIndexRouteImport } from './routes/_app/aset/index'
+import { Route as AppAsetIdRouteImport } from './routes/_app/aset/$id'
 import { Route as AppBastIndexRouteImport } from './routes/_app/bast/index'
 import { Route as AppBastBaruRouteImport } from './routes/_app/bast/baru'
 import { Route as AppEstimasiIndexRouteImport } from './routes/_app/estimasi/index'
@@ -145,6 +147,16 @@ const UndanganIdRoute = UndanganIdRouteImport.update({
   id: '/undangan/$id',
   path: '/undangan/$id',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAsetIndexRoute = AppAsetIndexRouteImport.update({
+  id: '/aset/',
+  path: '/aset/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAsetIdRoute = AppAsetIdRouteImport.update({
+  id: '/aset/$id',
+  path: '/aset/$id',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppBastIndexRoute = AppBastIndexRouteImport.update({
   id: '/bast/',
@@ -426,6 +438,7 @@ export interface FileRoutesByFullPath {
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/aset/$id': typeof AppAsetIdRoute
   '/bast/baru': typeof AppBastBaruRoute
   '/estimasi/$id': typeof AppEstimasiIdRoute
   '/estimasi/baru': typeof AppEstimasiBaruRoute
@@ -453,6 +466,7 @@ export interface FileRoutesByFullPath {
   '/stok/$id': typeof AppStokIdRoute
   '/stok/sisa': typeof AppStokSisaRoute
   '/surat-jalan/baru': typeof AppSuratJalanBaruRoute
+  '/aset/': typeof AppAsetIndexRoute
   '/bast/': typeof AppBastIndexRoute
   '/estimasi/': typeof AppEstimasiIndexRoute
   '/invoice/': typeof AppInvoiceIndexRoute
@@ -492,6 +506,7 @@ export interface FileRoutesByTo {
   '/undangan/$id': typeof UndanganIdRoute
   '/': typeof AppIndexRoute
   '/admin': typeof AdminIndexRoute
+  '/aset/$id': typeof AppAsetIdRoute
   '/bast/baru': typeof AppBastBaruRoute
   '/estimasi/$id': typeof AppEstimasiIdRoute
   '/estimasi/baru': typeof AppEstimasiBaruRoute
@@ -519,6 +534,7 @@ export interface FileRoutesByTo {
   '/stok/$id': typeof AppStokIdRoute
   '/stok/sisa': typeof AppStokSisaRoute
   '/surat-jalan/baru': typeof AppSuratJalanBaruRoute
+  '/aset': typeof AppAsetIndexRoute
   '/bast': typeof AppBastIndexRoute
   '/estimasi': typeof AppEstimasiIndexRoute
   '/invoice': typeof AppInvoiceIndexRoute
@@ -562,6 +578,7 @@ export interface FileRoutesById {
   '/undangan/$id': typeof UndanganIdRoute
   '/_app/': typeof AppIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/_app/aset/$id': typeof AppAsetIdRoute
   '/_app/bast/baru': typeof AppBastBaruRoute
   '/_app/estimasi/$id': typeof AppEstimasiIdRoute
   '/_app/estimasi/baru': typeof AppEstimasiBaruRoute
@@ -589,6 +606,7 @@ export interface FileRoutesById {
   '/_app/stok/$id': typeof AppStokIdRoute
   '/_app/stok/sisa': typeof AppStokSisaRoute
   '/_app/surat-jalan/baru': typeof AppSuratJalanBaruRoute
+  '/_app/aset/': typeof AppAsetIndexRoute
   '/_app/bast/': typeof AppBastIndexRoute
   '/_app/estimasi/': typeof AppEstimasiIndexRoute
   '/_app/invoice/': typeof AppInvoiceIndexRoute
@@ -632,6 +650,7 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/undangan/$id'
     | '/admin/'
+    | '/aset/$id'
     | '/bast/baru'
     | '/estimasi/$id'
     | '/estimasi/baru'
@@ -659,6 +678,7 @@ export interface FileRouteTypes {
     | '/stok/$id'
     | '/stok/sisa'
     | '/surat-jalan/baru'
+    | '/aset/'
     | '/bast/'
     | '/estimasi/'
     | '/invoice/'
@@ -698,6 +718,7 @@ export interface FileRouteTypes {
     | '/undangan/$id'
     | '/'
     | '/admin'
+    | '/aset/$id'
     | '/bast/baru'
     | '/estimasi/$id'
     | '/estimasi/baru'
@@ -725,6 +746,7 @@ export interface FileRouteTypes {
     | '/stok/$id'
     | '/stok/sisa'
     | '/surat-jalan/baru'
+    | '/aset'
     | '/bast'
     | '/estimasi'
     | '/invoice'
@@ -767,6 +789,7 @@ export interface FileRouteTypes {
     | '/undangan/$id'
     | '/_app/'
     | '/admin/'
+    | '/_app/aset/$id'
     | '/_app/bast/baru'
     | '/_app/estimasi/$id'
     | '/_app/estimasi/baru'
@@ -794,6 +817,7 @@ export interface FileRouteTypes {
     | '/_app/stok/$id'
     | '/_app/stok/sisa'
     | '/_app/surat-jalan/baru'
+    | '/_app/aset/'
     | '/_app/bast/'
     | '/_app/estimasi/'
     | '/_app/invoice/'
@@ -930,6 +954,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/undangan/$id'
       preLoaderRoute: typeof UndanganIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/aset/': {
+      id: '/_app/aset/'
+      path: '/aset'
+      fullPath: '/aset/'
+      preLoaderRoute: typeof AppAsetIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/aset/$id': {
+      id: '/_app/aset/$id'
+      path: '/aset/$id'
+      fullPath: '/aset/$id'
+      preLoaderRoute: typeof AppAsetIdRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/bast/': {
       id: '/_app/bast/'
@@ -1345,6 +1383,7 @@ interface AppRouteChildren {
   AppPelangganRoute: typeof AppPelangganRoute
   AppVendorRoute: typeof AppVendorRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAsetIdRoute: typeof AppAsetIdRoute
   AppBastBaruRoute: typeof AppBastBaruRoute
   AppEstimasiIdRoute: typeof AppEstimasiIdRoute
   AppEstimasiBaruRoute: typeof AppEstimasiBaruRoute
@@ -1368,6 +1407,7 @@ interface AppRouteChildren {
   AppStokIdRoute: typeof AppStokIdRoute
   AppStokSisaRoute: typeof AppStokSisaRoute
   AppSuratJalanBaruRoute: typeof AppSuratJalanBaruRoute
+  AppAsetIndexRoute: typeof AppAsetIndexRoute
   AppBastIndexRoute: typeof AppBastIndexRoute
   AppEstimasiIndexRoute: typeof AppEstimasiIndexRoute
   AppInvoiceIndexRoute: typeof AppInvoiceIndexRoute
@@ -1402,6 +1442,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPelangganRoute: AppPelangganRoute,
   AppVendorRoute: AppVendorRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAsetIdRoute: AppAsetIdRoute,
   AppBastBaruRoute: AppBastBaruRoute,
   AppEstimasiIdRoute: AppEstimasiIdRoute,
   AppEstimasiBaruRoute: AppEstimasiBaruRoute,
@@ -1425,6 +1466,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppStokIdRoute: AppStokIdRoute,
   AppStokSisaRoute: AppStokSisaRoute,
   AppSuratJalanBaruRoute: AppSuratJalanBaruRoute,
+  AppAsetIndexRoute: AppAsetIndexRoute,
   AppBastIndexRoute: AppBastIndexRoute,
   AppEstimasiIndexRoute: AppEstimasiIndexRoute,
   AppInvoiceIndexRoute: AppInvoiceIndexRoute,

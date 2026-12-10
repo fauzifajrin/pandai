@@ -5,7 +5,7 @@ import { runBillingCycle } from './billing-job'
 import { db } from './db'
 import { env } from './env'
 import { type JobData, queues } from './jobs'
-import { runInvoiceReminders, runTaxInvoiceReminders } from './reminders'
+import { runAssetReminders, runInvoiceReminders, runTaxInvoiceReminders } from './reminders'
 
 if (!env.DATABASE_URL_ADMIN) throw new Error('DATABASE_URL_ADMIN is required for the worker')
 
@@ -29,6 +29,8 @@ await boss.work(queues.invoiceReminders, async () => {
   console.log(`[worker] invoice reminders: ${created}`)
   const tax = await runTaxInvoiceReminders()
   console.log(`[worker] faktur pajak reminders: ${tax}`)
+  const assets = await runAssetReminders()
+  console.log(`[worker] asset service reminders: ${assets}`)
 })
 
 // Subscription invoices and reminders, before the working day starts.

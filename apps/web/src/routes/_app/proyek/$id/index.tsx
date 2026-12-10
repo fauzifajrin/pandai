@@ -35,6 +35,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
+import { projectAssetsQuery } from '@/lib/assets'
 import { projectCashQuery } from '@/lib/cash'
 import { projectBudgetQuery } from '@/lib/estimates'
 import { projectUpdatesQuery } from '@/lib/field'
@@ -239,6 +240,7 @@ function ProjectDetailPage() {
           />
 
           {can('stock.view') ? <ProjectStock projectId={id} /> : null}
+          {can('assets.view') ? <ProjectAssets projectId={id} /> : null}
 
           {!project.valueHidden && project.quote ? (
             <Card className="overflow-hidden">
@@ -1003,6 +1005,38 @@ function ProjectStock({ projectId }: { projectId: string }) {
             <span className="whitespace-nowrap tabular-nums">
               {o.size} × {o.qty}
             </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+/** Equipment out at the project now: mesin las, genset, scaffolding. */
+function ProjectAssets({ projectId }: { projectId: string }) {
+  const { data } = useQuery(projectAssetsQuery(projectId))
+  if (!data || data.length === 0) return null
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader>
+        <CardTitle>Alat di proyek ini</CardTitle>
+      </CardHeader>
+      <ul className="divide-y divide-divider text-sm">
+        {data.map((a) => (
+          <li key={a.id} className="flex items-baseline justify-between gap-3 px-5 py-2.5">
+            <Link
+              to="/aset/$id"
+              params={{ id: a.id }}
+              className="min-w-0 truncate text-foreground no-underline hover:underline"
+            >
+              {a.code ? <span className="text-faint">{a.code} · </span> : null}
+              {a.name}
+            </Link>
+            {a.since ? (
+              <span className="whitespace-nowrap text-[13px] text-faint">
+                sejak {formatDate(a.since)}
+              </span>
+            ) : null}
           </li>
         ))}
       </ul>

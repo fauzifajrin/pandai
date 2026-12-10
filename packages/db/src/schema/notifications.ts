@@ -8,6 +8,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
+import { assets } from './assets'
 import { user } from './auth'
 import { invoices } from './invoices'
 import { leads } from './leads'
@@ -31,6 +32,8 @@ export const notificationKind = pgEnum('notification_kind', [
   'lead_received',
   /** Last month's invoices with PPN still lack a faktur pajak number before the 20th. */
   'tax_invoice_due',
+  /** Asset services, renewals or inspections coming due or overdue. */
+  'asset_service_due',
 ])
 
 /** Things that happened in a tenant that its members should see, newest first. */
@@ -47,6 +50,7 @@ export const notifications = pgTable(
     invoiceId: uuid('invoice_id'),
     projectId: uuid('project_id'),
     leadId: uuid('lead_id'),
+    assetId: uuid('asset_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -71,6 +75,11 @@ export const notifications = pgTable(
       name: 'notifications_lead_fk',
       columns: [t.tenantId, t.leadId],
       foreignColumns: [leads.tenantId, leads.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'notifications_asset_fk',
+      columns: [t.tenantId, t.assetId],
+      foreignColumns: [assets.tenantId, assets.id],
     }).onDelete('cascade'),
     tenantIsolation('notifications'),
   ],

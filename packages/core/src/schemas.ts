@@ -1,6 +1,7 @@
 // Input schemas shared by the API (validation) and the web app (forms).
 // Browser-safe: no database imports.
 import { z } from 'zod'
+import { assetCategories, assetMeterUnits, assetStatuses } from './asset-meta'
 import { coretaxItemKinds, customerTaxIdKinds, vatCollectors } from './coretax'
 import {
   costSections,
@@ -1163,3 +1164,116 @@ export const projectUpdateInput = z
   })
 export type ProjectUpdateInput = z.input<typeof projectUpdateInput>
 export type ProjectUpdateData = z.output<typeof projectUpdateInput>
+
+// ── Assets ──
+
+/** An optional non-negative decimal; empty → null. */
+const optionalDecimal = z
+  .union([decimal(''), z.null()])
+  .optional()
+  .transform((v) => (v ? v : null))
+
+/** Like `optionalDecimal`, but leaving it out (undefined) means "work it out". */
+const decimalOrAuto = z
+  .union([decimal(''), z.null()])
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v ? v : null))
+
+export const assetInput = z.object({
+  code: optionalText(30),
+  name: z.string().trim().min(1, 'Nama wajib diisi').max(200),
+  category: z.enum(assetCategories, 'Pilih kategori'),
+  brand: optionalText(120),
+  serialNumber: optionalText(80),
+  plateNumber: optionalText(20).transform((v) => (v ? v.toUpperCase().replace(/\s+/g, ' ') : null)),
+  status: z.enum(assetStatuses).default('active'),
+  purchasedOn: optionalDate,
+  purchasePrice: optionalDecimal,
+  meterUnit: z
+    .union([z.literal(''), z.enum(assetMeterUnits)])
+    .nullish()
+    .transform((v) => v || null),
+  /** The latest reading; a change is dated today. */
+  meterReading: optionalDecimal,
+  /** Where it is kept when it's not out at a project. */
+  location: optionalText(120),
+  photoFileId: optionalId,
+  notes: optionalText(2000),
+})
+export type AssetInput = z.input<typeof assetInput>
+export type AssetData = z.output<typeof assetInput>
+
+/** Out to a project, or back to a place (the asset's own location when left empty). */
+export const assetMoveInput = z.object({
+  date: z.iso.date('Tanggal tidak valid'),
+  projectId: optionalId,
+  location: optionalText(120),
+  notes: optionalText(500),
+})
+export type AssetMoveInput = z.input<typeof assetMoveInput>
+export type AssetMoveData = z.output<typeof assetMoveInput>
+
+export const assetMeterInput = z.object({
+  date: z.iso.date('Tanggal tidak valid'),
+  reading: decimal(),
+})
+export type AssetMeterInput = z.input<typeof assetMeterInput>
+export type AssetMeterData = z.output<typeof assetMeterInput>
+
+export const assetScheduleInput = z
+  .object({
+    name: z.string().trim().min(1, 'Nama jadwal wajib diisi').max(120),
+    intervalMonths: optionalWhole(240),
+    intervalMeter: optionalDecimal,
+    nextDueOn: optionalDate,
+    nextDueMeter: optionalDecimal,
+    notes: optionalText(500),
+  })
+  .superRefine((s, ctx) => {
+    if (s.intervalMonths === 0) {
+      ctx.addIssue({ code: 'custom', path: ['intervalMonths'], message: 'Minimal 1 bulan' })
+    }
+    if (s.intervalMeter !== null && !isPositive(s.intervalMeter)) {
+      ctx.addIssue({ code: 'custom', path: ['intervalMeter'], message: 'Harus lebih dari 0' })
+    }
+    if (!s.intervalMonths && !s.intervalMeter && !s.nextDueOn && !s.nextDueMeter) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['nextDueOn'],
+        message: 'Isi tanggal jatuh tempo atau intervalnya',
+      })
+    }
+  })
+export type AssetScheduleInput = z.input<typeof assetScheduleInput>
+export type AssetScheduleData = z.output<typeof assetScheduleInput>
+
+export const assetServiceInput = z
+  .object({
+    date: z.iso.date('Tanggal tidak valid'),
+    scheduleId: optionalId,
+    title: z.string().trim().min(1, 'Isi apa yang dikerjakan').max(200),
+    meterReading: optionalDecimal,
+    cost: optionalDecimal,
+    vendorId: optionalId,
+    notes: optionalText(1000),
+    /** The schedule's next due; left out → counted from its interval. */
+    nextDueOn: z
+      .union([z.literal(''), z.iso.date('Tanggal tidak valid'), z.null()])
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v || null)),
+    nextDueMeter: decimalOrAuto,
+    /** Also record the cost as money out in the cash book. */
+    pay: z
+      .object({ accountId: z.uuid('Pilih akun kas'), categoryId: z.uuid('Pilih kategori') })
+      .nullish()
+      .transform((v) => v ?? null),
+    /** The asset's status after this, e.g. back to `active` after a repair. */
+    status: z.enum(assetStatuses).optional(),
+  })
+  .superRefine((s, ctx) => {
+    if (s.pay && !(s.cost && isPositive(s.cost))) {
+      ctx.addIssue({ code: 'custom', path: ['cost'], message: 'Isi biaya untuk dicatat di kas' })
+    }
+  })
+export type AssetServiceInput = z.input<typeof assetServiceInput>
+export type AssetServiceData = z.output<typeof assetServiceInput>

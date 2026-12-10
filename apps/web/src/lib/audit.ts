@@ -33,6 +33,7 @@ type RecordPage =
   | '/leads/$id'
   | '/pembelian/$id'
   | '/stok/$id'
+  | '/aset/$id'
 
 export const auditEntities: Record<string, { label: string; to?: RecordPage; verb?: string }> = {
   quotes: { label: 'Penawaran', to: '/penawaran/$id' },
@@ -52,6 +53,9 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage; ver
   purchase_orders: { label: 'PO pembelian', to: '/pembelian/$id' },
   stock_items: { label: 'Barang stok', to: '/stok/$id' },
   offcuts: { label: 'Sisa potongan' },
+  assets: { label: 'Aset', to: '/aset/$id' },
+  asset_schedules: { label: 'Jadwal servis' },
+  asset_services: { label: 'Servis aset' },
   project_updates: { label: 'Laporan lapangan' },
   materials: { label: 'Material' },
   service_rates: { label: 'Tarif upah & jasa' },

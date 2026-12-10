@@ -2,6 +2,7 @@
 // plus one email per tenant to the members who handle invoices.
 import {
   can,
+  createAssetReminders,
   createInvoiceReminders,
   createTaxInvoiceReminders,
   formatLongDate,
@@ -73,6 +74,17 @@ export async function runTaxInvoiceReminders(today = todayIn()) {
   let created = 0
   for (const tenant of tenants) {
     const reminder = await withTenant(db, tenant.id, (tx) => createTaxInvoiceReminders(tx, today))
+    if (reminder) created++
+  }
+  return created
+}
+
+/** Daily: a bell reminder in every tenant with equipment services or renewals coming up or due. */
+export async function runAssetReminders(today = todayIn()) {
+  const tenants = await db.select({ id: schema.organization.id }).from(schema.organization)
+  let created = 0
+  for (const tenant of tenants) {
+    const reminder = await withTenant(db, tenant.id, (tx) => createAssetReminders(tx, today))
     if (reminder) created++
   }
   return created

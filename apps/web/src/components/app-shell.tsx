@@ -25,6 +25,7 @@ import {
   Truck,
   Users,
   Wallet,
+  Wrench,
 } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { fileUrl } from '@/components/file-upload'
@@ -53,6 +54,7 @@ type NavItem = {
     | '/vendor'
     | '/pembelian'
     | '/stok'
+    | '/aset'
     | '/lapangan'
     | '/website'
     | '/pengaturan'
@@ -82,6 +84,7 @@ const main: NavItem[] = [
   { to: '/invoice', label: 'Invoice', icon: ReceiptText, permission: 'invoices.view' },
   { to: '/pembelian', label: 'Pembelian', icon: ShoppingCart, permission: 'purchases.view' },
   { to: '/stok', label: 'Stok material', icon: Boxes, permission: 'stock.view' },
+  { to: '/aset', label: 'Aset & alat', icon: Wrench, permission: 'assets.view' },
   { to: '/kas', label: 'Kas & biaya', icon: Wallet, permission: ['cash.view', 'cash.record'] },
 ]
 const masterData: NavItem[] = [
@@ -285,7 +288,8 @@ function NotificationBell() {
                       !n.projectId &&
                       !n.leadId &&
                       !n.kind.startsWith('billing_') &&
-                      n.kind !== 'tax_invoice_due'
+                      n.kind !== 'tax_invoice_due' &&
+                      n.kind !== 'asset_service_due'
                     }
                     onClick={async () => {
                       close()
@@ -293,6 +297,12 @@ function NotificationBell() {
                         await navigate({ to: '/pengaturan/langganan' })
                       else if (n.kind === 'tax_invoice_due')
                         await navigate({ to: '/invoice/faktur-pajak' })
+                      else if (n.kind === 'asset_service_due')
+                        await navigate(
+                          n.assetId
+                            ? { to: '/aset/$id', params: { id: n.assetId } }
+                            : { to: '/aset', search: { servis: true } },
+                        )
                       else if (n.invoiceId)
                         await navigate({ to: '/invoice/$id', params: { id: n.invoiceId } })
                       else if (n.quoteId)
