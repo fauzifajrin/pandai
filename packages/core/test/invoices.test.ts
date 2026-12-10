@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   addDays,
   agingBucket,
+  amountInWords,
   createCustomer,
   createInvoice,
   createInvoiceReminders,
@@ -128,6 +129,18 @@ describe('invoice rules', () => {
       'Dua puluh satu juta lima ratus ribu tujuh ratus lima puluh rupiah',
     )
     expect(terbilang(1_001_000_000)).toBe('Satu miliar satu juta rupiah')
+  })
+
+  it('spells amounts in English for English documents', () => {
+    expect(amountInWords(0)).toBe('Zero rupiah')
+    expect(amountInWords(11)).toBe('Eleven rupiah')
+    expect(amountInWords(115)).toBe('One hundred fifteen rupiah')
+    expect(amountInWords(1000)).toBe('One thousand rupiah')
+    expect(amountInWords('1250000.00')).toBe('One million two hundred fifty thousand rupiah')
+    expect(amountInWords(51_765_960)).toBe(
+      'Fifty-one million seven hundred sixty-five thousand nine hundred sixty rupiah',
+    )
+    expect(amountInWords(1_001_000_000)).toBe('One billion one million rupiah')
   })
 
   it('ages open invoices by days past due', () => {

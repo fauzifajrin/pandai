@@ -289,6 +289,40 @@ export const quoteTextDefaults = {
     'Demikian penawaran harga kami, kami tunggu kabar baik ordernya, terima kasih atas perhatian dan kerjasamanya.',
 }
 
+/** PDF templates: Klasik is the IJT app's layout, Simple the same layout with thin lines. */
+export const documentTemplates = ['klasik', 'simple'] as const
+export type DocumentTemplate = (typeof documentTemplates)[number]
+
+/** Labels on the Simple template; Klasik keeps its own mix. */
+export const documentLanguages = ['en', 'id'] as const
+export type DocumentLanguage = (typeof documentLanguages)[number]
+
+/** The Simple quote's wording in English when the tenant leaves its own blank. */
+export const quoteTextDefaultsEn = {
+  opening: 'Further to your request, we are pleased to submit our quotation as follows:',
+  closing:
+    'We hope this quotation meets your requirements and look forward to your order. Thank you for your attention and cooperation.',
+}
+
+/** The opening and closing a quote prints when the tenant leaves its own blank. */
+export const quoteTextFor = (template: DocumentTemplate, language: DocumentLanguage) =>
+  template === 'simple' && language === 'en' ? quoteTextDefaultsEn : quoteTextDefaults
+
+const hexColor = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Kode warna seperti #111827')
+  .transform((v) => v.toLowerCase())
+
+/** A sample quote or invoice in a template, before the choice is saved. */
+export const documentPreviewQuery = z.object({
+  doc: z.enum(['quote', 'invoice']),
+  template: z.enum(documentTemplates),
+  color: hexColor,
+  language: z.enum(documentLanguages),
+})
+export type DocumentPreviewQuery = z.output<typeof documentPreviewQuery>
+
 export const documentSettingsInput = z
   .object({
     documentCode: z
@@ -328,6 +362,9 @@ export const documentSettingsInput = z
       .union([z.literal(''), z.enum(constructionQualifications)])
       .nullish()
       .transform((v) => v || null),
+    documentTemplate: z.enum(documentTemplates).default('klasik'),
+    documentColor: hexColor.default('#111827'),
+    documentLanguage: z.enum(documentLanguages).default('en'),
   })
   .superRefine((s, ctx) => {
     const formats = [

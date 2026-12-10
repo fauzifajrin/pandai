@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm'
 import {
   boolean,
+  check,
   date,
   foreignKey,
   integer,
@@ -37,6 +39,12 @@ export const constructionQualification = pgEnum('construction_qualification', [
   'medium_large',
   'uncertified',
 ])
+
+/** PDF template for quotes and invoices. */
+export const documentTemplate = pgEnum('document_template', ['klasik', 'simple'])
+
+/** Labels printed on the Simple template. */
+export const documentLanguage = pgEnum('document_language', ['en', 'id'])
 
 const blank = (name: string) => text(name).notNull().default('')
 
@@ -101,6 +109,12 @@ export const tenantSettings = pgTable(
     purchaseNumberReset: numberReset('purchase_number_reset').notNull().default('monthly'),
     /** Default terms printed on a new PO; blank uses the template's wording. */
     purchaseTerms: blank('purchase_terms'),
+    /** The PDF template for quotes and invoices; Klasik is the IJT app's layout. */
+    documentTemplate: documentTemplate('document_template').notNull().default('klasik'),
+    /** Accent colour of the Simple template: the rule under the letterhead and the title. */
+    documentColor: text('document_color').notNull().default('#111827'),
+    /** Labels of the Simple template. */
+    documentLanguage: documentLanguage('document_language').notNull().default('en'),
     /** Null until the tenant fills it in; then PPh 4(2) withholding gets a suggested rate. */
     constructionQualification: constructionQualification('construction_qualification'),
     taxMode: taxMode('tax_mode').notNull().default('ppn_dpp_nilai_lain'),
@@ -138,6 +152,7 @@ export const tenantSettings = pgTable(
       columns: [t.tenantId, t.stampFileId],
       foreignColumns: [files.tenantId, files.id],
     }),
+    check('tenant_settings_document_color', sql`${t.documentColor} ~ '^#[0-9a-f]{6}$'`),
     tenantIsolation('tenant_settings'),
   ],
 )

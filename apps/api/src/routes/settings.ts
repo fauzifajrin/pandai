@@ -1,5 +1,6 @@
 import {
   companyProfileInput,
+  documentPreviewQuery,
   documentSettingsInput,
   getSettings,
   updateCompanyProfile,
@@ -8,12 +9,17 @@ import {
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { allowed, requirePermission, requireTenant } from '../middleware/tenant'
+import { documentPreviewFile, pdfResponse } from '../pdf'
 import type { AppEnv } from '../types'
 
 export const settings = new Hono<AppEnv>()
   .use(requireTenant)
   .get('/', async (c) =>
     c.json({ ...(await getSettings(c.var.tx)), canEdit: allowed(c, 'settings.edit') }),
+  )
+  // A sample quote or invoice in a template, for choosing one in Pengaturan → Dokumen.
+  .get('/document-preview', zValidator('query', documentPreviewQuery), async (c) =>
+    pdfResponse(await documentPreviewFile(c.var.tx, c.req.valid('query'))),
   )
   .put(
     '/company',

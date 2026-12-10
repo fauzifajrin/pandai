@@ -162,6 +162,9 @@ export async function getSettings(tx: Tx) {
     purchaseNextNumber: purchaseLastNumbers[s.purchaseNumberReset] + 1,
     purchaseTerms: s.purchaseTerms,
     constructionQualification: s.constructionQualification,
+    documentTemplate: s.documentTemplate,
+    documentColor: s.documentColor,
+    documentLanguage: s.documentLanguage,
   }
   return {
     company,
@@ -201,6 +204,9 @@ export async function documentProfile(tx: Tx) {
     documentCity: s.documentCity,
     quoteOpening: s.quoteOpening,
     quoteClosing: s.quoteClosing,
+    template: s.documentTemplate,
+    color: s.documentColor,
+    language: s.documentLanguage,
     logoFileId: s.logoFileId,
     signatureFileId: s.signatureFileId,
     stampFileId: s.stampFileId,

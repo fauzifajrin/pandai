@@ -190,6 +190,76 @@ export function terbilang(value: Decimal.Value) {
   return `${words.charAt(0).toUpperCase()}${words.slice(1)} rupiah`
 }
 
+const enOnes = [
+  '',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+]
+const enTens = [
+  '',
+  '',
+  'twenty',
+  'thirty',
+  'forty',
+  'fifty',
+  'sixty',
+  'seventy',
+  'eighty',
+  'ninety',
+]
+const enScales = ['', 'thousand', 'million', 'billion', 'trillion']
+
+function enBelow1000(n: number): string {
+  if (n < 20) return enOnes[n] ?? ''
+  if (n < 100) {
+    const rest = n % 10
+    return `${enTens[Math.floor(n / 10)]}${rest ? `-${enOnes[rest]}` : ''}`
+  }
+  const rest = n % 100
+  const head = `${enOnes[Math.floor(n / 100)]} hundred`
+  return rest ? `${head} ${enBelow1000(rest)}` : head
+}
+
+/**
+ * Amount in English words, for documents in English: 1250000 → "One million
+ * two hundred fifty thousand rupiah". Whole rupiah; sen are rounded.
+ */
+export function amountInWords(value: Decimal.Value) {
+  let n = new D(value).abs().toDecimalPlaces(0)
+  if (n.isZero()) return 'Zero rupiah'
+  const groups: number[] = []
+  while (n.gt(0)) {
+    groups.push(n.mod(1000).toNumber())
+    n = n.dividedToIntegerBy(1000)
+  }
+  if (groups.length > enScales.length) throw new Error('amountInWords: amount too large')
+  const words = groups
+    .map((group, i) =>
+      group === 0 ? '' : [enBelow1000(group), enScales[i]].filter(Boolean).join(' '),
+    )
+    .reverse()
+    .filter(Boolean)
+    .join(' ')
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)} rupiah`
+}
+
 // ── WhatsApp ──
 
 /** "0812-3456-789" → "62812345678" for wa.me links, or null when it isn't a phone number. */
