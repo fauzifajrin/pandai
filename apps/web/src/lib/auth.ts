@@ -1,10 +1,11 @@
 import { ac, authRoles } from '@fabrikasi/core/auth-access'
-import { organizationClient } from 'better-auth/client/plugins'
+import { organizationClient, twoFactorClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 
 export const authClient = createAuthClient({
   basePath: '/api/auth',
-  plugins: [organizationClient({ ac, roles: authRoles })],
+  // The login page handles the second step itself (no redirect to a separate page).
+  plugins: [organizationClient({ ac, roles: authRoles }), twoFactorClient()],
 })
 
 const messages: Record<string, string> = {
@@ -27,6 +28,15 @@ const messages: Record<string, string> = {
   YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER: 'Usaha harus punya minimal satu pemilik.',
   YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER: 'Usaha harus punya minimal satu pemilik.',
   YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION: 'Kamu tidak bisa membatalkan undangan ini.',
+  INVALID_CODE: 'Kode salah. Pakai kode terbaru dari aplikasi; pastikan jam di HP sudah benar.',
+  INVALID_BACKUP_CODE: 'Kode cadangan salah atau sudah pernah dipakai.',
+  INVALID_TWO_FACTOR_COOKIE: 'Waktu verifikasi habis. Masuk lagi dengan password.',
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Terlalu banyak percobaan. Masuk lagi dengan password.',
+  ACCOUNT_TEMPORARILY_LOCKED:
+    'Terlalu banyak kode salah, akun dikunci sementara. Coba lagi 15 menit lagi.',
+  TOTP_ALREADY_ENABLED: 'Verifikasi dua langkah sudah aktif.',
+  TWO_FACTOR_NOT_ENABLED: 'Verifikasi dua langkah belum aktif.',
+  SESSION_NOT_FRESH: 'Demi keamanan, keluar lalu masuk lagi sebelum mengubah ini.',
 }
 
 export function authErrorMessage(error: { code?: string; message?: string } | null | undefined) {

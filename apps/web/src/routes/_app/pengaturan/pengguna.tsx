@@ -195,6 +195,12 @@ function TeamPage() {
                   <div className="truncate text-sm font-medium">
                     {m.name}
                     {isMe ? <span className="font-normal text-faint"> (kamu)</span> : null}
+                    {m.twoFactor ? (
+                      <Badge tone="ok" className="ml-2 gap-1 align-[1px]">
+                        <ShieldCheck className="size-3" aria-hidden="true" />
+                        2FA
+                      </Badge>
+                    ) : null}
                   </div>
                   <div className="truncate text-[13px] text-muted-foreground">
                     {m.email} · sejak {formatTimestampDate(m.joinedAt)}

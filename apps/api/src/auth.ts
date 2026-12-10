@@ -12,6 +12,7 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError } from 'better-auth/api'
 import { organization } from 'better-auth/plugins/organization'
+import { twoFactor } from 'better-auth/plugins/two-factor'
 import { db } from './db'
 import { env, googleEnabled } from './env'
 import { authRequest } from './request-context'
@@ -35,6 +36,12 @@ export const auth = betterAuth({
   account: { accountLinking: { enabled: true, trustedProviders: ['google'] } },
   // An organization is a tenant (one CV / workshop). A user can belong to several.
   plugins: [
+    // Optional per user (PRD: 2FA for owners): a code from an authenticator app after the
+    // password, with one-time backup codes. Google sign-in relies on the Google account's own.
+    twoFactor({
+      issuer: 'Fabrikasi',
+      backupCodeOptions: { amount: 10, length: 10 },
+    }),
     organization({
       // App permissions per role live in @fabrikasi/core/permissions; these only
       // let Better Auth accept the custom roles when inviting or changing a member.

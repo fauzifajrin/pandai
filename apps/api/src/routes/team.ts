@@ -30,6 +30,7 @@ export const team = new Hono<AppEnv>()
         joinedAt: member.createdAt,
         name: user.name,
         email: user.email,
+        twoFactor: user.twoFactorEnabled,
       })
       .from(member)
       .innerJoin(user, eq(user.id, member.userId))

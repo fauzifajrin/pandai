@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { type FormEvent, useState } from 'react'
 import { Field } from '@/components/form-field'
 import { PageHeader } from '@/components/page-header'
+import { TwoFactorCard } from '@/components/two-factor-card'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -98,6 +99,7 @@ function AccountPage() {
           </div>
         </form>
       </Card>
+      <TwoFactorCard />
     </div>
   )
 }
