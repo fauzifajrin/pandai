@@ -353,75 +353,93 @@ export function simpleReceiptPdf(receipt: ReceiptPdf, brand: Brand) {
   let x = rLeft
   if (brand.logo) {
     drawImage(doc, brand.logo, { x: rLeft, y: 28, w: 52, h: 40 })
-    x = rLeft + 62
+    x = rLeft + 64
   }
-  // The title and number take the right side.
-  const headWidth = rRight - 150 - x
-  let y = 40
-  font(doc, 12, 'bold')
+  const headWidth = rRight - 160 - x
+  let y = 41
+  font(doc, 12.5, 'bold')
   doc.text(wrap(doc, brand.name, headWidth)[0] ?? '', x, y)
-  font(doc, 7, 'normal', muted)
+  font(doc, 7.5, 'normal', muted)
   const online = [brand.email, brand.website, brand.contact ? `${t.contact} ${brand.contact}` : '']
   const contactLines = [
     ...(brand.address ? wrap(doc, oneLine(brand.address), headWidth).slice(0, 2) : []),
     ...joinLines(doc, online, headWidth).slice(0, 2),
   ]
+  y += 2
   for (const line of contactLines) {
-    y += 9.5
+    y += 10
     doc.text(line, x, y)
   }
 
-  font(doc, 18, 'bold', accent.title)
-  doc.text(d.receiptTitle, rRight, 46, { align: 'right' })
+  font(doc, 20, 'bold', accent.title)
+  doc.text(d.receiptTitle, rRight, 47, { align: 'right' })
   font(doc, 9, 'bold')
-  doc.text(receipt.number, rRight, 62, { align: 'right' })
+  doc.text(receipt.number, rRight, 63, { align: 'right' })
   const numberWidth = doc.getTextWidth(receipt.number)
   font(doc, 8, 'normal', muted)
-  doc.text(t.number, rRight - numberWidth - 4, 62, { align: 'right' })
+  doc.text(t.number, rRight - numberWidth - 4, 63, { align: 'right' })
 
-  y = Math.max(y + 12, 78)
+  y = Math.max(y + 12, 80)
   stroke(doc, accent.rule)
   doc.setLineWidth(1.5)
   doc.line(rLeft, y, rRight, y)
 
-  // The three lines of a kwitansi, each over a thin line.
-  const valueX = rLeft + 112
-  const valueWidth = rRight - valueX
-  y += 8
-  const field = (
-    label: string,
-    lines: string[],
-    style: 'normal' | 'bold' | 'italic',
-    size: number,
-  ) => {
-    y += 22
-    font(doc, 8, 'normal', muted)
-    doc.text(label, rLeft, y)
-    font(doc, size, style)
-    doc.text(lines, valueX, y, { lineHeightFactor: 1.3 })
-    y += (lines.length - 1) * size * 1.3 + 11
-    stroke(doc, gridLine)
-    doc.setLineWidth(0.5)
-    doc.line(rLeft, y, rRight, y)
-  }
-  font(doc, 11, 'bold')
-  field(d.receivedFrom, wrap(doc, receipt.receivedFrom, valueWidth).slice(0, 2), 'bold', 11)
-  font(doc, 9.5, 'italic')
-  field(d.inWords, wrap(doc, d.receiptWords(receipt), valueWidth).slice(0, 3), 'italic', 9.5)
-  font(doc, 9.5)
-  field(d.forPayment, wrap(doc, receipt.purpose, valueWidth).slice(0, 3), 'normal', 9.5)
-
-  // The amount, the bank account and the signature along the bottom.
-  const bottom = a5.height - 32 - 112
-  fill(doc, headFill)
-  doc.rect(rLeft, bottom, 200, 42, 'F')
-  fill(doc, accent.rule)
-  doc.rect(rLeft, bottom, 3, 42, 'F')
+  // Who paid and what for, a label over each value.
+  const fieldWidth = rRight - rLeft
+  y += 26
   font(doc, 7.5, 'normal', muted)
-  doc.text(d.amount, rLeft + 12, bottom + 13)
-  font(doc, 15, 'bold')
-  doc.text(`Rp ${moneyDot(receipt.amount)}`, rLeft + 12, bottom + 32)
+  doc.text(d.receivedFrom, rLeft, y)
+  font(doc, 14, 'bold')
+  const payer = wrap(doc, receipt.receivedFrom, fieldWidth).slice(0, 2)
+  doc.text(payer, rLeft, y + 16, { lineHeightFactor: 1.2 })
+  y += 16 + (payer.length - 1) * 16.8 + 24
+  font(doc, 7.5, 'normal', muted)
+  doc.text(d.forPayment, rLeft, y)
+  font(doc, 10)
+  const purpose = wrap(doc, receipt.purpose, fieldWidth).slice(0, 3)
+  doc.text(purpose, rLeft, y + 14, { lineHeightFactor: 1.35 })
+  const fieldsEnd = y + 14 + (purpose.length - 1) * 13.5 + 4
 
+  // The signature block sits on the bottom margin; the amount panel takes the
+  // middle of the space left between it and the fields. When long text leaves
+  // too little room, the gaps close up and the signature gets smaller.
+  const pageBottom = a5.height - 28
+  const footerText = 12 + 4 + 6 + 11 + 11
+  const anchored = pageBottom - footerText - 50
+
+  // The amount and the amount in words, side by side in one filled panel. The
+  // amount cell grows with the figure, and the figure shrinks past a limit.
+  const amountText = `Rp ${moneyDot(receipt.amount)}`
+  let amountSize = 19
+  font(doc, amountSize, 'bold')
+  const amountWidth = Math.min(250, Math.max(184, doc.getTextWidth(amountText) + 30))
+  while (doc.getTextWidth(amountText) > amountWidth - 30 && amountSize > 12) {
+    amountSize -= 1
+    font(doc, amountSize, 'bold')
+  }
+  const wordsX = rLeft + amountWidth + 14
+  const wordsWidth = rRight - 14 - wordsX
+  font(doc, 9.5, 'italic')
+  const words = wrap(doc, d.receiptWords(receipt), wordsWidth).slice(0, 3)
+  const panelH = Math.max(60, 32 + (words.length - 1) * 12.5 + 16)
+  const free = anchored - 12 - fieldsEnd - panelH
+  const panelTop = fieldsEnd + Math.max(12, free / 2)
+  fill(doc, headFill)
+  stroke(doc, gridLine)
+  doc.setLineWidth(0.5)
+  doc.rect(rLeft, panelTop, rRight - rLeft, panelH, 'FD')
+  doc.line(rLeft + amountWidth, panelTop, rLeft + amountWidth, panelTop + panelH)
+  font(doc, 7.5, 'normal', muted)
+  doc.text(d.amount, rLeft + 14, panelTop + 18)
+  doc.text(d.inWords, wordsX, panelTop + 18)
+  font(doc, amountSize, 'bold')
+  doc.text(amountText, rLeft + 14, panelTop + 18 + 23)
+  font(doc, 9.5, 'italic')
+  doc.text(words, wordsX, panelTop + 32, { lineHeightFactor: 1.32 })
+
+  // The bank account on the left and the signature on the right.
+  const footerTop = Math.max(anchored, panelTop + panelH + 18)
+  const signH = Math.min(50, Math.max(32, pageBottom - footerTop - footerText))
   const rows = bankRows(brand, {
     bank: t.bank,
     branch: t.branch,
@@ -429,31 +447,33 @@ export function simpleReceiptPdf(receipt: ReceiptPdf, brand: Brand) {
     name: t.accountName,
   })
   if (rows.length > 0) {
-    let bankY = bottom + 58
-    font(doc, 7.5, 'bold')
+    let bankY = footerTop
+    font(doc, 8, 'bold')
     doc.text(d.receiptBank, rLeft, bankY)
+    bankY += 3
     for (const [label, value] of rows) {
-      bankY += 10.5
-      font(doc, 7.5, 'normal', muted)
+      bankY += 11.5
+      font(doc, 8, 'normal', muted)
       doc.text(label, rLeft, bankY)
-      font(doc, 7.5, label === t.accountNumber ? 'bold' : 'normal')
-      doc.text(value, rLeft + 64, bankY)
+      font(doc, 8, label === t.accountNumber ? 'bold' : 'normal')
+      doc.text(value, rLeft + 70, bankY)
     }
   }
 
-  const signX = rRight - 80
-  let signY = bottom + 8
+  const signX = rRight - 84
+  let signY = footerTop
   font(doc, 8.5)
   doc.text([brand.documentCity, t.date(receipt.date)].filter(Boolean).join(', '), signX, signY, {
     align: 'center',
   })
   signY += 12
   doc.text(t.regards, signX, signY, { align: 'center' })
-  drawSignature(doc, brand, signX, signY + 4, { w: 84, h: 56 })
-  signY += 74
+  drawSignature(doc, brand, signX, signY + 4, { w: 76, h: signH })
+  signY += 4 + signH + 6
   stroke(doc, gridLine)
   doc.setLineWidth(0.5)
-  doc.line(signX - 62, signY - 11, signX + 62, signY - 11)
+  doc.line(signX - 62, signY, signX + 62, signY)
+  signY += 11
   if (brand.signerName) {
     font(doc, 8.5, 'bold')
     doc.text(brand.signerName, signX, signY, { align: 'center' })
