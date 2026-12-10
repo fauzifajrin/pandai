@@ -1,13 +1,24 @@
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
+import type { Context } from 'hono'
 import { app } from './app'
 import { db } from './db'
 import { env } from './env'
 
 if (env.NODE_ENV === 'production') {
   // One container: the API also serves the built SPA, with index.html as fallback.
-  app.use('/*', serveStatic({ root: env.WEB_DIST }))
-  app.get('*', serveStatic({ root: env.WEB_DIST, path: 'index.html' }))
+  // Hashed build files never change. Everything else (index.html, sw.js, the manifest) is
+  // re-checked every time, or Cloudflare and browsers keep serving the previous release
+  // after a deploy and installed apps miss new screens.
+  const cache = (path: string) =>
+    /\/assets\/[^/]+-[\w-]{8,}\.\w+$/.test(path)
+      ? 'public, max-age=31536000, immutable'
+      : 'no-cache'
+  const onFound = (path: string, c: Context) => {
+    c.header('cache-control', cache(path))
+  }
+  app.use('/*', serveStatic({ root: env.WEB_DIST, onFound }))
+  app.get('*', serveStatic({ root: env.WEB_DIST, path: 'index.html', onFound }))
 }
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
