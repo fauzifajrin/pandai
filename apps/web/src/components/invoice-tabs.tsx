@@ -10,6 +10,9 @@ export function InvoiceTabs() {
       <Link to="/invoice/aging" className={tabLink}>
         Umur piutang
       </Link>
+      <Link to="/invoice/faktur-pajak" className={tabLink}>
+        Faktur pajak
+      </Link>
     </TabNav>
   )
 }

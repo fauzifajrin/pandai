@@ -23,6 +23,7 @@ import {
   type AddonKey,
   type BillingCycle,
   checkoutTerms,
+  featurePlans,
   normalizeAddons,
   type PlanFeature,
   type PlanKey,
@@ -185,7 +186,7 @@ export async function planIncludes(tx: Tx, feature: PlanFeature) {
 
 export function featureMissing(plan: PlanKey, feature: PlanFeature) {
   if (plans[plan].features.includes(feature)) return null
-  return `${planFeatureLabel[feature]} ada di paket Pro dan Bisnis. ${upgradeHint}`
+  return `${planFeatureLabel[feature]} ada di paket ${featurePlans(feature)}. ${upgradeHint}`
 }
 
 const invoiceColumns = {

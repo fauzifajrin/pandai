@@ -9,12 +9,13 @@ export const billingCycles = ['monthly', 'yearly'] as const
 export type BillingCycle = (typeof billingCycles)[number]
 
 /** Modules a plan may leave out. Everything else is in every plan. */
-export const planFeatures = ['handovers', 'projectProfit'] as const
+export const planFeatures = ['handovers', 'projectProfit', 'taxExport'] as const
 export type PlanFeature = (typeof planFeatures)[number]
 
 export const planFeatureLabel: Record<PlanFeature, string> = {
   handovers: 'Surat jalan & BAST',
   projectProfit: 'Laba per proyek',
+  taxExport: 'Ekspor faktur pajak ke Coretax',
 }
 
 /** Paid extras on top of any plan, billed per month like the plan. */
@@ -95,10 +96,11 @@ export const plans: Record<PlanKey, Plan> = {
     monthlyPrice: 1_490_000,
     audience: 'Fabrikator 20–50 orang',
     limits: { users: 25, activeProjects: null, storageBytes: 50 * GB },
-    features: ['handovers', 'projectProfit'],
+    features: ['handovers', 'projectProfit', 'taxExport'],
     highlights: [
       '25 pengguna',
       'Semua fitur Pro',
+      'Ekspor faktur pajak ke Coretax',
       'Support prioritas',
       'Onboarding dibantu',
       'Storage 50 GB',
@@ -125,6 +127,13 @@ export const periodPrice = (plan: PlanKey, cycle: BillingCycle, extras: readonly
 
 export const hasFeature = (plan: PlanKey, feature: PlanFeature) =>
   plans[plan].features.includes(feature)
+
+/** "Pro dan Bisnis": the plans that include a feature. */
+export const featurePlans = (feature: PlanFeature) =>
+  planKeys
+    .filter((k) => plans[k].features.includes(feature))
+    .map((k) => plans[k].name)
+    .join(' dan ')
 
 /** Whole days from `from` to `to` (both YYYY-MM-DD); negative when `to` is earlier. */
 export function daysBetween(from: string, to: string) {

@@ -29,6 +29,8 @@ export const notificationKind = pgEnum('notification_kind', [
   'project_issue',
   /** Someone asked for a quote through the company website. */
   'lead_received',
+  /** Last month's invoices with PPN still lack a faktur pajak number before the 20th. */
+  'tax_invoice_due',
 ])
 
 /** Things that happened in a tenant that its members should see, newest first. */

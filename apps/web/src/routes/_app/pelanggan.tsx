@@ -1,3 +1,9 @@
+import {
+  customerTaxIdKindLabel,
+  customerTaxIdKinds,
+  vatCollectorLabel,
+  vatCollectors,
+} from '@fabrikasi/core/coretax'
 import { type CustomerData, type CustomerInput, customerInput } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -11,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { client, ok } from '@/lib/api'
 import { type Customer, customersQuery } from '@/lib/customers'
 import { downloadXlsx } from '@/lib/excel'
@@ -212,7 +219,12 @@ const blank: CustomerInput = {
   address: '',
   npwp: '',
   pkp: false,
+  taxIdKind: 'npwp',
+  nitku: '',
+  vatCollector: null,
 }
+
+const taxIdLabel = { npwp: 'NPWP', nik: 'NIK', passport: 'Nomor paspor', other: 'Nomor identitas' }
 
 function CustomerForm({ customer, onDone }: { customer?: Customer; onDone: () => void }) {
   const queryClient = useQueryClient()
@@ -227,10 +239,14 @@ function CustomerForm({ customer, onDone }: { customer?: Customer; onDone: () =>
           address: customer.address ?? '',
           npwp: customer.npwp ?? '',
           pkp: customer.pkp,
+          taxIdKind: customer.taxIdKind,
+          nitku: customer.nitku ?? '',
+          vatCollector: customer.vatCollector,
         }
       : blank,
   })
   const { errors } = form.formState
+  const taxIdKind = form.watch('taxIdKind') ?? 'npwp'
   const done = async () => {
     await queryClient.invalidateQueries({ queryKey: customersQuery.queryKey })
     onDone()
@@ -301,13 +317,50 @@ function CustomerForm({ customer, onDone }: { customer?: Customer; onDone: () =>
           </span>
         </label>
       </div>
-      <Field id={id('npwp')} label="NPWP" error={errors.npwp?.message}>
+      <Field id={id('tax-id-kind')} label="Identitas di faktur pajak">
+        <Select id={id('tax-id-kind')} {...form.register('taxIdKind')}>
+          {customerTaxIdKinds.map((k) => (
+            <option key={k} value={k}>
+              {customerTaxIdKindLabel[k]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id={id('npwp')} label={taxIdLabel[taxIdKind]} error={errors.npwp?.message}>
         <Input
           id={id('npwp')}
-          inputMode="numeric"
+          inputMode={taxIdKind === 'npwp' || taxIdKind === 'nik' ? 'numeric' : 'text'}
           aria-invalid={!!errors.npwp}
           {...form.register('npwp')}
         />
+      </Field>
+      {taxIdKind === 'npwp' ? (
+        <Field
+          id={id('nitku')}
+          label="NITKU cabang"
+          hint="Kosongkan kalau faktur atas kantor pusat"
+          error={errors.nitku?.message}
+        >
+          <Input
+            id={id('nitku')}
+            inputMode="numeric"
+            aria-invalid={!!errors.nitku}
+            {...form.register('nitku')}
+          />
+        </Field>
+      ) : null}
+      <Field id={id('vat-collector')} label="Pemungut PPN" hint="Menentukan kode transaksi faktur">
+        <Select
+          id={id('vat-collector')}
+          {...form.register('vatCollector', { setValueAs: (v) => v || null })}
+        >
+          <option value="">Bukan pemungut (biasa)</option>
+          {vatCollectors.map((k) => (
+            <option key={k} value={k}>
+              {vatCollectorLabel[k]}
+            </option>
+          ))}
+        </Select>
       </Field>
       {save.error || remove.error ? (
         <p role="alert" className="text-sm text-err sm:col-span-2">

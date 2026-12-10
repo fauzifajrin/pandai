@@ -34,6 +34,7 @@ import { Route as AppEstimasiTemplateRouteImport } from './routes/_app/estimasi/
 import { Route as AppInvoiceIndexRouteImport } from './routes/_app/invoice/index'
 import { Route as AppInvoiceAgingRouteImport } from './routes/_app/invoice/aging'
 import { Route as AppInvoiceBaruRouteImport } from './routes/_app/invoice/baru'
+import { Route as AppInvoiceFakturPajakRouteImport } from './routes/_app/invoice/faktur-pajak'
 import { Route as AppKasIndexRouteImport } from './routes/_app/kas/index'
 import { Route as AppKasIdRouteImport } from './routes/_app/kas/$id'
 import { Route as AppKasAkunRouteImport } from './routes/_app/kas/akun'
@@ -198,6 +199,11 @@ const AppInvoiceAgingRoute = AppInvoiceAgingRouteImport.update({
 const AppInvoiceBaruRoute = AppInvoiceBaruRouteImport.update({
   id: '/invoice/baru',
   path: '/invoice/baru',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInvoiceFakturPajakRoute = AppInvoiceFakturPajakRouteImport.update({
+  id: '/invoice/faktur-pajak',
+  path: '/invoice/faktur-pajak',
   getParentRoute: () => AppRoute,
 } as any)
 const AppKasIndexRoute = AppKasIndexRouteImport.update({
@@ -428,6 +434,7 @@ export interface FileRoutesByFullPath {
   '/estimasi/template': typeof AppEstimasiTemplateRoute
   '/invoice/aging': typeof AppInvoiceAgingRoute
   '/invoice/baru': typeof AppInvoiceBaruRoute
+  '/invoice/faktur-pajak': typeof AppInvoiceFakturPajakRoute
   '/kas/$id': typeof AppKasIdRoute
   '/kas/akun': typeof AppKasAkunRoute
   '/kas/baru': typeof AppKasBaruRoute
@@ -493,6 +500,7 @@ export interface FileRoutesByTo {
   '/estimasi/template': typeof AppEstimasiTemplateRoute
   '/invoice/aging': typeof AppInvoiceAgingRoute
   '/invoice/baru': typeof AppInvoiceBaruRoute
+  '/invoice/faktur-pajak': typeof AppInvoiceFakturPajakRoute
   '/kas/$id': typeof AppKasIdRoute
   '/kas/akun': typeof AppKasAkunRoute
   '/kas/baru': typeof AppKasBaruRoute
@@ -562,6 +570,7 @@ export interface FileRoutesById {
   '/_app/estimasi/template': typeof AppEstimasiTemplateRoute
   '/_app/invoice/aging': typeof AppInvoiceAgingRoute
   '/_app/invoice/baru': typeof AppInvoiceBaruRoute
+  '/_app/invoice/faktur-pajak': typeof AppInvoiceFakturPajakRoute
   '/_app/kas/$id': typeof AppKasIdRoute
   '/_app/kas/akun': typeof AppKasAkunRoute
   '/_app/kas/baru': typeof AppKasBaruRoute
@@ -631,6 +640,7 @@ export interface FileRouteTypes {
     | '/estimasi/template'
     | '/invoice/aging'
     | '/invoice/baru'
+    | '/invoice/faktur-pajak'
     | '/kas/$id'
     | '/kas/akun'
     | '/kas/baru'
@@ -696,6 +706,7 @@ export interface FileRouteTypes {
     | '/estimasi/template'
     | '/invoice/aging'
     | '/invoice/baru'
+    | '/invoice/faktur-pajak'
     | '/kas/$id'
     | '/kas/akun'
     | '/kas/baru'
@@ -764,6 +775,7 @@ export interface FileRouteTypes {
     | '/_app/estimasi/template'
     | '/_app/invoice/aging'
     | '/_app/invoice/baru'
+    | '/_app/invoice/faktur-pajak'
     | '/_app/kas/$id'
     | '/_app/kas/akun'
     | '/_app/kas/baru'
@@ -994,6 +1006,13 @@ declare module '@tanstack/react-router' {
       path: '/invoice/baru'
       fullPath: '/invoice/baru'
       preLoaderRoute: typeof AppInvoiceBaruRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/invoice/faktur-pajak': {
+      id: '/_app/invoice/faktur-pajak'
+      path: '/invoice/faktur-pajak'
+      fullPath: '/invoice/faktur-pajak'
+      preLoaderRoute: typeof AppInvoiceFakturPajakRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/kas/': {
@@ -1334,6 +1353,7 @@ interface AppRouteChildren {
   AppEstimasiTemplateRoute: typeof AppEstimasiTemplateRoute
   AppInvoiceAgingRoute: typeof AppInvoiceAgingRoute
   AppInvoiceBaruRoute: typeof AppInvoiceBaruRoute
+  AppInvoiceFakturPajakRoute: typeof AppInvoiceFakturPajakRoute
   AppKasIdRoute: typeof AppKasIdRoute
   AppKasAkunRoute: typeof AppKasAkunRoute
   AppKasBaruRoute: typeof AppKasBaruRoute
@@ -1390,6 +1410,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEstimasiTemplateRoute: AppEstimasiTemplateRoute,
   AppInvoiceAgingRoute: AppInvoiceAgingRoute,
   AppInvoiceBaruRoute: AppInvoiceBaruRoute,
+  AppInvoiceFakturPajakRoute: AppInvoiceFakturPajakRoute,
   AppKasIdRoute: AppKasIdRoute,
   AppKasAkunRoute: AppKasAkunRoute,
   AppKasBaruRoute: AppKasBaruRoute,

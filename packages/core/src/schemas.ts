@@ -1,6 +1,7 @@
 // Input schemas shared by the API (validation) and the web app (forms).
 // Browser-safe: no database imports.
 import { z } from 'zod'
+import { coretaxItemKinds, customerTaxIdKinds, vatCollectors } from './coretax'
 import {
   costSections,
   jobKinds,
@@ -67,10 +68,25 @@ export const customerInput = z
     address: optionalText(500),
     npwp: optionalText(32),
     pkp: z.boolean().default(false),
+    /** What `npwp` holds, for the buyer on a faktur pajak. */
+    taxIdKind: z.enum(customerTaxIdKinds).default('npwp'),
+    nitku: optionalText(32).refine(
+      (v) => !v || [6, 22].includes(v.replace(/\D/g, '').length),
+      'NITKU harus 6 atau 22 digit',
+    ),
+    vatCollector: z.enum(vatCollectors).nullable().default(null),
   })
   .refine((c) => !c.pkp || !!c.npwp, {
     path: ['npwp'],
     message: 'NPWP wajib untuk pelanggan PKP',
+  })
+  .refine(
+    (c) => !c.npwp || c.taxIdKind !== 'npwp' || [15, 16].includes(c.npwp.replace(/\D/g, '').length),
+    { path: ['npwp'], message: 'NPWP harus 15 atau 16 digit' },
+  )
+  .refine((c) => !c.npwp || c.taxIdKind !== 'nik' || c.npwp.replace(/\D/g, '').length === 16, {
+    path: ['npwp'],
+    message: 'NIK harus 16 digit',
   })
 
 export type CustomerInput = z.input<typeof customerInput>
@@ -583,6 +599,23 @@ export const invoiceStatusInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('cancel'), reason: optionalText(500) }),
 ])
 export type InvoiceStatusChange = z.output<typeof invoiceStatusInput>
+
+/** Masa pajak, e.g. "2026-11". */
+export const taxMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Bulan tidak valid')
+
+/** How the company appears on faktur pajak. */
+export const coretaxSettingsInput = z.object({
+  nitku: blankText(32).refine(
+    (v) => v === '' || [6, 22].includes(v.replace(/\D/g, '').length),
+    'NITKU harus 6 atau 22 digit',
+  ),
+  itemKind: z.enum(coretaxItemKinds),
+})
+export type CoretaxSettings = z.output<typeof coretaxSettingsInput>
+
+export const coretaxExportInput = z.object({
+  ids: z.array(z.uuid()).min(1, 'Pilih invoice').max(1000, 'Paling banyak 1.000 faktur per file'),
+})
 
 /** Nomor faktur pajak from Coretax, typed in after the faktur is approved. */
 export const taxInvoiceInput = z.object({

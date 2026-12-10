@@ -21,6 +21,9 @@ import { tenantId, tenantIsolation, timestamps } from './tenancy'
  */
 export const taxMode = pgEnum('tax_mode', ['none', 'ppn', 'ppn_dpp_nilai_lain'])
 
+/** What the lines of a faktur pajak are: goods (BKP, "A") or services (JKP, "B"). */
+export const coretaxItemKind = pgEnum('coretax_item_kind', ['goods', 'services'])
+
 /** When a running number restarts at 1. `never` matches the IJT numbering. */
 export const numberReset = pgEnum('number_reset', ['never', 'yearly', 'monthly'])
 
@@ -101,6 +104,9 @@ export const tenantSettings = pgTable(
     constructionQualification: constructionQualification('construction_qualification'),
     taxMode: taxMode('tax_mode').notNull().default('ppn_dpp_nilai_lain'),
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('12.00'),
+    /** The seller's NITKU (22 digits) on faktur pajak; blank means the head office (NPWP + 000000). */
+    nitku: blank('nitku'),
+    coretaxItemKind: coretaxItemKind('coretax_item_kind').notNull().default('goods'),
     // Onboarding answers; null until the owner goes through the setup steps.
     /** The work the shop mostly does, for its starter template and sample quote. */
     mainJobKind: jobKind('main_job_kind'),
