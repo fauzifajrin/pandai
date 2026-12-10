@@ -5,7 +5,7 @@ export function Select({ className, ...props }: ComponentProps<'select'>) {
   return (
     <select
       className={cn(
-        'h-9 w-full cursor-pointer rounded-lg border border-input bg-card px-2.5 text-sm text-foreground shadow-btn outline-primary/15 focus-visible:border-primary focus-visible:outline-3 focus-visible:outline-offset-0 aria-invalid:border-err disabled:opacity-50',
+        'select-chevron h-9 w-full cursor-pointer rounded-lg border border-input bg-card pr-8 pl-2.5 text-sm text-foreground shadow-btn outline-primary/15 focus-visible:border-primary focus-visible:outline-3 focus-visible:outline-offset-0 aria-invalid:border-err disabled:opacity-50',
         className,
       )}
       {...props}
