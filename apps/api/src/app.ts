@@ -7,6 +7,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth'
 import { env, googleEnabled } from './env'
 import { authRequest } from './request-context'
+import { accounting } from './routes/accounting'
 import { assets } from './routes/assets'
 import { audit } from './routes/audit'
 import { billing, paymentWebhooks } from './routes/billing'
@@ -64,6 +65,7 @@ const routes = app
   .route('/api/cash', cash)
   .route('/api/invoices', invoices)
   .route('/api/tax-invoices', taxInvoices)
+  .route('/api/accounting', accounting)
   .route('/api/deliveries', deliveries)
   .route('/api/basts', basts)
   .route('/api/materials', materials)
