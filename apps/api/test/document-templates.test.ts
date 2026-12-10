@@ -90,7 +90,144 @@ describe('document templates (FR-PDF-5)', () => {
     expect(pdfTitle(indonesian.bytes)).toMatch(/^PENAWARAN HARGA /)
   })
 
-  it('previews a sample quote and invoice in any template before saving', async () => {
+  it('prints the kwitansi, surat jalan, BAST and PO in the chosen template', async () => {
+    const today = todayIn()
+    const customer = await json<{ id: string }>(
+      call('/api/customers', {
+        method: 'POST',
+        cookie: owner,
+        body: { name: 'PT Baja Prima', address: 'Jl. Pabrik 9, Cikarang' },
+      }),
+      201,
+    )
+    const project = await json<{ id: string; terms: { id: string }[] }>(
+      call('/api/projects', {
+        method: 'POST',
+        cookie: owner,
+        body: {
+          name: 'Mezzanine gudang',
+          customerId: customer.id,
+          contractValue: '10.000.000',
+          taxMode: 'none',
+          terms: [{ label: 'Pelunasan', percent: '100' }],
+        },
+      }),
+      201,
+    )
+
+    type Defaults = { values: Record<string, unknown> }
+    const deliveryDefaults = await json<Defaults>(
+      call(`/api/deliveries/defaults?project=${project.id}`, { cookie: owner }),
+    )
+    const delivery = await json<{ id: string }>(
+      call('/api/deliveries', {
+        method: 'POST',
+        cookie: owner,
+        body: {
+          ...deliveryDefaults.values,
+          items: [{ description: 'Kolom WF 200\nSudah dicat dasar', qty: '4', unit: 'btg' }],
+        },
+      }),
+      201,
+    )
+    const bastDefaults = await json<Defaults>(
+      call(`/api/basts/defaults?project=${project.id}`, { cookie: owner }),
+    )
+    const bast = await json<{ id: string }>(
+      call('/api/basts', {
+        method: 'POST',
+        cookie: owner,
+        body: {
+          ...bastDefaults.values,
+          party1Name: 'Pak Rudi',
+          party2Name: 'Bu Sari',
+          party2Address: 'Jl. Bengkel 2',
+          location: 'Bekasi',
+          progress: '100',
+        },
+      }),
+      201,
+    )
+    const vendor = await json<{ id: string }>(
+      call('/api/vendors', { method: 'POST', cookie: owner, body: { name: 'Toko Besi Jaya' } }),
+      201,
+    )
+    const purchase = await json<{ id: string }>(
+      call('/api/purchases', {
+        method: 'POST',
+        cookie: owner,
+        body: {
+          vendorId: vendor.id,
+          projectId: project.id,
+          issueDate: today,
+          expectedDate: '',
+          taxRate: '11',
+          terms: 'Kirim ke workshop',
+          items: [
+            {
+              description: 'Hollow 40x40',
+              basis: 'kg',
+              qty: '10',
+              unit: 'btg',
+              weightPerUnit: '9,2',
+              unitPrice: '16.500',
+            },
+          ],
+        },
+      }),
+      201,
+    )
+    const invoiceDefaults = await json<Defaults>(
+      call(`/api/invoices/defaults?term=${project.terms[0]?.id}`, { cookie: owner }),
+    )
+    const invoice = await json<{ id: string }>(
+      call('/api/invoices', { method: 'POST', cookie: owner, body: invoiceDefaults.values }),
+      201,
+    )
+    const accounts = await json<{ accounts: { id: string }[] }>(
+      call(`/api/invoices/${invoice.id}/payments/defaults`, { cookie: owner }),
+    )
+    const paid = await json<{ payments: { id: string }[] }>(
+      call(`/api/invoices/${invoice.id}/payments`, {
+        method: 'POST',
+        cookie: owner,
+        body: { date: today, accountId: accounts.accounts[0]?.id, amount: '10.000.000' },
+      }),
+      201,
+    )
+    const receiptUrl = `/api/invoices/${invoice.id}/payments/${paid.payments[0]?.id}/pdf`
+
+    const titles = async () => {
+      const urls = [
+        receiptUrl,
+        `/api/deliveries/${delivery.id}/pdf`,
+        `/api/basts/${bast.id}/pdf`,
+        `/api/purchases/${purchase.id}/pdf`,
+      ]
+      const files = await Promise.all(urls.map((url) => pdf(call(url, { cookie: owner }))))
+      return files.map((file) => pdfTitle(file.bytes)?.replace(/ .*$/, '') ?? null)
+    }
+    const save = async (documents: Record<string, string>) => {
+      const current = await json<Settings>(call('/api/settings', { cookie: owner }))
+      await json(
+        call('/api/settings/documents', {
+          method: 'PUT',
+          cookie: owner,
+          body: { ...current.documents, ...documents },
+        }),
+      )
+    }
+
+    await save({ documentTemplate: 'simple', documentLanguage: 'en' })
+    expect(await titles()).toEqual(['RECEIPT', 'DELIVERY', 'HANDOVER', 'PURCHASE'])
+    await save({ documentLanguage: 'id' })
+    expect(await titles()).toEqual(['KWITANSI', 'SURAT', 'BERITA', 'PURCHASE'])
+    // Klasik is drawn as before, without a document title.
+    await save({ documentTemplate: 'klasik' })
+    expect(await titles()).toEqual([null, null, null, null])
+  })
+
+  it('previews a sample of every document in any template before saving', async () => {
     const quote = await pdf(
       preview(member, { doc: 'quote', template: 'simple', color: '#0f766e', language: 'en' }),
     )
@@ -103,10 +240,30 @@ describe('document templates (FR-PDF-5)', () => {
     expect(invoice.name).toBe('Contoh invoice.pdf')
     expect(pdfTitle(invoice.bytes)).toMatch(/^INVOICE /)
 
-    const klasik = await pdf(
-      preview(member, { doc: 'quote', template: 'klasik', color: '#111827', language: 'en' }),
-    )
-    expect(pdfTitle(klasik.bytes)).toBeNull()
+    const others = [
+      ['receipt', 'Contoh kwitansi.pdf', /^RECEIPT /, /^KWITANSI /],
+      ['delivery', 'Contoh surat jalan.pdf', /^DELIVERY ORDER /, /^SURAT JALAN /],
+      ['bast', 'Contoh BAST.pdf', /^HANDOVER CERTIFICATE /, /^BERITA ACARA SERAH TERIMA /],
+      ['purchase', 'Contoh PO.pdf', /^PURCHASE ORDER /, /^PURCHASE ORDER /],
+    ] as const
+    for (const [doc, name, english, indonesian] of others) {
+      const en = await pdf(
+        preview(member, { doc, template: 'simple', color: '#111827', language: 'en' }),
+      )
+      expect(en.name).toBe(name)
+      expect(pdfTitle(en.bytes)).toMatch(english)
+      const id = await pdf(
+        preview(member, { doc, template: 'simple', color: '#111827', language: 'id' }),
+      )
+      expect(pdfTitle(id.bytes)).toMatch(indonesian)
+    }
+
+    for (const doc of ['quote', 'receipt', 'bast']) {
+      const klasik = await pdf(
+        preview(member, { doc, template: 'klasik', color: '#111827', language: 'en' }),
+      )
+      expect(pdfTitle(klasik.bytes)).toBeNull()
+    }
 
     const bad = await preview(member, {
       doc: 'quote',

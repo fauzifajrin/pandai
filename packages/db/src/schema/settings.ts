@@ -109,7 +109,7 @@ export const tenantSettings = pgTable(
     purchaseNumberReset: numberReset('purchase_number_reset').notNull().default('monthly'),
     /** Default terms printed on a new PO; blank uses the template's wording. */
     purchaseTerms: blank('purchase_terms'),
-    /** The PDF template for quotes and invoices; Klasik is the IJT app's layout. */
+    /** The PDF template for every document; Klasik is the IJT app's layout. */
     documentTemplate: documentTemplate('document_template').notNull().default('klasik'),
     /** Accent colour of the Simple template: the rule under the letterhead and the title. */
     documentColor: text('document_color').notNull().default('#111827'),

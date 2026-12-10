@@ -108,25 +108,25 @@ const labels = {
   },
 } satisfies Record<DocumentLanguage, unknown>
 
-type Labels = (typeof labels)['en']
-type Rgb = [number, number, number]
-type Style = 'normal' | 'bold' | 'italic'
+export type Labels = (typeof labels)['en']
+export type Rgb = [number, number, number]
+type Style = 'normal' | 'bold' | 'italic' | 'bolditalic'
 
-const page = { width: 612, height: 792 }
-const left = 40
-const right = page.width - 40
-const width = right - left
-const half = width / 2
+export const page = { width: 612, height: 792 }
+export const left = 40
+export const right = page.width - 40
+export const width = right - left
+export const half = width / 2
 /** Where content starts on the pages after the first. */
-const continuedTop = 56
+export const continuedTop = 56
 /** Content stays above the page footer. */
-const contentBottom = page.height - 56
+export const contentBottom = page.height - 56
 
-const ink: Rgb = [17, 24, 39]
-const muted: Rgb = [96, 104, 118]
-const hairline: Rgb = [221, 225, 231]
-const gridLine: Rgb = [208, 213, 221]
-const headFill: Rgb = [243, 244, 246]
+export const ink: Rgb = [17, 24, 39]
+export const muted: Rgb = [96, 104, 118]
+export const hairline: Rgb = [221, 225, 231]
+export const gridLine: Rgb = [208, 213, 221]
+export const headFill: Rgb = [243, 244, 246]
 
 // ── Colour ──
 
@@ -145,7 +145,7 @@ function luminance(c: Rgb) {
 }
 
 /** The accent for the rule, and for the title unless it's too light to read on white. */
-function accentColors(hex: string) {
+export function accentColors(hex: string) {
   const rule = /^#[0-9a-f]{6}$/i.test(hex) ? hexToRgb(hex) : ink
   const readable = 1.05 / (luminance(rule) + 0.05) >= 3
   return { rule, title: readable ? rule : ink }
@@ -153,19 +153,19 @@ function accentColors(hex: string) {
 
 // ── Drawing helpers ──
 
-function font(doc: jsPDF, size: number, style: Style = 'normal', color: Rgb = ink) {
+export function font(doc: jsPDF, size: number, style: Style = 'normal', color: Rgb = ink) {
   setFont(doc, size, style)
   doc.setTextColor(color[0], color[1], color[2])
 }
 
-const fill = (doc: jsPDF, c: Rgb) => doc.setFillColor(c[0], c[1], c[2])
-const stroke = (doc: jsPDF, c: Rgb) => doc.setDrawColor(c[0], c[1], c[2])
+export const fill = (doc: jsPDF, c: Rgb) => doc.setFillColor(c[0], c[1], c[2])
+export const stroke = (doc: jsPDF, c: Rgb) => doc.setDrawColor(c[0], c[1], c[2])
 
-const wrap = (doc: jsPDF, text: string, maxWidth: number) =>
+export const wrap = (doc: jsPDF, text: string, maxWidth: number) =>
   doc.splitTextToSize(text, maxWidth) as string[]
 
 /** Starts a new page when a block of `height` doesn't fit below `y`. */
-function room(doc: jsPDF, y: number, height: number) {
+export function room(doc: jsPDF, y: number, height: number) {
   if (y + height <= contentBottom) return y
   doc.addPage('letter', 'portrait')
   return continuedTop
@@ -175,16 +175,16 @@ function room(doc: jsPDF, y: number, height: number) {
  * A block that can be measured before it's drawn: called with `draw: false`
  * it only works out where it would end.
  */
-type Block = (top: number, draw: boolean) => number
+export type Block = (top: number, draw: boolean) => number
 
 /** Blocks side by side, moved to a new page together when they don't fit. */
-function row(doc: jsPDF, y: number, blocks: Block[], gap = 0) {
+export function row(doc: jsPDF, y: number, blocks: Block[], gap = 0) {
   const height = Math.max(...blocks.map((block) => block(0, false)))
   const top = room(doc, y + gap, height)
   return Math.max(...blocks.map((block) => block(top, true)))
 }
 
-function paragraph(doc: jsPDF, text: string, top: number) {
+export function paragraph(doc: jsPDF, text: string, top: number) {
   font(doc, 8.5)
   const lines = wrap(doc, text, width)
   const y = room(doc, top, lines.length * 11.5)
@@ -195,7 +195,7 @@ function paragraph(doc: jsPDF, text: string, top: number) {
 // ── Letterhead and heading ──
 
 /** Logo on the left, name and contact lines beside it, the accent rule below. */
-function letterhead(doc: jsPDF, brand: Brand, t: Labels, rule: Rgb) {
+export function letterhead(doc: jsPDF, brand: Brand, t: Labels, rule: Rgb) {
   let x = left
   if (brand.logo) {
     drawImage(doc, brand.logo, { x: left, y: 34, w: 62, h: 48 })
@@ -232,7 +232,7 @@ function letterhead(doc: jsPDF, brand: Brand, t: Labels, rule: Rgb) {
   return y
 }
 
-interface Recipient {
+export interface Recipient {
   name: string
   address: string | null
   attention: string | null
@@ -242,7 +242,7 @@ interface Recipient {
  * The title, then two columns: number, dates and subject on the left, who it's
  * for on the right.
  */
-function heading(
+export function heading(
   doc: jsPDF,
   t: Labels,
   title: { text: string; color: Rgb },
@@ -293,7 +293,7 @@ function heading(
 // ── Items ──
 
 const descWidth = 252
-const cellPad = { top: 6, right: 6, bottom: 6, left: 6 }
+export const cellPad = { top: 6, right: 6, bottom: 6, left: 6 }
 const columnAlign = ['center', 'left', 'right', 'center', 'right', 'right'] as const
 
 /**
@@ -433,7 +433,7 @@ const totalsWidth = 222
 const totalsLabelWidth = 116
 
 /** Totals in grid cells right under the table, the last one shaded. */
-const totalsBlock =
+export const totalsBlock =
   (doc: jsPDF, { lines, final }: Totals): Block =>
   (top, draw) => {
     const rows = [...lines, final]
@@ -462,7 +462,7 @@ const totalsBlock =
 // ── Bank details, terms, signature, footer ──
 
 /** Bank account, NPWP and SP PKP as label and value. */
-const bankBlock =
+export const bankBlock =
   (doc: jsPDF, brand: Brand, t: Labels, title: string): Block =>
   (top, draw) => {
     const rows: [string, string][] = [
@@ -553,7 +553,7 @@ const signatureBlock =
   }
 
 /** Name and website at the foot of every page, page numbers when there's more than one. */
-function pageFooters(doc: jsPDF, brand: Brand, t: Labels) {
+export function pageFooters(doc: jsPDF, brand: Brand, t: Labels) {
   const count = doc.getNumberOfPages()
   for (let index = 1; index <= count; index++) {
     doc.setPage(index)
