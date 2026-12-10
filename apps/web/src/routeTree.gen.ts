@@ -40,6 +40,7 @@ import { Route as AppInvoiceFakturPajakRouteImport } from './routes/_app/invoice
 import { Route as AppKasIndexRouteImport } from './routes/_app/kas/index'
 import { Route as AppKasIdRouteImport } from './routes/_app/kas/$id'
 import { Route as AppKasAkunRouteImport } from './routes/_app/kas/akun'
+import { Route as AppKasAkuntansiRouteImport } from './routes/_app/kas/akuntansi'
 import { Route as AppKasBaruRouteImport } from './routes/_app/kas/baru'
 import { Route as AppKasImporRouteImport } from './routes/_app/kas/impor'
 import { Route as AppKasKategoriRouteImport } from './routes/_app/kas/kategori'
@@ -231,6 +232,11 @@ const AppKasIdRoute = AppKasIdRouteImport.update({
 const AppKasAkunRoute = AppKasAkunRouteImport.update({
   id: '/kas/akun',
   path: '/kas/akun',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKasAkuntansiRoute = AppKasAkuntansiRouteImport.update({
+  id: '/kas/akuntansi',
+  path: '/kas/akuntansi',
   getParentRoute: () => AppRoute,
 } as any)
 const AppKasBaruRoute = AppKasBaruRouteImport.update({
@@ -450,6 +456,7 @@ export interface FileRoutesByFullPath {
   '/invoice/faktur-pajak': typeof AppInvoiceFakturPajakRoute
   '/kas/$id': typeof AppKasIdRoute
   '/kas/akun': typeof AppKasAkunRoute
+  '/kas/akuntansi': typeof AppKasAkuntansiRoute
   '/kas/baru': typeof AppKasBaruRoute
   '/kas/impor': typeof AppKasImporRoute
   '/kas/kategori': typeof AppKasKategoriRoute
@@ -518,6 +525,7 @@ export interface FileRoutesByTo {
   '/invoice/faktur-pajak': typeof AppInvoiceFakturPajakRoute
   '/kas/$id': typeof AppKasIdRoute
   '/kas/akun': typeof AppKasAkunRoute
+  '/kas/akuntansi': typeof AppKasAkuntansiRoute
   '/kas/baru': typeof AppKasBaruRoute
   '/kas/impor': typeof AppKasImporRoute
   '/kas/kategori': typeof AppKasKategoriRoute
@@ -590,6 +598,7 @@ export interface FileRoutesById {
   '/_app/invoice/faktur-pajak': typeof AppInvoiceFakturPajakRoute
   '/_app/kas/$id': typeof AppKasIdRoute
   '/_app/kas/akun': typeof AppKasAkunRoute
+  '/_app/kas/akuntansi': typeof AppKasAkuntansiRoute
   '/_app/kas/baru': typeof AppKasBaruRoute
   '/_app/kas/impor': typeof AppKasImporRoute
   '/_app/kas/kategori': typeof AppKasKategoriRoute
@@ -662,6 +671,7 @@ export interface FileRouteTypes {
     | '/invoice/faktur-pajak'
     | '/kas/$id'
     | '/kas/akun'
+    | '/kas/akuntansi'
     | '/kas/baru'
     | '/kas/impor'
     | '/kas/kategori'
@@ -730,6 +740,7 @@ export interface FileRouteTypes {
     | '/invoice/faktur-pajak'
     | '/kas/$id'
     | '/kas/akun'
+    | '/kas/akuntansi'
     | '/kas/baru'
     | '/kas/impor'
     | '/kas/kategori'
@@ -801,6 +812,7 @@ export interface FileRouteTypes {
     | '/_app/invoice/faktur-pajak'
     | '/_app/kas/$id'
     | '/_app/kas/akun'
+    | '/_app/kas/akuntansi'
     | '/_app/kas/baru'
     | '/_app/kas/impor'
     | '/_app/kas/kategori'
@@ -1072,6 +1084,13 @@ declare module '@tanstack/react-router' {
       path: '/kas/akun'
       fullPath: '/kas/akun'
       preLoaderRoute: typeof AppKasAkunRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kas/akuntansi': {
+      id: '/_app/kas/akuntansi'
+      path: '/kas/akuntansi'
+      fullPath: '/kas/akuntansi'
+      preLoaderRoute: typeof AppKasAkuntansiRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/kas/baru': {
@@ -1395,6 +1414,7 @@ interface AppRouteChildren {
   AppInvoiceFakturPajakRoute: typeof AppInvoiceFakturPajakRoute
   AppKasIdRoute: typeof AppKasIdRoute
   AppKasAkunRoute: typeof AppKasAkunRoute
+  AppKasAkuntansiRoute: typeof AppKasAkuntansiRoute
   AppKasBaruRoute: typeof AppKasBaruRoute
   AppKasImporRoute: typeof AppKasImporRoute
   AppKasKategoriRoute: typeof AppKasKategoriRoute
@@ -1454,6 +1474,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppInvoiceFakturPajakRoute: AppInvoiceFakturPajakRoute,
   AppKasIdRoute: AppKasIdRoute,
   AppKasAkunRoute: AppKasAkunRoute,
+  AppKasAkuntansiRoute: AppKasAkuntansiRoute,
   AppKasBaruRoute: AppKasBaruRoute,
   AppKasImporRoute: AppKasImporRoute,
   AppKasKategoriRoute: AppKasKategoriRoute,

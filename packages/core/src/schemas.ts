@@ -14,6 +14,7 @@ import {
   rateSections,
 } from './costing'
 import { constructionQualifications, invoiceKinds, withholdingKinds } from './invoicing'
+import { accountCodePattern, ledgerKeys } from './ledger'
 import {
   exceeds,
   isEqual,
@@ -1277,3 +1278,40 @@ export const assetServiceInput = z
   })
 export type AssetServiceInput = z.input<typeof assetServiceInput>
 export type AssetServiceData = z.output<typeof assetServiceInput>
+
+// ── Accounting export ──
+
+/** An account code; empty → null (use the default). */
+const accountCode = z
+  .string()
+  .trim()
+  .max(30, 'Maksimal 30 karakter')
+  .refine((v) => v === '' || accountCodePattern.test(v), 'Hanya huruf, angka, titik dan tanda -')
+  .transform((v) => (v === '' ? null : v))
+  .nullish()
+  .transform((v) => v ?? null)
+
+export const ledgerSetupInput = z.object({
+  fixed: z.partialRecord(z.enum(ledgerKeys), accountCode).default({}),
+  cashAccounts: z
+    .array(z.object({ id: z.uuid(), code: accountCode }))
+    .max(200)
+    .default([]),
+  categories: z
+    .array(z.object({ id: z.uuid(), code: accountCode }))
+    .max(500)
+    .default([]),
+})
+export type LedgerSetupInput = z.input<typeof ledgerSetupInput>
+export type LedgerSetupData = z.output<typeof ledgerSetupInput>
+
+export const accountingQuery = z
+  .object({
+    from: z.iso.date('Tanggal tidak valid'),
+    to: z.iso.date('Tanggal tidak valid'),
+  })
+  .refine((q) => q.from <= q.to, { path: ['to'], message: 'Tanggal akhir sebelum tanggal awal' })
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 400 * 86_400_000, {
+    path: ['to'],
+    message: 'Maksimal satu tahun sekali ekspor',
+  })

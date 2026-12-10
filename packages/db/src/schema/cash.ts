@@ -38,6 +38,8 @@ export const cashAccounts = pgTable(
     accountNumber: text('account_number'),
     /** Balance before the first recorded transaction, e.g. carried over from the old books. */
     openingBalance: money('opening_balance').notNull().default('0'),
+    /** Its account in the tenant's accounting software, for the journal export. */
+    accountCode: text('account_code'),
     position: integer('position').notNull().default(0),
     /** Hidden from pickers; its history stays. */
     archived: boolean('archived').notNull().default(false),
@@ -61,6 +63,8 @@ export const cashCategories = pgTable(
     direction: cashDirection('direction').notNull(),
     name: text('name').notNull(),
     position: integer('position').notNull().default(0),
+    /** The income or expense account it maps to in the tenant's accounting software. */
+    accountCode: text('account_code'),
     archived: boolean('archived').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

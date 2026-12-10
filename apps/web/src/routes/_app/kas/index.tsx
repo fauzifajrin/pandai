@@ -123,7 +123,7 @@ function Ledger() {
           )
         }
       />
-      {canEdit ? <CashTabs /> : null}
+      <CashTabs />
 
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
         <AccountChip

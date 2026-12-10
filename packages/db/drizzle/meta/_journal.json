@@ -211,6 +211,13 @@
       "when": 1796870541429,
       "tag": "0029_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796872457172,
+      "tag": "0030_accounting_export",
+      "breakpoints": true
     }
   ]
 }

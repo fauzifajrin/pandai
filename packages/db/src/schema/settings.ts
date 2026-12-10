@@ -3,6 +3,7 @@ import {
   date,
   foreignKey,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -107,6 +108,11 @@ export const tenantSettings = pgTable(
     /** The seller's NITKU (22 digits) on faktur pajak; blank means the head office (NPWP + 000000). */
     nitku: blank('nitku'),
     coretaxItemKind: coretaxItemKind('coretax_item_kind').notNull().default('goods'),
+    /**
+     * Account codes in the tenant's accounting software for the journal export:
+     * receivable, revenue, PPN keluaran and so on. Missing keys use the defaults.
+     */
+    ledgerCodes: jsonb('ledger_codes').$type<Record<string, string>>().notNull().default({}),
     // Onboarding answers; null until the owner goes through the setup steps.
     /** The work the shop mostly does, for its starter template and sample quote. */
     mainJobKind: jobKind('main_job_kind'),
