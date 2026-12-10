@@ -1,66 +1,201 @@
 // Quotation and invoice, "Simple" template (FR-PDF-5): the Klasik layout (letterhead,
 // numbered grid, totals under the table, bank details and terms, signature) drawn
 // the modern way: thin grey lines, wider margins, one accent colour on the rule
-// under the letterhead and on the title, money as 24.000.000.
+// under the letterhead and on the title, money as 24.000.000. Labels are English
+// or Indonesian; the tenant's own texts are printed as they wrote them.
+import { amountInWords, type DocumentLanguage, quoteTextFor, terbilang } from '@fabrikasi/core'
 import type { jsPDF } from 'jspdf'
 import { autoTable, type CellHookData, type RowInput } from 'jspdf-autotable'
 import {
   type Brand,
   bankRows,
   drawImage,
+  drawSignature,
   FONT,
+  idDate,
   itemText,
   lastTableY,
   listLines,
   moneyDot,
   newDocument,
+  percent,
   qty,
   setFont,
   toBytes,
 } from './common'
-import {
-  type Block,
-  cellPad,
-  columnAlign,
-  contentBottom,
-  continuedTop,
-  descWidth,
-  fill,
-  font,
-  hairline,
-  ink,
-  invoiceTotals,
-  type Labels,
-  labels,
-  left,
-  type ModernInvoicePdf,
-  type ModernOptions,
-  muted,
-  type Palette,
-  page,
-  palette,
-  paragraph,
-  type Rgb,
-  right,
-  row,
-  signatureBlock,
-  stroke,
-  subjectOf,
-  type Totals,
-  totalLines,
-  width,
-  wrap,
-} from './modern'
+import type { InvoicePdf } from './invoice'
 import { cleanAddress, oneLine, type PdfLine, type PdfTotals, type QuotePdf } from './quote'
 
-export type SimpleOptions = Omit<ModernOptions, 'look'>
+const enDate = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
 
+const labels = {
+  en: {
+    date: (date: string) => enDate.format(new Date(`${date}T00:00:00Z`)),
+    words: amountInWords,
+    contact: 'Contact:',
+    quoteTitle: 'QUOTATION',
+    invoiceTitle: 'INVOICE',
+    number: 'No.',
+    issued: 'Date',
+    validUntil: 'Valid until',
+    dueDate: 'Due date',
+    notes: 'Notes',
+    subject: 'Subject',
+    to: 'To',
+    salutation: 'Dear Sir/Madam,',
+    head: ['No', 'Description', 'Qty', 'Unit', 'Unit price', 'Amount'],
+    gross: 'Gross amount',
+    discount: 'Discount',
+    subtotal: 'Subtotal',
+    taxBase: 'Tax base (DPP)',
+    tax: 'VAT',
+    total: 'Total',
+    totalDue: 'Total due',
+    amountDue: 'Amount due',
+    retention: 'Retention',
+    inWords: 'Amount in words',
+    terms: 'Terms & conditions',
+    payment: 'Payment',
+    quoteBank: 'Payment details',
+    invoiceBank: 'Please transfer to',
+    bank: 'Bank',
+    branch: 'Branch',
+    accountNumber: 'Account no.',
+    accountName: 'Account name',
+    regards: 'Sincerely,',
+    page: (index: number, count: number) => `Page ${index} of ${count}`,
+  },
+  id: {
+    date: idDate,
+    words: terbilang,
+    contact: 'CP.',
+    quoteTitle: 'PENAWARAN HARGA',
+    invoiceTitle: 'INVOICE',
+    number: 'No.',
+    issued: 'Tanggal',
+    validUntil: 'Berlaku sampai',
+    dueDate: 'Jatuh tempo',
+    notes: 'Catatan',
+    subject: 'Perihal',
+    to: 'Kepada Yth.',
+    salutation: 'Dengan hormat,',
+    head: ['No', 'Uraian', 'Vol', 'Sat', 'Harga satuan', 'Jumlah'],
+    gross: 'Jumlah',
+    discount: 'Diskon',
+    subtotal: 'Subtotal',
+    taxBase: 'DPP Nilai Lain',
+    tax: 'PPN',
+    total: 'Total',
+    totalDue: 'Total tagihan',
+    amountDue: 'Jumlah tagihan',
+    retention: 'Retensi',
+    inWords: 'Terbilang',
+    terms: 'Syarat & ketentuan',
+    payment: 'Pembayaran',
+    quoteBank: 'Informasi pembayaran',
+    invoiceBank: 'Pembayaran ditransfer ke',
+    bank: 'Bank',
+    branch: 'Cabang',
+    accountNumber: 'No. rekening',
+    accountName: 'Atas nama',
+    regards: 'Hormat kami,',
+    page: (index: number, count: number) => `Halaman ${index} dari ${count}`,
+  },
+} satisfies Record<DocumentLanguage, unknown>
+
+type Labels = (typeof labels)['en']
+type Rgb = [number, number, number]
+type Style = 'normal' | 'bold' | 'italic'
+
+const page = { width: 612, height: 792 }
+const left = 40
+const right = page.width - 40
+const width = right - left
+const half = width / 2
+/** Where content starts on the pages after the first. */
+const continuedTop = 56
+/** Content stays above the page footer. */
+const contentBottom = page.height - 56
+
+const ink: Rgb = [17, 24, 39]
+const muted: Rgb = [96, 104, 118]
+const hairline: Rgb = [221, 225, 231]
 const gridLine: Rgb = [208, 213, 221]
 const headFill: Rgb = [243, 244, 246]
-const half = width / 2
 
-/** Logo on the left, name and contact lines beside it, an accent rule below. */
-function letterhead(doc: jsPDF, brand: Brand, pal: Palette, t: Labels) {
+// ── Colour ──
+
+function hexToRgb(hex: string): Rgb {
+  const n = Number.parseInt(hex.replace('#', ''), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+/** WCAG relative luminance. */
+function luminance(c: Rgb) {
+  const [r = 0, g = 0, b = 0] = c.map((v) => {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The accent for the rule, and for the title unless it's too light to read on white. */
+function accentColors(hex: string) {
+  const rule = /^#[0-9a-f]{6}$/i.test(hex) ? hexToRgb(hex) : ink
+  const readable = 1.05 / (luminance(rule) + 0.05) >= 3
+  return { rule, title: readable ? rule : ink }
+}
+
+// ── Drawing helpers ──
+
+function font(doc: jsPDF, size: number, style: Style = 'normal', color: Rgb = ink) {
+  setFont(doc, size, style)
+  doc.setTextColor(color[0], color[1], color[2])
+}
+
+const fill = (doc: jsPDF, c: Rgb) => doc.setFillColor(c[0], c[1], c[2])
+const stroke = (doc: jsPDF, c: Rgb) => doc.setDrawColor(c[0], c[1], c[2])
+
+const wrap = (doc: jsPDF, text: string, maxWidth: number) =>
+  doc.splitTextToSize(text, maxWidth) as string[]
+
+/** Starts a new page when a block of `height` doesn't fit below `y`. */
+function room(doc: jsPDF, y: number, height: number) {
+  if (y + height <= contentBottom) return y
+  doc.addPage('letter', 'portrait')
+  return continuedTop
+}
+
+/**
+ * A block that can be measured before it's drawn: called with `draw: false`
+ * it only works out where it would end.
+ */
+type Block = (top: number, draw: boolean) => number
+
+/** Blocks side by side, moved to a new page together when they don't fit. */
+function row(doc: jsPDF, y: number, blocks: Block[], gap = 0) {
+  const height = Math.max(...blocks.map((block) => block(0, false)))
+  const top = room(doc, y + gap, height)
+  return Math.max(...blocks.map((block) => block(top, true)))
+}
+
+function paragraph(doc: jsPDF, text: string, top: number) {
+  font(doc, 8.5)
+  const lines = wrap(doc, text, width)
+  const y = room(doc, top, lines.length * 11.5)
+  doc.text(lines, left, y, { lineHeightFactor: 1.35 })
+  return y + (lines.length - 1) * 11.5
+}
+
+// ── Letterhead and heading ──
+
+/** Logo on the left, name and contact lines beside it, the accent rule below. */
+function letterhead(doc: jsPDF, brand: Brand, t: Labels, rule: Rgb) {
   let x = left
   if (brand.logo) {
     drawImage(doc, brand.logo, { x: left, y: 34, w: 62, h: 48 })
@@ -83,7 +218,7 @@ function letterhead(doc: jsPDF, brand: Brand, pal: Palette, t: Labels) {
   ].filter(Boolean)
   const lines = [
     ...(brand.address ? wrap(doc, oneLine(brand.address), maxWidth) : []),
-    ...wrap(doc, online.join('   ·   '), maxWidth),
+    ...(online.length > 0 ? wrap(doc, online.join('   ·   '), maxWidth) : []),
   ]
   y += 4
   for (const line of lines) {
@@ -91,7 +226,7 @@ function letterhead(doc: jsPDF, brand: Brand, pal: Palette, t: Labels) {
     doc.text(line, x, y)
   }
   y = Math.max(y + 12, 92)
-  stroke(doc, pal.accent)
+  stroke(doc, rule)
   doc.setLineWidth(1.5)
   doc.line(left, y, right, y)
   return y
@@ -109,15 +244,14 @@ interface Recipient {
  */
 function heading(
   doc: jsPDF,
-  pal: Palette,
   t: Labels,
-  title: string,
+  title: { text: string; color: Rgb },
   meta: [string, string][],
   to: Recipient,
   top: number,
 ) {
-  font(doc, 16, 'bold', pal.accentText)
-  doc.text(title, left, top + 30)
+  font(doc, 16, 'bold', title.color)
+  doc.text(title.text, left, top + 30)
 
   const labelWidth = 62
   const valueWidth = half - labelWidth - 16
@@ -156,6 +290,12 @@ function heading(
   return Math.max(leftY - 11.5, rightY)
 }
 
+// ── Items ──
+
+const descWidth = 252
+const cellPad = { top: 6, right: 6, bottom: 6, left: 6 }
+const columnAlign = ['center', 'left', 'right', 'center', 'right', 'right'] as const
+
 /**
  * The items grid. Each description is drawn by hand: its first line bold and
  * the details below it in grey. `wordsRow` adds a full-width row under the items.
@@ -168,6 +308,7 @@ function itemsTable(
   startY: number,
   wordsRow?: string,
 ) {
+  // With a discount, the amount shows unit × qty so each row adds up (as in Klasik).
   const discounted = Number(totals.discount) > 0
   const textWidth = descWidth - cellPad.left - cellPad.right
   const descriptions = items.map((item) => {
@@ -186,13 +327,7 @@ function itemsTable(
     moneyDot(discounted ? Number(item.amount) + Number(item.discount ?? 0) : item.amount),
   ])
   if (wordsRow) {
-    body.push([
-      {
-        content: wordsRow,
-        colSpan: 6,
-        styles: { fontStyle: 'italic', halign: 'left' },
-      },
-    ])
+    body.push([{ content: wordsRow, colSpan: 6, styles: { fontStyle: 'italic', halign: 'left' } }])
   }
 
   autoTable(doc, {
@@ -241,6 +376,7 @@ function itemsTable(
     didDrawCell: (data: CellHookData) => {
       const description = descriptions[data.row.index]
       if (data.section !== 'body' || data.column.index !== 1 || !description) return
+      // Baselines as autoTable places them: the top padding plus 0.85 of the font size.
       const { cell } = data
       const lineHeight = 8 * doc.getLineHeightFactor()
       const x = cell.x + cellPad.left
@@ -258,6 +394,39 @@ function itemsTable(
     },
   })
   return lastTableY(doc, startY)
+}
+
+// ── Totals ──
+
+interface Totals {
+  lines: [string, string][]
+  final: [string, string]
+}
+
+export function totalLines(totals: PdfTotals, t: Labels, finalLabel = t.total): Totals {
+  const lines: [string, string][] = []
+  if (Number(totals.discount) > 0) {
+    lines.push([t.gross, moneyDot(Number(totals.subtotal) + Number(totals.discount))])
+    lines.push([t.discount, `-${moneyDot(totals.discount)}`])
+  }
+  if (totals.taxMode === 'none') return { lines, final: [finalLabel, moneyDot(totals.subtotal)] }
+  lines.push([t.subtotal, moneyDot(totals.subtotal)])
+  if (totals.taxMode === 'ppn_dpp_nilai_lain') lines.push([t.taxBase, moneyDot(totals.taxBase)])
+  lines.push([`${t.tax} ${percent(totals.taxRate)}`, moneyDot(totals.tax)])
+  return { lines, final: [finalLabel, moneyDot(totals.total)] }
+}
+
+/** With retention, the total is a line and what the customer pays now comes last. */
+export function invoiceTotalLines(invoice: InvoicePdf, t: Labels): Totals {
+  if (Number(invoice.retention) <= 0) return totalLines(invoice, t, t.totalDue)
+  const { lines, final } = totalLines(invoice, t)
+  const label = invoice.retentionPercent
+    ? `${t.retention} ${percent(invoice.retentionPercent)}`
+    : t.retention
+  return {
+    lines: [...lines, final, [label, `-${moneyDot(invoice.retention)}`]],
+    final: [t.amountDue, moneyDot(invoice.amountDue)],
+  }
 }
 
 const totalsWidth = 222
@@ -289,6 +458,8 @@ const totalsBlock =
     })
     return top + rows.length * rowHeight
   }
+
+// ── Bank details, terms, signature, footer ──
 
 /** Bank account, NPWP and SP PKP as label and value. */
 const bankBlock =
@@ -355,6 +526,32 @@ const termsBlock =
     return y + 4
   }
 
+/** Place and date, "Sincerely,", the signature, the signer's name and title. */
+const signatureBlock =
+  (doc: jsPDF, brand: Brand, date: string, t: Labels): Block =>
+  (top, draw) => {
+    const centerX = right - 80
+    if (!draw) return top + 111
+    let y = top + 10
+    font(doc, 8.5)
+    const place = [brand.documentCity, t.date(date)].filter(Boolean).join(', ')
+    doc.text(place, centerX, y, { align: 'center' })
+    y += 12
+    doc.text(t.regards, centerX, y, { align: 'center' })
+    drawSignature(doc, brand, centerX, y + 4, { w: 84, h: 56 })
+    y += 74
+    if (brand.signerName) {
+      font(doc, 8.5, 'bold')
+      doc.text(brand.signerName, centerX, y, { align: 'center' })
+    }
+    y += 11
+    if (brand.signerTitle) {
+      font(doc, 7.5, 'normal', muted)
+      doc.text(brand.signerTitle, centerX, y, { align: 'center' })
+    }
+    return y + 4
+  }
+
 /** Name and website at the foot of every page, page numbers when there's more than one. */
 function pageFooters(doc: jsPDF, brand: Brand, t: Labels) {
   const count = doc.getNumberOfPages()
@@ -370,60 +567,73 @@ function pageFooters(doc: jsPDF, brand: Brand, t: Labels) {
   }
 }
 
-export function simpleQuotePdf(quote: QuotePdf, brand: Brand, options: SimpleOptions) {
-  const t = labels[options.language ?? 'en']
-  const pal = palette(options.color)
-  const doc = newDocument('letter', 'portrait')
+/**
+ * Quotes imported from the IJT app without a subject got "PENAWARAN HARGA" as a
+ * placeholder; it would only repeat the title, so the row is left out.
+ */
+export const realSubject = (subject: string) =>
+  subject.trim() && subject.trim().toUpperCase() !== 'PENAWARAN HARGA' ? subject.trim() : null
 
-  let y = letterhead(doc, brand, pal, t)
+// ── Documents ──
+
+export function simpleQuotePdf(quote: QuotePdf, brand: Brand) {
+  const t = labels[brand.language]
+  const accent = accentColors(brand.color)
+  const text = quoteTextFor('simple', brand.language)
+  const subject = realSubject(quote.subject)
+  const doc = newDocument('letter', 'portrait')
+  doc.setProperties({ title: `${t.quoteTitle} ${quote.number}`, creator: 'Fabrikasi' })
+
+  let y = letterhead(doc, brand, t, accent.rule)
   y = heading(
     doc,
-    pal,
     t,
-    t.quoteTitle,
+    { text: t.quoteTitle, color: accent.title },
     [
-      ['No.', quote.number],
+      [t.number, quote.number],
       [t.issued, t.date(quote.issueDate)],
       [t.validUntil, t.date(quote.validUntil)],
-      // A placeholder subject from the IJT import would only repeat the title.
-      ...(subjectOf(quote.subject, t) === t.defaultSubject
-        ? []
-        : ([[t.subject, quote.subject]] as [string, string][])),
+      ...(subject ? ([[t.subject, subject]] as [string, string][]) : []),
     ],
     { ...quote.customer, attention: quote.attention },
     y,
   )
 
   y = paragraph(doc, t.salutation, y + 24)
-  y = paragraph(doc, brand.quoteOpening || t.opening, y + 13)
+  y = paragraph(doc, brand.quoteOpening || text.opening, y + 13)
   y = itemsTable(doc, t, quote.items, quote, y + 10)
   y = row(doc, y, [totalsBlock(doc, totalLines(quote, t))])
 
+  // The validity is in the heading, so the terms start with payment.
   const terms = [
     ...(quote.paymentTerms ? [`${t.payment}: ${quote.paymentTerms}`] : []),
     ...listLines(quote.terms),
   ]
   y = row(doc, y, [bankBlock(doc, brand, t, t.quoteBank), termsBlock(doc, terms, t)], 14)
-  y = paragraph(doc, brand.quoteClosing || t.closing, y + 18)
+  y = paragraph(doc, brand.quoteClosing || text.closing, y + 18)
   row(doc, y, [signatureBlock(doc, brand, quote.issueDate, t)], 6)
 
   pageFooters(doc, brand, t)
   return toBytes(doc)
 }
 
-export function simpleInvoicePdf(invoice: ModernInvoicePdf, brand: Brand, options: SimpleOptions) {
-  const t = labels[options.language ?? 'en']
-  const pal = palette(options.color)
-  const doc = newDocument('letter', 'portrait', { italic: true })
+export interface SimpleInvoicePdf extends InvoicePdf {
+  dueDate?: string | null
+}
 
-  let y = letterhead(doc, brand, pal, t)
+export function simpleInvoicePdf(invoice: SimpleInvoicePdf, brand: Brand) {
+  const t = labels[brand.language]
+  const accent = accentColors(brand.color)
+  const doc = newDocument('letter', 'portrait', { italic: true })
+  doc.setProperties({ title: `${t.invoiceTitle} ${invoice.number}`, creator: 'Fabrikasi' })
+
+  let y = letterhead(doc, brand, t, accent.rule)
   y = heading(
     doc,
-    pal,
     t,
-    t.invoiceTitle,
+    { text: t.invoiceTitle, color: accent.title },
     [
-      ['No.', invoice.number],
+      [t.number, invoice.number],
       [t.issued, t.date(invoice.issueDate)],
       ...(invoice.dueDate ? ([[t.dueDate, t.date(invoice.dueDate)]] as [string, string][]) : []),
       ...(invoice.notes ? ([[t.notes, invoice.notes]] as [string, string][]) : []),
@@ -440,7 +650,7 @@ export function simpleInvoicePdf(invoice: ModernInvoicePdf, brand: Brand, option
     y + 24,
     `${t.inWords}: ${t.words(invoice.amountDue)}`,
   )
-  y = row(doc, y, [totalsBlock(doc, invoiceTotals(invoice, t))])
+  y = row(doc, y, [totalsBlock(doc, invoiceTotalLines(invoice, t))])
   row(
     doc,
     y,
@@ -451,3 +661,5 @@ export function simpleInvoicePdf(invoice: ModernInvoicePdf, brand: Brand, option
   pageFooters(doc, brand, t)
   return toBytes(doc)
 }
+
+export const simpleLabels = labels

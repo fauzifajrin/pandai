@@ -2,6 +2,7 @@
 // code. Coordinates are in points and match the originals exactly, so a tenant
 // migrating from IJT gets the same documents.
 import { readFileSync } from 'node:fs'
+import type { DocumentLanguage, DocumentTemplate } from '@fabrikasi/core'
 import { jsPDF } from 'jspdf'
 
 /** Company details and images printed on every document, from the tenant's settings. */
@@ -25,6 +26,10 @@ export interface Brand {
   documentCity: string
   quoteOpening: string
   quoteClosing: string
+  /** The template for quotes and invoices, and the Simple template's colour and labels. */
+  template: DocumentTemplate
+  color: string
+  language: DocumentLanguage
   logo: PdfImage | null
   signature: PdfImage | null
   stamp: PdfImage | null

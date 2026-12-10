@@ -12,7 +12,7 @@ import {
   type DocumentSettings,
   type DocumentSettingsInput,
   documentSettingsInput,
-  quoteTextDefaults,
+  quoteTextFor,
   taxModes,
 } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -20,6 +20,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { createFileRoute } from '@tanstack/react-router'
 import { useRef } from 'react'
 import { type UseFormReturn, useForm, useWatch } from 'react-hook-form'
+import { DocumentStyleCard } from '@/components/document-style-card'
 import { Field, FormActions } from '@/components/form-field'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
@@ -43,6 +44,11 @@ function DocumentSettingsPage() {
     defaultValues: data.documents,
   })
   const { errors, isDirty } = form.formState
+  const [template = 'klasik', language = 'en'] = useWatch({
+    control: form.control,
+    name: ['documentTemplate', 'documentLanguage'],
+  })
+  const quoteText = quoteTextFor(template, language)
 
   const save = useMutation({
     mutationFn: async (json: DocumentSettings) =>
@@ -60,6 +66,8 @@ function DocumentSettingsPage() {
   return (
     <form noValidate onSubmit={form.handleSubmit((d) => save.mutate(d))}>
       <fieldset disabled={!data.canEdit} className="grid gap-6">
+        <DocumentStyleCard form={form} />
+
         <Card>
           <CardHeader className="block">
             <CardTitle>Penomoran dokumen</CardTitle>
@@ -227,7 +235,7 @@ function DocumentSettingsPage() {
               <Textarea
                 id="quoteOpening"
                 rows={2}
-                placeholder={quoteTextDefaults.opening}
+                placeholder={quoteText.opening}
                 {...form.register('quoteOpening')}
               />
             </Field>
@@ -241,7 +249,7 @@ function DocumentSettingsPage() {
               <Textarea
                 id="quoteClosing"
                 rows={2}
-                placeholder={quoteTextDefaults.closing}
+                placeholder={quoteText.closing}
                 {...form.register('quoteClosing')}
               />
             </Field>
