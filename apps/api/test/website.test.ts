@@ -20,6 +20,7 @@ type Site = {
   slug: string
   published: boolean
   addonActive: boolean
+  home: boolean
   content: Record<string, unknown> & { services: unknown[]; faq: unknown[] }
 }
 
@@ -254,6 +255,47 @@ describe('public site', () => {
     expect(part.headers.get('content-range')).toBe(`bytes 0-3/${png.length}`)
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(png.slice(0, 4))
     expect((await visit(`/w/${slug}/f/${receiptId}`)).status).toBe(404)
+  })
+
+  it('is the home page for visitors when HOME_SITE names the company', async () => {
+    const canonical = (url: string) => `<link rel="canonical" href="${url}">`
+    // Without HOME_SITE, `/` is the app (served from the SPA build in production, so 404 here).
+    expect((await visit('/')).status).toBe(404)
+    expect(await (await visit(`/w/${slug}`)).text()).toContain(canonical(`${origin}/w/${slug}`))
+    expect((await getSite()).home).toBe(false)
+
+    const [org] = await admin
+      .select({ slug: schema.organization.slug })
+      .from(schema.organization)
+      .where(eq(schema.organization.id, owner.orgId))
+    env.HOME_SITE = org?.slug
+    const publish = (published: boolean) =>
+      json(
+        call('/api/website/publish', { method: 'POST', cookie: owner.cookie, body: { published } }),
+      )
+    try {
+      const res = await visit('/')
+      expect(res.status).toBe(200)
+      expect(res.headers.get('cache-control')).toBe('private, no-cache')
+      expect(res.headers.get('vary')).toContain('Cookie')
+      const html = await res.text()
+      expect(html).toContain('website-owner Teknik')
+      expect(html).toContain(canonical(`${origin}/`))
+      expect(html).toContain(`/w/${slug}/f/${heroId}`)
+      expect(html).toContain('href="/login"')
+      // Its own address points search engines at the home page.
+      expect(await (await visit(`/w/${slug}`)).text()).toContain(canonical(`${origin}/`))
+      expect((await getSite()).home).toBe(true)
+      // Signed-in people get the app, members or not.
+      expect((await visit('/', { cookie: owner.cookie })).status).toBe(404)
+      expect((await visit('/', { cookie: other })).status).toBe(404)
+      // A hidden site leaves `/` to the app.
+      await publish(false)
+      expect((await visit('/')).status).toBe(404)
+    } finally {
+      env.HOME_SITE = undefined
+      await publish(true)
+    }
   })
 
   it('turns the quote form into a lead and a notification', async () => {

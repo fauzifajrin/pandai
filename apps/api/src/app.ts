@@ -31,7 +31,7 @@ import { stock } from './routes/stock'
 import { invitations, team } from './routes/team'
 import { vendors } from './routes/vendors'
 import { website } from './routes/website'
-import { sites } from './website/routes'
+import { homePage, sites } from './website/routes'
 
 export const app = new Hono()
 
@@ -82,6 +82,7 @@ app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 
 // Public company websites, outside the typed API.
 app.route('/w', sites)
+app.get('/', homePage)
 
 const domainStatus = {
   not_found: 404,

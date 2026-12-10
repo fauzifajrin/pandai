@@ -7,6 +7,7 @@ import { createMiddleware } from 'hono/factory'
 import { z } from 'zod'
 import { requirePermission, requireTenant } from '../middleware/tenant'
 import type { AppEnv } from '../types'
+import { homeTenantId } from '../website/home'
 
 const addonMessage = `${addons.website.name} adalah add-on berbayar. Aktifkan di Pengaturan → Langganan.`
 
@@ -27,6 +28,8 @@ export const website = new Hono<AppEnv>()
       ...(await getWebsite(c.var.tx)),
       addonActive: c.var.subscription.addons.includes('website'),
       trial: c.var.subscription.phase === 'trial',
+      /** Also shown at `/` to visitors who aren't signed in. */
+      home: c.var.tenantId === (await homeTenantId()),
     }),
   )
   .get('/sources', async (c) => c.json(await websiteSources(c.var.tx)))
