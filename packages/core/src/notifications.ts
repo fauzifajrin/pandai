@@ -18,6 +18,7 @@ const kindPermission = {
   billing_read_only: 'billing.manage',
   project_issue: 'projects.view',
   lead_received: 'leads.view',
+  tax_invoice_due: 'invoices.view',
 } satisfies Record<NotificationKind, Permission>
 
 const visibleKinds = (roles: readonly string[]) =>

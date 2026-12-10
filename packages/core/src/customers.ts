@@ -6,8 +6,10 @@ import type { CustomerData } from './schemas'
 
 const { basts, customers, deliveryOrders, estimates, invoices, projects, quotes } = schema
 
-/** A customer as written; `pkp` defaults to non-PKP. */
-export type CustomerWrite = Omit<CustomerData, 'pkp'> & { pkp?: boolean }
+type Defaulted = 'pkp' | 'taxIdKind' | 'nitku' | 'vatCollector'
+
+/** A customer as written; `pkp` defaults to non-PKP and the faktur fields to an NPWP buyer. */
+export type CustomerWrite = Omit<CustomerData, Defaulted> & Partial<Pick<CustomerData, Defaulted>>
 
 const countWhere = (table: Table, column: Column) =>
   sql`(select count(*) from ${table} where ${column} = ${customers.id})`
@@ -37,6 +39,9 @@ export function listCustomers(tx: Tx) {
       address: customers.address,
       npwp: customers.npwp,
       pkp: customers.pkp,
+      taxIdKind: customers.taxIdKind,
+      nitku: customers.nitku,
+      vatCollector: customers.vatCollector,
       createdAt: customers.createdAt,
       updatedAt: customers.updatedAt,
       uses,

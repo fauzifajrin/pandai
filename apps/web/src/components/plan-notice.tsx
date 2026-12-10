@@ -1,4 +1,4 @@
-import { type PlanFeature, planFeatureLabel } from '@fabrikasi/core/plans'
+import { featurePlans, type PlanFeature, planFeatureLabel } from '@fabrikasi/core/plans'
 import { Link } from '@tanstack/react-router'
 import { useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
@@ -8,7 +8,7 @@ export function PlanNotice({ feature, className }: { feature: PlanFeature; class
   const can = useCan()
   return (
     <p className={cn('mb-4 rounded-lg bg-info-bg px-4 py-3 text-sm text-info', className)}>
-      {planFeatureLabel[feature]} ada di paket Pro dan Bisnis.
+      {planFeatureLabel[feature]} ada di paket {featurePlans(feature)}.
       {feature === 'handovers' ? ' Dokumen yang sudah ada tetap bisa dibuka.' : ''}{' '}
       {can('billing.manage') ? (
         <Link to="/pengaturan/langganan" className="font-semibold underline underline-offset-2">

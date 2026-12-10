@@ -18,7 +18,8 @@
     "./setup": "./src/setup.ts",
     "./plans": "./src/plans.ts",
     "./purchasing": "./src/purchasing.ts",
-    "./website": "./src/website-content.ts"
+    "./website": "./src/website-content.ts",
+    "./coretax": "./src/coretax.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

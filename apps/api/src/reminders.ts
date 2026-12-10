@@ -1,6 +1,13 @@
 // Daily due-date reminders (FR-INV-6): in-app notifications in every tenant,
 // plus one email per tenant to the members who handle invoices.
-import { can, createInvoiceReminders, formatLongDate, formatRupiah, todayIn } from '@fabrikasi/core'
+import {
+  can,
+  createInvoiceReminders,
+  createTaxInvoiceReminders,
+  formatLongDate,
+  formatRupiah,
+  todayIn,
+} from '@fabrikasi/core'
 import { schema, withTenant } from '@fabrikasi/db'
 import { eq } from 'drizzle-orm'
 import { db } from './db'
@@ -56,6 +63,17 @@ export async function runInvoiceReminders(today = todayIn()) {
       )
       .map((m) => m.email)
     await sendEmail({ to, ...reminderEmail(tenant.name, reminders) })
+  }
+  return created
+}
+
+/** From the 15th to the 20th: a bell reminder in every tenant whose last-month faktur aren't all in Coretax. */
+export async function runTaxInvoiceReminders(today = todayIn()) {
+  const tenants = await db.select({ id: schema.organization.id }).from(schema.organization)
+  let created = 0
+  for (const tenant of tenants) {
+    const reminder = await withTenant(db, tenant.id, (tx) => createTaxInvoiceReminders(tx, today))
+    if (reminder) created++
   }
   return created
 }

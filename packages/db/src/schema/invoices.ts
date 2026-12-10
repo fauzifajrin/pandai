@@ -88,6 +88,8 @@ export const invoices = pgTable(
     /** Nomor faktur pajak (NSFP) from Coretax, typed in after the faktur is approved. */
     taxInvoiceNumber: text('tax_invoice_number'),
     taxInvoiceDate: date('tax_invoice_date'),
+    /** Last put in a Coretax import file (XML). */
+    taxExportedAt: timestamp('tax_exported_at', { withTimezone: true }),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     paidAt: date('paid_at'),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),

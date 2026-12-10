@@ -284,12 +284,15 @@ function NotificationBell() {
                       !n.invoiceId &&
                       !n.projectId &&
                       !n.leadId &&
-                      !n.kind.startsWith('billing_')
+                      !n.kind.startsWith('billing_') &&
+                      n.kind !== 'tax_invoice_due'
                     }
                     onClick={async () => {
                       close()
                       if (n.kind.startsWith('billing_'))
                         await navigate({ to: '/pengaturan/langganan' })
+                      else if (n.kind === 'tax_invoice_due')
+                        await navigate({ to: '/invoice/faktur-pajak' })
                       else if (n.invoiceId)
                         await navigate({ to: '/invoice/$id', params: { id: n.invoiceId } })
                       else if (n.quoteId)
