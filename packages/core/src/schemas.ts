@@ -315,8 +315,19 @@ const hexColor = z
   .transform((v) => v.toLowerCase())
 
 /** A sample quote or invoice in a template, before the choice is saved. */
+/** Documents the template preview in Pengaturan → Dokumen can show. */
+export const previewDocuments = [
+  'quote',
+  'invoice',
+  'receipt',
+  'delivery',
+  'bast',
+  'purchase',
+] as const
+export type PreviewDocument = (typeof previewDocuments)[number]
+
 export const documentPreviewQuery = z.object({
-  doc: z.enum(['quote', 'invoice']),
+  doc: z.enum(previewDocuments),
   template: z.enum(documentTemplates),
   color: hexColor,
   language: z.enum(documentLanguages),

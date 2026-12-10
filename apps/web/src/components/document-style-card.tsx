@@ -4,6 +4,7 @@ import {
   type DocumentSettingsInput,
   type DocumentTemplate,
   documentLanguages,
+  type PreviewDocument,
 } from '@fabrikasi/core/schemas'
 import { Eye } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -45,10 +46,19 @@ const languageLabel: Record<DocumentLanguage, string> = {
   id: 'Bahasa Indonesia',
 }
 
+const previewDocs: { value: PreviewDocument; label: string; aspect: string }[] = [
+  { value: 'quote', label: 'Penawaran', aspect: 'aspect-[612/792]' },
+  { value: 'invoice', label: 'Invoice', aspect: 'aspect-[612/792]' },
+  { value: 'receipt', label: 'Kwitansi', aspect: 'aspect-[595/420]' },
+  { value: 'delivery', label: 'Surat jalan', aspect: 'aspect-[612/792]' },
+  { value: 'bast', label: 'BAST', aspect: 'aspect-[612/792]' },
+  { value: 'purchase', label: 'Purchase order', aspect: 'aspect-[612/792]' },
+]
+
 const hex = /^#[0-9a-f]{6}$/i
 
 function previewUrl(
-  doc: 'quote' | 'invoice',
+  doc: PreviewDocument,
   style: { template: string; color: string; language: string },
 ) {
   const query = new URLSearchParams({ doc, ...style })
@@ -65,8 +75,10 @@ function useSettled<T>(value: T, ms = 400) {
   return settled
 }
 
-/** Template, accent colour and label language of the quote and invoice PDFs, with a preview. */
+/** Template, accent colour and label language of every PDF, with a preview. */
 export function DocumentStyleCard({ form }: { form: Form }) {
+  const [previewDoc, setPreviewDoc] = useState<PreviewDocument>('quote')
+  const sample = previewDocs.find((option) => option.value === previewDoc) ?? previewDocs[0]
   const [template = 'klasik', color = '#111827', language = 'en'] = useWatch({
     control: form.control,
     name: ['documentTemplate', 'documentColor', 'documentLanguage'],
@@ -87,8 +99,8 @@ export function DocumentStyleCard({ form }: { form: Form }) {
       <CardHeader className="block">
         <CardTitle>Tampilan PDF</CardTitle>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          Dipakai untuk PDF penawaran dan invoice, termasuk link penawaran ke customer. Kwitansi,
-          surat jalan, BAST dan PO memakai Klasik.
+          Dipakai untuk semua PDF: penawaran, invoice, kwitansi, surat jalan, BAST dan PO, termasuk
+          link penawaran ke customer.
         </p>
       </CardHeader>
       <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -174,33 +186,37 @@ export function DocumentStyleCard({ form }: { form: Form }) {
             </>
           ) : null}
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <Field id="previewDoc" label="Lihat contoh" className="w-48">
+              <Select
+                id="previewDoc"
+                value={previewDoc}
+                onChange={(e) => setPreviewDoc(e.target.value as PreviewDocument)}
+              >
+                {previewDocs.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <a
-              href={previewUrl('quote', style)}
+              href={previewUrl(previewDoc, style)}
               target="_blank"
               rel="noreferrer"
-              className={buttonVariants({ size: 'sm' })}
+              className={buttonVariants()}
             >
               <Eye aria-hidden="true" />
-              Contoh penawaran
-            </a>
-            <a
-              href={previewUrl('invoice', style)}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ size: 'sm' })}
-            >
-              <Eye aria-hidden="true" />
-              Contoh invoice
+              Buka PDF
             </a>
           </div>
         </div>
 
         <div className="hidden lg:block">
           <iframe
-            title="Contoh penawaran"
-            src={`${previewUrl('quote', style)}#toolbar=0&navpanes=0&view=FitH`}
-            className="aspect-[612/792] w-full rounded-lg border border-border bg-white"
+            title={`Contoh ${sample?.label.toLowerCase()}`}
+            src={`${previewUrl(previewDoc, style)}#toolbar=0&navpanes=0&view=FitH`}
+            className={cn('w-full rounded-lg border border-border bg-white', sample?.aspect)}
           />
           <p className="mt-2 text-center text-[12px] text-faint">
             Contoh dengan kop dan nomor kamu. Simpan untuk memakainya.

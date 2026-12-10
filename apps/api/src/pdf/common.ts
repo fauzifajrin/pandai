@@ -26,7 +26,7 @@ export interface Brand {
   documentCity: string
   quoteOpening: string
   quoteClosing: string
-  /** The template for quotes and invoices, and the Simple template's colour and labels. */
+  /** The template for every document, and the Simple template's colour and labels. */
   template: DocumentTemplate
   color: string
   language: DocumentLanguage
