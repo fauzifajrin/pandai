@@ -105,7 +105,7 @@ function drawHeader(doc: jsPDF, brand: Brand) {
 export const oneLine = (text: string) => text.replace(/\s*\r?\n\s*/g, ', ')
 
 /** "Di Jl. Raya …" is printed as its own line, so a leading "di" in the address goes. */
-const cleanAddress = (address: string) =>
+export const cleanAddress = (address: string) =>
   oneLine(address)
     .replace(/^\s*di\s+/i, '')
     .replace(/\s+/g, ' ')
