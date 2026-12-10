@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import {
+  getWebsite,
   loadSubscription,
   publicWebsite,
   resolveWebsite,
@@ -10,14 +11,16 @@ import {
 import { websiteLeadInput, websiteSlug } from '@fabrikasi/core/website'
 import { withTenant } from '@fabrikasi/db'
 import { zValidator } from '@hono/zod-validator'
-import { type Context, Hono } from 'hono'
+import { type Context, Hono, type Next } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
+import { auth } from '../auth'
 import { db } from '../db'
 import { env } from '../env'
 import { isMemberRequest } from '../middleware/tenant'
 import { fileResponse } from '../routes/files'
 import { storage } from '../storage'
+import { homeTenantId } from './home'
 import { renderSite } from './render'
 
 const asset = (name: string) =>
@@ -37,14 +40,18 @@ const notFound = (c: Context) =>
  * Whether visitors may see the site: published, and the Website add-on paid
  * (the trial includes it; a lapsed or suspended tenant has no add-ons).
  */
+async function siteState(tenantId: string, published: boolean) {
+  const { state } = await withTenant(db, tenantId, (tx) => loadSubscription(tx, tenantId))
+  const addon = state.addons.includes('website')
+  return { addon, live: published && addon }
+}
+
 async function lookup(c: Context, rawSlug: string) {
   const parsed = websiteSlug.safeParse(rawSlug)
   if (!parsed.success || parsed.data !== rawSlug) return null
   const site = await resolveWebsite(db, rawSlug)
   if (!site) return null
-  const { state } = await withTenant(db, site.tenantId, (tx) => loadSubscription(tx, site.tenantId))
-  const addon = state.addons.includes('website')
-  const live = site.published && addon
+  const { addon, live } = await siteState(site.tenantId, site.published)
   // Members can open their own site before it is live, to check it.
   if (!live && !(await isMemberRequest(c.req.raw.headers, site.tenantId))) return null
   const previewNote = live
@@ -53,6 +60,31 @@ async function lookup(c: Context, rawSlug: string) {
       ? 'Pratinjau · add-on Website belum aktif'
       : 'Pratinjau · belum diterbitkan'
   return { tenantId: site.tenantId, live, previewNote }
+}
+
+async function page(slug: string, tenantId: string, previewNote: string | null, home: boolean) {
+  const data = await withTenant(db, tenantId, publicWebsite)
+  return renderSite(
+    { slug, content: data.content, company: data.company, stats: data.stats, files: data.files },
+    { origin, css, jsHref, previewNote, home, year: new Date().getFullYear() },
+  )
+}
+
+/**
+ * `/` on a server with `HOME_SITE`: visitors who aren't signed in see that company's live
+ * website; signed-in people, and everyone while the site isn't live, fall through to the app.
+ */
+export async function homePage(c: Context, next: Next) {
+  if (!env.HOME_SITE || (await auth.api.getSession({ headers: c.req.raw.headers }))) return next()
+  const tenantId = await homeTenantId()
+  const saved = tenantId ? await withTenant(db, tenantId, getWebsite) : null
+  if (!tenantId || !saved?.saved) return next()
+  if (!(await siteState(tenantId, saved.published)).live) return next()
+  return c.html(await page(saved.slug, tenantId, null, true), 200, {
+    // The same URL is the app once signed in, so no cache may keep this copy for anyone else.
+    'cache-control': 'private, no-cache',
+    vary: 'Cookie',
+  })
 }
 
 /** Quote requests per visitor and site: a few per ten minutes is plenty for a person. */
@@ -90,12 +122,8 @@ export const sites = new Hono()
     const { slug } = c.req.valid('param')
     const site = await lookup(c, slug)
     if (!site) return notFound(c)
-    const data = await withTenant(db, site.tenantId, publicWebsite)
-    const page = renderSite(
-      { slug, content: data.content, company: data.company, stats: data.stats, files: data.files },
-      { origin, css, jsHref, previewNote: site.previewNote, year: new Date().getFullYear() },
-    )
-    return c.html(page, 200, {
+    const home = site.tenantId === (await homeTenantId())
+    return c.html(await page(slug, site.tenantId, site.previewNote, home), 200, {
       'cache-control': site.live ? 'public, max-age=60' : 'private, no-store',
     })
   })

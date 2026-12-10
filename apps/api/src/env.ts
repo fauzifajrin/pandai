@@ -41,6 +41,14 @@ const schema = z.object({
   BILLING_TRANSFER_INFO: z
     .string()
     .default('Transfer ke rekening Fabrikasi, lalu kirim bukti ke support.'),
+  /**
+   * Organization slug whose company website is this server's home page: visitors who are not
+   * signed in see it at `/`, signed-in people get the app. Unset: `/` is always the app.
+   */
+  HOME_SITE: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
 })
 
 export const env = schema.parse(process.env)

@@ -65,6 +65,8 @@ export interface RenderOptions {
   css: string
   /** Shown to a signed-in member when visitors can't see the site yet. */
   previewNote: string | null
+  /** The site is the server's home page: links point at `/`, and staff get a sign-in link. */
+  home: boolean
   year: number
 }
 
@@ -105,6 +107,7 @@ function bento(n: number): { spans: string[]; cta: string } {
 export function renderSite(d: SiteData, o: RenderOptions) {
   const c = d.content
   const base = `/w/${d.slug}`
+  const pageUrl = o.home ? `${o.origin}/` : `${o.origin}${base}`
   const photo = (id: string | null | undefined) =>
     id && d.files.get(id)?.startsWith('image/') ? `${base}/f/${id}` : null
   const video = (id: string | null | undefined) =>
@@ -157,7 +160,7 @@ export function renderSite(d: SiteData, o: RenderOptions) {
     '@type': 'LocalBusiness',
     name,
     description,
-    url: `${o.origin}${base}`,
+    url: pageUrl,
     ...(hero ? { image: `${o.origin}${hero}` } : {}),
     ...(d.company.address ? { address: d.company.address } : {}),
     ...(wa ? { telephone: `+${wa}` } : d.company.phone ? { telephone: d.company.phone } : {}),
@@ -483,7 +486,7 @@ export function renderSite(d: SiteData, o: RenderOptions) {
         <div><h5>Kontak</h5>${waHref ? h`<a href="${waHref}">WhatsApp</a>` : ''}${d.company.email ? h`<a href="mailto:${d.company.email}">Email</a>` : ''}${mapsHref ? h`<a href="${mapsHref}" target="_blank" rel="noopener">Lokasi</a>` : ''}</div>
       </div>
       <div class="wordmark" aria-hidden="true" style="${wordmarkSize(shortName(name))}">${shortName(name)}</div>
-      <div class="foot-bot"><span>© ${o.year} ${name}</span><span>Dibuat dengan Fabrikasi</span></div>
+      <div class="foot-bot"><span>© ${o.year} ${name}</span><span>Dibuat dengan Fabrikasi${o.home ? h` · <a href="/login">Masuk</a>` : ''}</span></div>
     </div>
   </footer>
 </section>`
@@ -497,8 +500,9 @@ export function renderSite(d: SiteData, o: RenderOptions) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title>
 ${description ? h`<meta name="description" content="${description}">` : ''}
-<link rel="canonical" href="${o.origin}${base}">
+<link rel="canonical" href="${pageUrl}">
 <meta property="og:type" content="website">
+<meta property="og:url" content="${pageUrl}">
 <meta property="og:title" content="${title}">
 ${description ? h`<meta property="og:description" content="${description}">` : ''}
 ${hero ? h`<meta property="og:image" content="${o.origin}${hero}">` : ''}

@@ -253,7 +253,10 @@ function WebsitePage() {
         {site.saved ? (
           <span className="text-muted-foreground">
             {live ? 'Bisa dibuka siapa saja di ' : 'Alamatnya nanti '}
-            <span className="font-medium text-foreground">{websiteUrl(site.slug)}</span>
+            <span className="font-medium text-foreground">
+              {site.home ? `${location.origin}/` : websiteUrl(site.slug)}
+            </span>
+            {site.home ? ' (halaman utama, untuk yang belum login)' : null}
           </span>
         ) : (
           <span className="text-muted-foreground">
