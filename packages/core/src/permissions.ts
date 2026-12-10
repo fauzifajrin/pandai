@@ -36,6 +36,9 @@ export const permissions = [
   /** Warehouse stock, material taken for projects, and leftover pieces (offcuts). */
   'stock.view',
   'stock.edit',
+  /** Equipment, vehicles and property: where they are, service schedules and history. */
+  'assets.view',
+  'assets.edit',
   'settings.edit',
   /** The audit log: who changed what and when. */
   'audit.view',
@@ -73,6 +76,8 @@ const grants: Record<Role, readonly Permission[]> = {
     'purchases.edit',
     'stock.view',
     'stock.edit',
+    'assets.view',
+    'assets.edit',
   ],
   estimator: [
     'costing.view',
@@ -88,6 +93,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'vendors.view',
     'purchases.view',
     'stock.view',
+    'assets.view',
   ],
   field: [
     'projects.view',
@@ -96,6 +102,8 @@ const grants: Record<Role, readonly Permission[]> = {
     'cash.record',
     'stock.view',
     'stock.edit',
+    'assets.view',
+    'assets.edit',
   ],
   viewer: [
     'costing.view',
@@ -110,6 +118,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'vendors.view',
     'purchases.view',
     'stock.view',
+    'assets.view',
     'audit.view',
   ],
   member: [
@@ -126,6 +135,7 @@ const grants: Record<Role, readonly Permission[]> = {
     'documents.edit',
     'customers.view',
     'customers.edit',
+    'assets.view',
   ],
 }
 
@@ -144,12 +154,12 @@ export const roleInfo: Record<Role, { label: string; hint: string }> = {
   admin: { label: 'Admin', hint: 'Semua modul, pengaturan dan pengguna' },
   finance: {
     label: 'Keuangan',
-    hint: 'Kas, vendor, pembelian, stok, invoice, pembayaran, surat jalan & BAST; lihat penawaran & proyek',
+    hint: 'Kas, vendor, pembelian, stok, aset, invoice, pembayaran, surat jalan & BAST; lihat penawaran & proyek',
   },
   estimator: { label: 'Estimator', hint: 'Leads, estimasi HPP dan penawaran; lihat proyek' },
   field: {
     label: 'Lapangan',
-    hint: 'Update tahap proyek, surat jalan & BAST, catat biaya proyek, ambil material dari gudang',
+    hint: 'Update tahap proyek, surat jalan & BAST, catat biaya proyek, ambil material dan alat dari gudang',
   },
   viewer: { label: 'Viewer', hint: 'Lihat semua data tanpa mengubah, misalnya akuntan' },
   member: { label: 'Staf', hint: 'Penawaran, proyek dan pelanggan' },
