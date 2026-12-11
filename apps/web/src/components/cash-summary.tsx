@@ -1,5 +1,6 @@
 import { formatRupiah } from '@fabrikasi/core/money'
-import { todayIn } from '@fabrikasi/core/numbering'
+import { addDays, todayIn } from '@fabrikasi/core/numbering'
+import { parsePeriod } from '@fabrikasi/core/periods'
 import { Link } from '@tanstack/react-router'
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -20,12 +21,15 @@ import { cn } from '@/lib/utils'
 
 type Row = CashBook['rows'][number]
 type Direction = Row['direction']
+/** The cash book's URL filters, for links that narrow it further. */
 export type CashSearch = {
   akun?: string
-  bulan?: string
+  periode?: string
   proyek?: string
   kategori?: string
   vendor?: string
+  q?: string
+  jenis?: Direction
 }
 
 /** Moving money between own accounts is income or spending only in one account's book. */
@@ -55,16 +59,29 @@ const dayTitle = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'UTC',
 })
 
-const lastDay = (month: string) => {
-  const [y, m] = month.split('-').map(Number) as [number, number]
-  return new Date(Date.UTC(y, m, 0)).getUTCDate()
+const monthOf = (date: string) => shortMonths[Number(date.slice(5, 7)) - 1] ?? date.slice(5, 7)
+const dayOf = (date: string) => Number(date.slice(8, 10))
+
+/** "1–7 Okt", "29 Okt–4 Nov", with the year when asked. */
+function spanName(from: string, to: string, withYear = false) {
+  const year = withYear ? ` ${to.slice(0, 4)}` : ''
+  if (from === to) return `${dayOf(from)} ${monthOf(from)}${year}`
+  return from.slice(0, 7) === to.slice(0, 7)
+    ? `${dayOf(from)}–${dayOf(to)} ${monthOf(to)}${year}`
+    : `${dayOf(from)} ${monthOf(from)}–${dayOf(to)} ${monthOf(to)}${year}`
 }
 
-/** "Nov", or "1–11 Nov" when the running month is set against the same days before. */
+/**
+ * The period set against: "Nov", "Q3", "2025"; or the stretch of it, like
+ * "1–11 Nov" or "1 Jul–11 Sep", when a running period meets as many days before.
+ */
 function comparedLabel(previous: NonNullable<CashBook['summary']['previous']>) {
-  const month = shortMonths[Number(previous.month.slice(5, 7)) - 1] ?? previous.month
-  const to = Number(previous.to.slice(8, 10))
-  return to < lastDay(previous.month) ? `1–${to} ${month}` : month
+  const whole = parsePeriod(previous.key)
+  if (!whole) return spanName(previous.from, previous.to, true)
+  if (previous.to < whole.to) return spanName(previous.from, previous.to, whole.kind === 'year')
+  if (whole.kind === 'month') return monthOf(whole.from)
+  if (whole.kind === 'quarter') return `Q${whole.key.slice(-1)}`
+  return whole.key
 }
 
 /** Remembers whether a part of the page is open, per browser. */
@@ -213,67 +230,87 @@ function BalanceChange({ opening, closing }: { opening: string; closing: string 
   )
 }
 
+type Bucket = { key: string; from: string; to: string }
 type Flow = {
   points: FlowPoint[]
-  daily: boolean
-  /** End-of-day balance per point, when the book has one. */
+  buckets: Bucket[]
+  step: 'day' | 'week' | 'month'
+  /** The balance at the end of each bucket, when the book has one. */
   balances: number[] | null
 }
 
-/** Per day of the month up to today (or the last entry), or per month for all time. */
+/** The earlier of two ISO dates, which sort as text. */
+const earlier = (a: string, b: string) => [a, b].sort()[0] ?? a
+
+/** Whole months from the first to the last date, as buckets. */
+function monthBuckets(first: string, last: string): Bucket[] {
+  const buckets: Bucket[] = []
+  for (let key = first.slice(0, 7); key <= last.slice(0, 7); ) {
+    const [y, m] = key.split('-').map(Number) as [number, number]
+    const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+    buckets.push({ key, from: `${key}-01`, to: earlier(end, last) })
+    key = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7)
+  }
+  return buckets
+}
+
+/**
+ * Money in and out per day for a month, per week for a quarter and per month
+ * for a year or all time; a running period stops at today (or a later entry).
+ */
 function flowOf(book: CashBook, rows: Row[]): Flow {
-  const sum = (match: (r: Row) => boolean, direction: Direction) =>
-    rows
-      .filter((r) => r.direction === direction && match(r))
-      .reduce((total, r) => total + Number(r.amount), 0)
-
+  let step: Flow['step'] = 'month'
+  let buckets: Bucket[] = []
   if (book.period) {
-    const { month, to } = book.period
+    const { kind, from, to } = book.period
     const today = todayIn()
-    // The running month up to today, or to an entry dated later. ISO dates sort as text.
-    const end = to <= today ? to : ([today, ...book.rows.map((r) => r.date)].sort().at(-1) ?? today)
-    const days = Math.max(1, Number(end.slice(8, 10)))
-    const keys = Array.from(
-      { length: days },
-      (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`,
-    )
-    const points = keys.map((key) => ({
-      key,
-      in: sum((r) => r.date === key, 'in'),
-      out: sum((r) => r.date === key, 'out'),
-    }))
-    let balances: number[] | null = null
-    if (book.summary.opening !== null) {
-      // Transfers between own accounts cancel out across all accounts, so every row counts.
-      let running = Number(book.summary.opening)
-      balances = keys.map((key) => {
-        running += book.rows.filter((r) => r.date === key).reduce((t, r) => t + signed(r), 0)
-        return running
-      })
+    // ISO dates sort as text: the running period ends today, or at an entry dated later.
+    const latest = [today, ...book.rows.map((r) => r.date)].sort().at(-1) ?? today
+    const end = to <= today ? to : latest < from ? from : earlier(latest, to)
+    if (kind === 'month') {
+      step = 'day'
+      for (let day = from; day <= end; day = addDays(day, 1)) {
+        buckets.push({ key: day, from: day, to: day })
+      }
+    } else if (kind === 'quarter') {
+      step = 'week'
+      for (let start = from; start <= end; start = addDays(start, 7)) {
+        const stop = addDays(start, 6)
+        buckets.push({ key: start, from: start, to: earlier(stop, end) })
+      }
+    } else {
+      buckets = monthBuckets(from, end)
     }
-    return { points, daily: true, balances }
+  } else {
+    const dates = rows.map((r) => r.date).sort()
+    const first = dates[0]
+    const last = dates.at(-1)
+    if (first && last) buckets = monthBuckets(first, last)
   }
 
-  const months = rows.map((r) => r.date.slice(0, 7)).sort()
-  const first = months[0]
-  const last = months.at(-1)
-  const keys: string[] = []
-  if (first && last) {
-    for (let key = first; key <= last; ) {
-      keys.push(key)
-      const [y, m] = key.split('-').map(Number) as [number, number]
-      key = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7)
-    }
+  const within = (r: Row, b: Bucket) => r.date >= b.from && r.date <= b.to
+  const sum = (b: Bucket, direction: Direction) =>
+    rows
+      .filter((r) => r.direction === direction && within(r, b))
+      .reduce((total, r) => total + Number(r.amount), 0)
+  const points = buckets.map((b) => ({ key: b.key, in: sum(b, 'in'), out: sum(b, 'out') }))
+
+  let balances: number[] | null = null
+  if (book.period && book.summary.opening !== null) {
+    // Transfers between own accounts cancel out across all accounts, so every row counts.
+    let running = Number(book.summary.opening)
+    balances = buckets.map((b) => {
+      running += book.rows.filter((r) => within(r, b)).reduce((t, r) => t + signed(r), 0)
+      return running
+    })
   }
-  return {
-    points: keys.map((key) => ({
-      key,
-      in: sum((r) => r.date.startsWith(key), 'in'),
-      out: sum((r) => r.date.startsWith(key), 'out'),
-    })),
-    daily: false,
-    balances: null,
-  }
+  return { points, buckets, step, balances }
+}
+
+const stepTitle: Record<Flow['step'], string> = {
+  day: 'Arus kas harian',
+  week: 'Arus kas mingguan',
+  month: 'Arus kas bulanan',
 }
 
 /**
@@ -305,6 +342,30 @@ export function CashInsights({
       )}
     </div>
   )
+}
+
+/** Names under the columns and in the tooltip, per bucket size. */
+function chartLabels(flow: Flow) {
+  if (flow.step === 'day')
+    return {
+      axisLabel: (key: string) => String(dayOf(key)),
+      title: (key: string) => dayTitle.format(new Date(`${key}T00:00:00Z`)),
+      labelFrom: 'start' as const,
+      labelGap: 22,
+    }
+  if (flow.step === 'week') {
+    const spans = new Map(flow.buckets.map((b) => [b.key, b]))
+    return {
+      axisLabel: (key: string) => `${dayOf(key)} ${monthOf(key)}`,
+      title: (key: string) => {
+        const b = spans.get(key)
+        return b ? spanName(b.from, b.to, true) : key
+      },
+      labelFrom: 'start' as const,
+      labelGap: 48,
+    }
+  }
+  return { axisLabel: shortMonth, title: longMonth }
 }
 
 function FlowCard({
@@ -339,7 +400,7 @@ function FlowCard({
     <Card className={cn('flex flex-col', className)}>
       <CardHeader className="border-0 pb-0">
         <div>
-          <CardTitle>{flow.daily ? 'Arus kas harian' : 'Arus kas per bulan'}</CardTitle>
+          <CardTitle>{stepTitle[flow.step]}</CardTitle>
           <p className="mt-0.5 text-[13px] text-faint">
             Arahkan ke kolom untuk melihat angkanya{flow.balances ? ' dan saldonya' : ''}.
           </p>
@@ -359,14 +420,7 @@ function FlowCard({
         <CashFlowChart
           data={flow.points}
           plotHeight={170}
-          {...(flow.daily
-            ? {
-                axisLabel: (key: string) => String(Number(key.slice(8, 10))),
-                title: (key: string) => dayTitle.format(new Date(`${key}T00:00:00Z`)),
-                labelFrom: 'start' as const,
-                labelGap: 22,
-              }
-            : { axisLabel: shortMonth, title: longMonth })}
+          {...chartLabels(flow)}
           extraRows={
             flow.balances
               ? (i) => [{ label: 'Saldo', value: formatRupiah(flow.balances?.[i] ?? 0) }]
@@ -375,12 +429,12 @@ function FlowCard({
         />
       </div>
       <dl className="grid gap-x-6 gap-y-3 border-t border-divider px-5 py-3.5 sm:grid-cols-3">
-        {lowest && flow.points[lowest.i] ? (
+        {lowest && flow.buckets[lowest.i] ? (
           <Fact label="Saldo terendah">
             <span className="font-semibold text-foreground tabular-nums">
               {formatRupiah(lowest.value)}
             </span>
-            <span className="text-faint"> · {shortDate(flow.points[lowest.i]?.key ?? '')}</span>
+            <span className="text-faint"> · {shortDate(flow.buckets[lowest.i]?.to ?? '')}</span>
           </Fact>
         ) : null}
         {topOut ? (

@@ -53,8 +53,8 @@ function NewTransactionPage() {
         await navigate({
           to: '/kas',
           search: projectCostOnly
-            ? { bulan: created.date.slice(0, 7) }
-            : { akun: search.akun, bulan: created.date.slice(0, 7) },
+            ? { periode: created.date.slice(0, 7) }
+            : { akun: search.akun, periode: created.date.slice(0, 7) },
         })
       }
     },

@@ -126,7 +126,7 @@ function ImportPage() {
       const first = [...json.rows].sort((a, b) => a.date.localeCompare(b.date))[0]
       await navigate({
         to: '/kas',
-        search: { akun: json.accountId, bulan: first?.date.slice(0, 7) },
+        search: { akun: json.accountId, periode: first?.date.slice(0, 7) },
       })
     },
   })

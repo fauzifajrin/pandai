@@ -8,10 +8,25 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Plus, Search } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Field } from '@/components/form-field'
+import {
+  dateRange,
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  inDates,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  PeriodFilter,
+  SearchBox,
+  searchOneOf,
+  searchToken,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { StockTabs } from '@/components/stock-tabs'
 import { Badge } from '@/components/ui/badge'
@@ -26,9 +41,33 @@ import { formatDate } from '@/lib/quotes'
 import { type Offcut, type OffcutView, offcutStatusMeta, offcutsQuery } from '@/lib/stock'
 import { cn } from '@/lib/utils'
 
+const sorts = [
+  { value: 'nama', label: 'Nama A–Z' },
+  { value: 'terbaru', label: 'Terbaru dicatat' },
+  { value: 'terlama', label: 'Terlama dicatat' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+const statuses = ['available', 'used', 'scrapped'] as const
+
+type Search = ListSearch & {
+  view?: OffcutView
+  status?: Offcut['status']
+  lokasi?: string
+  proyek?: string
+}
+
 export const Route = createFileRoute('/_app/stok/sisa')({
-  validateSearch: (search: Record<string, unknown>): { view?: OffcutView } =>
-    search.view === 'all' ? { view: 'all' } : {},
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    view: search.view === 'all' ? 'all' : undefined,
+    ...listSearch(search),
+    status: search.view === 'all' ? searchOneOf(search.status, statuses) : undefined,
+    lokasi:
+      typeof search.lokasi === 'string' && search.lokasi.trim()
+        ? search.lokasi.slice(0, 80)
+        : undefined,
+    proyek: searchToken(search.proyek),
+  }),
   loaderDeps: ({ search }) => ({ view: search.view ?? 'available' }),
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'stock.view'),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(offcutsQuery(deps.view)),
@@ -45,13 +84,16 @@ const emptyOffcut: OffcutInput = {
 }
 
 function OffcutsPage() {
-  const { view = 'available' } = Route.useSearch()
+  const search = Route.useSearch()
+  const { view = 'available' } = search
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const { data } = useSuspenseQuery(offcutsQuery(view))
   const can = useCan()
   const canEdit = can('stock.edit')
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState(false)
-  const [q, setQ] = useState('')
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['stock'] })
   const create = useMutation({
@@ -63,16 +105,39 @@ function OffcutsPage() {
     },
   })
 
-  const needle = q.trim().toLowerCase()
-  const rows = data.filter(
-    (o) =>
-      !needle ||
-      [o.description, o.size, o.location, o.sourceProject?.name]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(needle),
+  const range = dateRange(search)
+  const filtered = Boolean(search.q || search.status || search.lokasi || search.proyek || range)
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? 'nama'
+  const rows = sortOffcuts(
+    data.filter(
+      (o) =>
+        matchesText(
+          search.q,
+          o.description,
+          o.size,
+          o.location,
+          o.sourceProject?.number,
+          o.sourceProject?.name,
+        ) &&
+        (!search.status || o.status === search.status) &&
+        (!search.lokasi || o.location === search.lokasi) &&
+        (!search.proyek || o.sourceProject?.id === search.proyek) &&
+        inDates(o.createdAt, range),
+    ),
+    sort,
   )
+  const locations = optionsFrom(data, (o) => ({ value: o.location, label: o.location }))
+  const projects = optionsFrom(data, (o) => ({
+    value: o.sourceProject?.id,
+    label: o.sourceProject ? `${o.sourceProject.number} · ${o.sourceProject.name}` : null,
+  }))
+  const usedStatuses = statuses
+    .filter((st) => data.some((o) => o.status === st))
+    .map((st) => ({ value: st, label: offcutStatusMeta[st].label }))
 
   return (
     <>
@@ -105,20 +170,6 @@ function OffcutsPage() {
       ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Cari sisa potongan"
-            placeholder="Cari barang, ukuran, lokasi"
-            className="pl-9"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
         <nav className="flex rounded-lg border border-input bg-card p-0.5" aria-label="Tampilan">
           {(
             [
@@ -129,7 +180,11 @@ function OffcutsPage() {
             <Link
               key={value}
               to="/stok/sisa"
-              search={value === 'all' ? { view: 'all' } : {}}
+              search={(prev) => ({
+                ...prev,
+                view: value === 'all' ? 'all' : undefined,
+                status: undefined,
+              })}
               aria-pressed={view === value}
               className={cn(
                 'rounded-md px-3 py-1 text-sm font-medium text-muted-foreground no-underline hover:text-foreground',
@@ -141,13 +196,66 @@ function OffcutsPage() {
           ))}
         </nav>
       </div>
+      <FilterBar>
+        <SearchBox
+          label="Cari sisa potongan"
+          placeholder="Cari barang, ukuran, lokasi"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
+        {view === 'all' && usedStatuses.length > 1 ? (
+          <FilterSelect
+            label="Status"
+            allLabel="Semua status"
+            options={usedStatuses}
+            value={search.status}
+            onChange={(status) => setSearch({ status: status as Offcut['status'] | undefined })}
+          />
+        ) : null}
+        {locations.length ? (
+          <FilterSelect
+            label="Lokasi"
+            allLabel="Semua lokasi"
+            options={locations}
+            value={search.lokasi}
+            onChange={(lokasi) => setSearch({ lokasi })}
+          />
+        ) : null}
+        {projects.length ? (
+          <FilterSelect
+            label="Sisa dari proyek"
+            allLabel="Semua proyek asal"
+            options={projects}
+            value={search.proyek}
+            onChange={(proyek) => setSearch({ proyek })}
+          />
+        ) : null}
+        <PeriodFilter label="Tanggal dicatat" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Urutkan"
+          options={[...sorts]}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={rows.length}
+        total={data.length}
+        noun="sisa potongan"
+        active={filtered}
+        onReset={() =>
+          navigate({ search: { view: search.view, urut: search.urut }, replace: true })
+        }
+      />
 
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
           <p className="px-5 py-10 text-center text-muted-foreground">
             {data.length === 0
               ? 'Belum ada sisa potongan. Catat potongan pipa, hollow atau plat yang masih bisa dipakai, supaya tidak beli baru.'
-              : 'Tidak ada yang cocok.'}
+              : filtered
+                ? 'Tidak ada sisa potongan yang cocok dengan filter.'
+                : 'Tidak ada yang cocok.'}
           </p>
         ) : (
           <ul className="divide-y divide-divider">
@@ -159,6 +267,15 @@ function OffcutsPage() {
       </Card>
     </>
   )
+}
+
+function sortOffcuts(rows: Offcut[], sort: Sort) {
+  const by: Record<Sort, (a: Offcut, b: Offcut) => number> = {
+    nama: (a, b) => a.description.localeCompare(b.description, 'id'),
+    terbaru: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)),
+    terlama: (a, b) => String(a.createdAt).localeCompare(String(b.createdAt)),
+  }
+  return [...rows].sort(by[sort])
 }
 
 function OffcutForm({

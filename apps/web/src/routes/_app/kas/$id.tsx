@@ -42,7 +42,7 @@ function TransactionPage() {
   const queryClient = useQueryClient()
   const can = useCan()
   const projectCostOnly = !can('cash.edit')
-  const backToBook = () => navigate({ to: '/kas', search: { bulan: t.date.slice(0, 7) } })
+  const backToBook = () => navigate({ to: '/kas', search: { periode: t.date.slice(0, 7) } })
 
   const save = useMutation({
     mutationFn: async (json: CashTransactionData) =>
@@ -197,7 +197,7 @@ function TransactionPage() {
                 <Trash2 aria-hidden="true" />
                 Hapus
               </Button>
-              <Link to="/kas" search={{ bulan: t.date.slice(0, 7) }} className={buttonVariants()}>
+              <Link to="/kas" search={{ periode: t.date.slice(0, 7) }} className={buttonVariants()}>
                 Batal
               </Link>
             </>

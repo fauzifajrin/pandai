@@ -21,7 +21,8 @@
     "./website": "./src/website-content.ts",
     "./coretax": "./src/coretax.ts",
     "./asset-meta": "./src/asset-meta.ts",
-    "./ledger": "./src/ledger.ts"
+    "./ledger": "./src/ledger.ts",
+    "./periods": "./src/periods.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

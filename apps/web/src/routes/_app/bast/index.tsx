@@ -1,21 +1,58 @@
+import { bastStatuses } from '@fabrikasi/core/handover'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { FileSpreadsheet, Plus, Search } from 'lucide-react'
-import { useState } from 'react'
+import { FileSpreadsheet, Plus } from 'lucide-react'
 import { HandoverTabs } from '@/components/handover-tabs'
+import {
+  dateRange,
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  inDates,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  PeriodFilter,
+  SearchBox,
+  searchOneOf,
+  searchToken,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { PlanNotice } from '@/components/plan-notice'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { downloadXlsx } from '@/lib/excel'
 import { type BastList, bastStatusMeta, bastsQuery } from '@/lib/handovers'
 import { useCan, useFeature } from '@/lib/me'
 import { formatDate } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
 
+const sorts = [
+  { value: 'terbaru', label: 'Terbaru' },
+  { value: 'terlama', label: 'Terlama' },
+  { value: 'progres', label: 'Progres terbesar' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+/** A customer name from the URL: BAST rows carry the name, not an id. */
+const searchName = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.slice(0, 120) : undefined
+
+type Search = ListSearch & {
+  status?: (typeof bastStatuses)[number]
+  customer?: string
+  proyek?: string
+}
+
 export const Route = createFileRoute('/_app/bast/')({
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    ...listSearch(search),
+    status: searchOneOf(search.status, bastStatuses),
+    customer: searchName(search.customer),
+    proyek: searchToken(search.proyek),
+  }),
   loader: ({ context }) => context.queryClient.ensureQueryData(bastsQuery()),
   component: BastsPage,
 })
@@ -31,15 +68,44 @@ function BastsPage() {
   const can = useCan()
   const handovers = useFeature('handovers')
   const canEdit = can('documents.edit') && handovers
-  const [q, setQ] = useState('')
-  const needle = q.trim().toLowerCase()
-  const rows = needle
-    ? data.filter((r) =>
-        [r.number, r.customerName, r.project.number, r.project.name, r.scopeOfWork].some((v) =>
-          v.toLowerCase().includes(needle),
-        ),
-      )
-    : data
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+  const range = dateRange(search)
+  const filtered = Boolean(search.q || search.status || search.customer || search.proyek || range)
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? 'terbaru'
+  const rows = data.filter(
+    (r) =>
+      matchesText(
+        search.q,
+        r.number,
+        r.customerName,
+        r.project.number,
+        r.project.name,
+        r.scopeOfWork,
+      ) &&
+      (!search.status || r.status === search.status) &&
+      (!search.customer || r.customerName === search.customer) &&
+      (!search.proyek || r.project.id === search.proyek) &&
+      inDates(r.date, range),
+  )
+  // The server sends newest first.
+  if (sort === 'terlama') rows.reverse()
+  if (sort === 'progres') rows.sort((a, b) => b.progress - a.progress)
+  const statuses = optionsFrom(data, (r) => ({
+    value: r.status,
+    label: bastStatusMeta(r.status).label,
+  }))
+  const customers = optionsFrom(data, (r) => ({ value: r.customerName, label: r.customerName }))
+  const projects = optionsFrom(data, (r) => ({
+    value: r.project.id,
+    label: `${r.project.number} · ${r.project.name}`,
+  }))
 
   return (
     <>
@@ -62,28 +128,61 @@ function BastsPage() {
           </>
         }
       />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <HandoverTabs />
-        <div className="relative mb-4 w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-            aria-hidden="true"
+      <HandoverTabs />
+      <FilterBar>
+        <SearchBox
+          label="Cari BAST"
+          placeholder="Cari nomor, customer, proyek, pekerjaan"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
+        {statuses.length > 1 || search.status ? (
+          <FilterSelect
+            label="Status"
+            allLabel="Semua status"
+            options={statuses}
+            value={search.status}
+            onChange={(status) => setSearch({ status: status as Search['status'] })}
           />
-          <Input
-            type="search"
-            aria-label="Cari BAST"
-            placeholder="Cari nomor, customer, proyek"
-            className="pl-9"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+        ) : null}
+        {customers.length ? (
+          <FilterSelect
+            label="Customer"
+            allLabel="Semua customer"
+            options={customers}
+            value={search.customer}
+            onChange={(customer) => setSearch({ customer })}
           />
-        </div>
-      </div>
+        ) : null}
+        {projects.length ? (
+          <FilterSelect
+            label="Proyek"
+            allLabel="Semua proyek"
+            options={projects}
+            value={search.proyek}
+            onChange={(proyek) => setSearch({ proyek })}
+          />
+        ) : null}
+        <PeriodFilter label="Tanggal BAST" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Urutkan"
+          options={[...sorts]}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={rows.length}
+        total={data.length}
+        noun="BAST"
+        active={filtered}
+        onReset={() => navigate({ search: { urut: search.urut }, replace: true })}
+      />
 
       {rows.length === 0 ? (
         <Card className="px-5 py-10 text-center text-sm text-muted-foreground">
-          {needle
-            ? 'Tidak ada BAST yang cocok.'
+          {filtered
+            ? 'Tidak ada BAST yang cocok dengan filter.'
             : canEdit
               ? 'Belum ada BAST. Buat dari halaman proyek saat pekerjaan diserahkan.'
               : 'Belum ada BAST.'}

@@ -9,7 +9,7 @@ type Book = {
     closing: string | null
     totalIn: string
     totalOut: string
-    previous: { month: string; from: string; to: string; totalIn: string; totalOut: string } | null
+    previous: { key: string; from: string; to: string; totalIn: string; totalOut: string } | null
   }
   rows: { id: string; description: string; balance: string | null; createdByName: string }[]
 }
@@ -122,7 +122,7 @@ describe('cash book API', () => {
       totalIn: '5000000.00',
       totalOut: '250000.00',
       closing: '4750000.00',
-      previous: { month: shift(month, -1), totalIn: '0.00', totalOut: '0.00' },
+      previous: { key: shift(month, -1), totalIn: '0.00', totalOut: '0.00' },
     })
     expect(book.rows.map((r) => r.balance)).toEqual(['4750000.00', '5000000.00'])
 
@@ -297,7 +297,7 @@ describe('cash book API', () => {
     // All accounts: the running month against last month up to today's day, transfers left out.
     const all = await json<Book>(call(`/api/cash/transactions?month=${month}`, { cookie: owner }))
     expect(all.summary.previous).toEqual({
-      month: before,
+      key: before,
       from: `${before}-01`,
       to: sameDay,
       totalIn: '0.00',
@@ -312,8 +312,19 @@ describe('cash book API', () => {
     const past = await json<Book>(call(`/api/cash/transactions?month=${before}`, { cookie: owner }))
     expect(past.summary).toMatchObject({
       totalOut: '100000.00',
-      previous: { month: shift(month, -2), to: lastDay(shift(month, -2)) },
+      previous: { key: shift(month, -2), to: lastDay(shift(month, -2)) },
     })
+    // A year holds both months; an unknown period is refused.
+    const year = await json<Book & { period: { kind: string; key: string } }>(
+      call(`/api/cash/transactions?account=${bca.id}&period=${before.slice(0, 4)}`, {
+        cookie: owner,
+      }),
+    )
+    expect(year.period).toMatchObject({ kind: 'year', key: before.slice(0, 4) })
+    expect(year.rows.length).toBe(2)
+    expect((await call('/api/cash/transactions?period=2026-Q5', { cookie: owner })).status).toBe(
+      400,
+    )
     // Without a month (a project's whole history) there is nothing to compare.
     const project = await json<Book>(
       call(`/api/cash/transactions?project=${projectId}`, { cookie: owner }),

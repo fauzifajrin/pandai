@@ -1,16 +1,35 @@
 import { formatRupiah } from '@fabrikasi/core/money'
 import { todayIn } from '@fabrikasi/core/numbering'
-import type { LeadData, LeadStage } from '@fabrikasi/core/schemas'
+import {
+  type LeadData,
+  type LeadSource,
+  type LeadStage,
+  leadSources,
+} from '@fabrikasi/core/schemas'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { Plus, Search } from 'lucide-react'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { emptyLead, LeadForm } from '@/components/lead-form'
+import {
+  dateRange,
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  inDates,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  PeriodFilter,
+  SearchBox,
+  searchOneOf,
+  searchToken,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { client, ok } from '@/lib/api'
 import {
   followUpDue,
@@ -33,13 +52,31 @@ const views: { value: LeadView; label: string }[] = [
   { value: 'all', label: 'Semua' },
 ]
 
+const sorts = [
+  { value: 'follow-up', label: 'Follow-up terdekat' },
+  { value: 'terbaru', label: 'Terbaru masuk' },
+  { value: 'terlama', label: 'Terlama masuk' },
+  { value: 'nilai', label: 'Nilai terbesar' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+type Search = ListSearch & {
+  view?: LeadView
+  tahap?: LeadStage
+  sumber?: LeadSource
+  pic?: string
+}
+
 export const Route = createFileRoute('/_app/leads/')({
-  validateSearch: (search: Record<string, unknown>): { view?: LeadView; tahap?: LeadStage } => ({
+  validateSearch: (search: Record<string, unknown>): Search => ({
     view: views.some((v) => v.value === search.view) ? (search.view as LeadView) : undefined,
     tahap:
       typeof search.tahap === 'string' && search.tahap in leadStageMeta
         ? (search.tahap as LeadStage)
         : undefined,
+    ...listSearch(search),
+    sumber: searchOneOf(search.sumber, leadSources),
+    pic: searchToken(search.pic),
   }),
   loaderDeps: ({ search }) => ({ view: search.view ?? 'open' }),
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'leads.view'),
@@ -52,14 +89,16 @@ const th =
 const td = 'border-b border-divider px-4 py-3 align-top first:pl-5 last:pr-5'
 
 function LeadsPage() {
-  const { view = 'open', tahap } = Route.useSearch()
+  const search = Route.useSearch()
+  const { view = 'open', tahap } = search
   const { data } = useSuspenseQuery(leadsQuery(view))
-  const navigate = useNavigate({ from: Route.fullPath })
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const queryClient = useQueryClient()
   const can = useCan()
   const canEdit = can('leads.edit')
   const [adding, setAdding] = useState(false)
-  const [q, setQ] = useState('')
   const today = todayIn()
 
   const create = useMutation({
@@ -72,17 +111,29 @@ function LeadsPage() {
     },
   })
 
-  const needle = q.trim().toLowerCase()
-  const rows = data.rows.filter(
-    (l) =>
-      (!tahap || l.stage === tahap) &&
-      (!needle ||
-        [l.name, l.company, l.phone, l.jobType, l.location]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(needle)),
+  const range = dateRange(search)
+  const filtered = Boolean(tahap || search.q || search.sumber || search.pic || range)
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? (view === 'open' ? 'follow-up' : 'terbaru')
+  const rows = sortRows(
+    data.rows.filter(
+      (l) =>
+        (!tahap || l.stage === tahap) &&
+        matchesText(search.q, l.name, l.company, l.phone, l.jobType, l.location) &&
+        (!search.sumber || l.source === search.sumber) &&
+        (!search.pic || l.assignedTo === search.pic) &&
+        inDates(l.createdAt, range),
+    ),
+    sort,
   )
+  const sources = optionsFrom(data.rows, (l) => ({
+    value: l.source,
+    label: leadSourceLabel[l.source],
+  }))
+  const assignees = optionsFrom(data.rows, (l) => ({ value: l.assignedTo, label: l.assigneeName }))
   const openValue = data.rows
     .filter((l) => l.stage !== 'won' && l.stage !== 'lost')
     .reduce((sum, l) => sum + Number(l.quote?.total ?? l.estimatedValue ?? 0), 0)
@@ -126,10 +177,11 @@ function LeadsPage() {
               <Link
                 key={stage}
                 to="/leads"
-                search={{
-                  view: stage === 'won' ? 'closed' : view === 'closed' ? undefined : view,
+                search={(prev) => ({
+                  ...prev,
+                  view: stage === 'won' ? 'closed' : view === 'closed' ? undefined : search.view,
                   tahap: active ? undefined : stage,
-                }}
+                })}
                 aria-pressed={active}
                 className={cn(
                   'group grid gap-0.5 px-5 py-3.5 no-underline hover:bg-subtle',
@@ -153,7 +205,11 @@ function LeadsPage() {
           </span>
           <Link
             to="/leads"
-            search={{ view: 'closed', tahap: tahap === 'lost' ? undefined : 'lost' }}
+            search={(prev) => ({
+              ...prev,
+              view: 'closed',
+              tahap: tahap === 'lost' ? undefined : 'lost',
+            })}
             className="hover:text-foreground"
           >
             Kalah: {data.counts.lost ?? 0}
@@ -161,27 +217,23 @@ function LeadsPage() {
         </div>
       </Card>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Cari lead"
-            placeholder="Cari nama, perusahaan, kebutuhan"
-            className="pl-9"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
+      <FilterBar>
+        <SearchBox
+          label="Cari lead"
+          placeholder="Cari nama, perusahaan, kebutuhan"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
         <nav className="flex rounded-lg border border-input bg-card p-0.5" aria-label="Tampilan">
           {views.map((v) => (
             <Link
               key={v.value}
               to="/leads"
-              search={{ view: v.value === 'open' ? undefined : v.value }}
+              search={(prev) => ({
+                ...prev,
+                view: v.value === 'open' ? undefined : v.value,
+                tahap: undefined,
+              })}
               aria-pressed={view === v.value}
               className={cn(
                 'rounded-md px-3 py-1 text-sm font-medium text-muted-foreground no-underline hover:text-foreground',
@@ -192,12 +244,51 @@ function LeadsPage() {
             </Link>
           ))}
         </nav>
-        {tahap ? (
-          <Link to="/leads" search={{ view }} className="text-sm text-accent-foreground">
-            Hapus filter {leadStageMeta[tahap].label}
-          </Link>
+        {sources.length ? (
+          <FilterSelect
+            label="Sumber"
+            allLabel="Semua sumber"
+            options={sources}
+            value={search.sumber}
+            onChange={(sumber) => setSearch({ sumber: searchOneOf(sumber, leadSources) })}
+          />
         ) : null}
-      </div>
+        {assignees.length ? (
+          <FilterSelect
+            label="PIC"
+            allLabel="Semua PIC"
+            options={assignees}
+            value={search.pic}
+            onChange={(pic) => setSearch({ pic })}
+          />
+        ) : null}
+        <PeriodFilter label="Tanggal masuk" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Urutkan"
+          options={[...sorts]}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={rows.length}
+        total={data.rows.length}
+        noun="lead"
+        active={filtered}
+        onReset={() =>
+          navigate({ search: { view: search.view, urut: search.urut }, replace: true })
+        }
+      >
+        {tahap ? <span>Tahap {leadStageMeta[tahap].label}</span> : null}
+        {rows.length ? (
+          <span>
+            Nilai{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(String(rows.reduce((sum, l) => sum + leadValue(l), 0)))}
+            </span>
+          </span>
+        ) : null}
+      </FilterSummary>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -229,7 +320,7 @@ function LeadsPage() {
                       ? view === 'open'
                         ? 'Belum ada lead aktif. Catat setiap orang yang tanya harga lewat WA atau telepon, supaya tidak ada yang lupa di-follow-up.'
                         : 'Belum ada lead di sini.'
-                      : 'Tidak ada lead yang cocok.'}
+                      : 'Tidak ada lead yang cocok dengan filter.'}
                   </td>
                 </tr>
               ) : (
@@ -241,6 +332,21 @@ function LeadsPage() {
       </Card>
     </>
   )
+}
+
+const leadValue = (l: LeadRow) => Number(l.quote?.total ?? l.estimatedValue ?? 0)
+
+function sortRows(rows: LeadRow[], sort: Sort) {
+  const by: Record<Sort, (a: LeadRow, b: LeadRow) => number> = {
+    // Leads without a follow-up date go last, newest first among them.
+    'follow-up': (a, b) =>
+      (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999') ||
+      b.createdAt.localeCompare(a.createdAt),
+    terbaru: (a, b) => b.createdAt.localeCompare(a.createdAt),
+    terlama: (a, b) => a.createdAt.localeCompare(b.createdAt),
+    nilai: (a, b) => leadValue(b) - leadValue(a),
+  }
+  return [...rows].sort(by[sort])
 }
 
 function LeadTableRow({ lead, today }: { lead: LeadRow; today: string }) {

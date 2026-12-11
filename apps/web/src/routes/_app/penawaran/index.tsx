@@ -1,9 +1,23 @@
-import { formatRupiah } from '@fabrikasi/core/money'
+import { formatRupiah, sumDecimals } from '@fabrikasi/core/money'
 import { todayIn } from '@fabrikasi/core/numbering'
 import { type QuoteStatus, quoteStatuses } from '@fabrikasi/core/schemas'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { FileSpreadsheet, Plus } from 'lucide-react'
+import {
+  dateRange,
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  inDates,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  PeriodFilter,
+  SearchBox,
+  searchOneOf,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
@@ -22,11 +36,28 @@ const tabs: { status?: QuoteStatus; label: string }[] = [
   { status: 'rejected', label: 'Ditolak' },
 ]
 
+const sorts = [
+  { value: 'terbaru', label: 'Terbaru' },
+  { value: 'terlama', label: 'Terlama' },
+  { value: 'nilai', label: 'Nilai terbesar' },
+  { value: 'berlaku', label: 'Masa berlaku terdekat' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+/** The list carries customer names, not ids, so the filter keeps the name. */
+const searchName = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : undefined
+
+type Search = ListSearch & { status?: QuoteStatus; customer?: string }
+
 export const Route = createFileRoute('/_app/penawaran/')({
-  validateSearch: (search: Record<string, unknown>): { status?: QuoteStatus } =>
-    quoteStatuses.includes(search.status as QuoteStatus)
-      ? { status: search.status as QuoteStatus }
-      : {},
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    status: quoteStatuses.includes(search.status as QuoteStatus)
+      ? (search.status as QuoteStatus)
+      : undefined,
+    ...listSearch(search),
+    customer: searchName(search.customer),
+  }),
   loaderDeps: ({ search }) => ({ status: search.status }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(quotesQuery(deps.status)),
   component: QuotesPage,
@@ -37,16 +68,37 @@ const th =
 const td = 'border-b border-divider px-5 py-3 text-muted-foreground'
 
 function QuotesPage() {
-  const { status } = Route.useSearch()
-  const { data: quotes } = useSuspenseQuery(quotesQuery(status))
+  const search = Route.useSearch()
+  const { status } = search
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+  const { data: all } = useSuspenseQuery(quotesQuery(status))
   const today = todayIn()
   const can = useCan()
+  const range = dateRange(search)
+  const filtered = Boolean(search.q || search.customer || range)
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? 'terbaru'
+  const quotes = sortRows(
+    all.filter(
+      (q) =>
+        matchesText(search.q, q.number, q.subject, q.customerName) &&
+        (!search.customer || q.customerName === search.customer) &&
+        inDates(q.issueDate, range),
+    ),
+    sort,
+  )
+  const customers = optionsFrom(all, (q) => ({ value: q.customerName, label: q.customerName }))
 
   return (
     <>
       <PageHeader
         title="Penawaran"
-        description={`${quotes.length} penawaran${status ? '' : ' aktif'}`}
+        description={`${all.length} penawaran${status ? '' : ' aktif'}`}
         actions={
           <>
             <Button variant="ghost" onClick={() => void exportQuotes(quotes, today)}>
@@ -68,22 +120,64 @@ function QuotesPage() {
           <Link
             key={tab.label}
             to="/penawaran"
-            search={tab.status ? { status: tab.status } : {}}
-            activeOptions={{ includeSearch: true }}
+            search={(prev) => ({ ...prev, status: tab.status })}
+            activeOptions={{ includeSearch: true, explicitUndefined: true }}
             className={tabLink}
           >
             {tab.label}
           </Link>
         ))}
       </TabNav>
+      <FilterBar>
+        <SearchBox
+          label="Cari penawaran"
+          placeholder="Cari nomor, pekerjaan, customer"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
+        {customers.length ? (
+          <FilterSelect
+            label="Customer"
+            allLabel="Semua customer"
+            options={customers}
+            value={search.customer}
+            onChange={(customer) => setSearch({ customer })}
+          />
+        ) : null}
+        <PeriodFilter label="Tanggal penawaran" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Urutkan"
+          options={[...sorts]}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={quotes.length}
+        total={all.length}
+        noun="penawaran"
+        active={filtered}
+        onReset={() => navigate({ search: { status, urut: search.urut }, replace: true })}
+      >
+        {quotes.length ? (
+          <span>
+            Nilai{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(sumDecimals(quotes.map((q) => q.total)))}
+            </span>
+          </span>
+        ) : null}
+      </FilterSummary>
 
       {quotes.length === 0 ? (
         <Card className="px-5 py-10 text-center text-sm text-muted-foreground">
-          {status
-            ? 'Tidak ada penawaran dengan status ini.'
-            : can('quotes.edit')
-              ? 'Belum ada penawaran. Buat penawaran pertama dari tombol di atas.'
-              : 'Belum ada penawaran.'}
+          {filtered
+            ? 'Tidak ada penawaran yang cocok dengan filter.'
+            : status
+              ? 'Tidak ada penawaran dengan status ini.'
+              : can('quotes.edit')
+                ? 'Belum ada penawaran. Buat penawaran pertama dari tombol di atas.'
+                : 'Belum ada penawaran.'}
         </Card>
       ) : (
         <>
@@ -185,6 +279,16 @@ function QuotesPage() {
 }
 
 type QuoteRow = QuoteList[number]
+
+function sortRows(rows: QuoteRow[], sort: Sort) {
+  const by: Record<Sort, (a: QuoteRow, b: QuoteRow) => number> = {
+    terbaru: (a, b) => b.issueDate.localeCompare(a.issueDate) || b.number.localeCompare(a.number),
+    terlama: (a, b) => a.issueDate.localeCompare(b.issueDate) || a.number.localeCompare(b.number),
+    nilai: (a, b) => Number(b.total) - Number(a.total),
+    berlaku: (a, b) => a.validUntil.localeCompare(b.validUntil),
+  }
+  return [...rows].sort(by[sort])
+}
 
 function exportQuotes(rows: QuoteRow[], today: string) {
   const date = (value: string) => new Date(`${value}T00:00:00Z`)
