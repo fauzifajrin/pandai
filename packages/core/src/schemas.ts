@@ -316,6 +316,12 @@ const hexColor = z
 
 /** A sample quote or invoice in a template, before the choice is saved. */
 /** Documents the template preview in Pengaturan → Dokumen can show. */
+/** How many months the dashboard's trends cover. */
+export const dashboardPeriods = ['6', '12'] as const
+export const dashboardTrendQuery = z.object({
+  months: z.enum(dashboardPeriods).default('12').transform(Number),
+})
+
 export const previewDocuments = [
   'quote',
   'invoice',
