@@ -124,11 +124,12 @@ function Ledger() {
     enabled: can('vendors.view') || canEdit || can('cash.record'),
   })
   const active = accounts.filter((a) => !a.archived)
-  // Archived accounts are hidden below and left out of the dashboard total too.
+  // "Semua akun" is the open accounts, here, in the book and on the dashboard;
+  // an archived one gets a chip only while it's being looked at.
   const totalBalance = sumDecimals(active.map((a) => a.balance ?? '0'))
   const single = search.akun ? accounts.find((a) => a.id === search.akun) : undefined
   const [insights, setInsights] = useStoredFlag('fabrikasi:kas-grafik', true)
-  const hasFlow = book.rows.some((r) => search.akun || !r.transferId)
+  const hasFlow = book.rows.some((r) => !r.internal)
   const rows = shownRows(book.rows, search)
   const narrowed = Boolean(search.q || search.jenis)
 
@@ -198,11 +199,11 @@ function Ledger() {
           selected={!search.akun}
           search={{ ...search, akun: undefined }}
         />
-        {active.map((a) => (
+        {[...active, ...(single?.archived ? [single] : [])].map((a) => (
           <AccountChip
             key={a.id}
             label={a.name}
-            hint={a.kind === 'bank' ? (a.bankName ?? 'Bank') : 'Kas'}
+            hint={a.archived ? 'Diarsipkan' : a.kind === 'bank' ? (a.bankName ?? 'Bank') : 'Kas'}
             balance={a.balance}
             selected={search.akun === a.id}
             search={{ ...search, akun: a.id }}
@@ -273,14 +274,7 @@ function Ledger() {
       </FilterBar>
 
       <CashStats book={book} single={Boolean(search.akun)} />
-      {insights ? (
-        <CashInsights
-          book={book}
-          single={Boolean(search.akun)}
-          search={search}
-          linkRows={canEdit}
-        />
-      ) : null}
+      {insights ? <CashInsights book={book} search={search} linkRows={canEdit} /> : null}
 
       {book.rows.length ? (
         <>

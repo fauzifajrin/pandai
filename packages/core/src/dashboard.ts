@@ -1,22 +1,8 @@
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import Decimal from 'decimal.js'
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  lte,
-  ne,
-  sql,
-} from 'drizzle-orm'
-import { listCashAccounts } from './cash'
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, lte, ne, sql } from 'drizzle-orm'
+import { inOpenAccount, listCashAccounts, movesOpenMoney } from './cash'
 import { projectBudgets } from './estimates'
 import { latestProgress } from './field-updates'
 import { invoiceAging, receivableSummary } from './invoices'
@@ -28,7 +14,7 @@ const { cashCategories, cashTransactions, customers, projects, quotes, stockMove
 
 const activeStatuses = ['preparation', 'fabrication', 'delivery'] as const
 
-/** Money on hand across open accounts, and what moved today (transfers left out). */
+/** Money on hand across open accounts, and what moved in or out of them today. */
 export async function cashSummary(tx: Tx, today = todayIn()) {
   const accounts = (await listCashAccounts(tx)).filter((a) => !a.archived)
   const moved = await tx
@@ -38,7 +24,7 @@ export async function cashSummary(tx: Tx, today = todayIn()) {
       count: count(),
     })
     .from(cashTransactions)
-    .where(and(eq(cashTransactions.date, today), isNull(cashTransactions.transferId)))
+    .where(and(eq(cashTransactions.date, today), inOpenAccount, movesOpenMoney))
     .groupBy(cashTransactions.direction)
   const of = (direction: 'in' | 'out') => moved.find((m) => m.direction === direction)
   return {
@@ -294,7 +280,7 @@ export function monthRange(today: string, months: number) {
 const monthOf = (column: typeof cashTransactions.date) => sql<string>`to_char(${column}, 'YYYY-MM')`
 
 /**
- * Money in and out per month (transfers between own accounts left out), and
+ * Money in and out of the open accounts per month (transfers between them left out), and
  * where the money went, by category, over the same months.
  */
 export async function cashTrend(tx: Tx, months: string[], today: string, topCategories = 5) {
@@ -302,7 +288,8 @@ export async function cashTrend(tx: Tx, months: string[], today: string, topCate
   const inRange = and(
     gte(cashTransactions.date, from),
     lte(cashTransactions.date, today),
-    isNull(cashTransactions.transferId),
+    inOpenAccount,
+    movesOpenMoney,
   )
   const month = monthOf(cashTransactions.date)
   const rows = await tx

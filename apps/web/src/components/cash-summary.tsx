@@ -32,9 +32,8 @@ export type CashSearch = {
   jenis?: Direction
 }
 
-/** Moving money between own accounts is income or spending only in one account's book. */
-const counted = (rows: Row[], single: boolean) =>
-  single ? rows : rows.filter((r) => !r.transferId)
+/** Money in or out of the accounts in view: a transfer between two of them is neither. */
+const counted = (rows: Row[]) => rows.filter((r) => !r.internal)
 const signed = (r: Row) => (r.direction === 'in' ? Number(r.amount) : -Number(r.amount))
 
 const shortMonths = [
@@ -108,7 +107,7 @@ export function useStoredFlag(key: string, initial: boolean) {
 /** The period in four figures, each with what it's made of or how it moved. */
 export function CashStats({ book, single }: { book: CashBook; single: boolean }) {
   const { summary, period } = book
-  const rows = counted(book.rows, single)
+  const rows = counted(book.rows)
   const count = (direction: Direction) => rows.filter((r) => r.direction === direction).length
   const balance =
     summary.opening !== null && summary.closing !== null
@@ -319,16 +318,14 @@ const stepTitle: Record<Flow['step'], string> = {
  */
 export function CashInsights({
   book,
-  single,
   search,
   linkRows,
 }: {
   book: CashBook
-  single: boolean
   search: CashSearch
   linkRows: boolean
 }) {
-  const rows = counted(book.rows, single)
+  const rows = counted(book.rows)
   if (rows.length === 0) return null
   return (
     <div className="mb-5 grid gap-4">

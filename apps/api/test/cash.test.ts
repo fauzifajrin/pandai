@@ -11,7 +11,13 @@ type Book = {
     totalOut: string
     previous: { key: string; from: string; to: string; totalIn: string; totalOut: string } | null
   }
-  rows: { id: string; description: string; balance: string | null; createdByName: string }[]
+  rows: {
+    id: string
+    description: string
+    balance: string | null
+    createdByName: string
+    internal: boolean
+  }[]
 }
 
 let owner = ''
@@ -330,5 +336,103 @@ describe('cash book API', () => {
       call(`/api/cash/transactions?project=${projectId}`, { cookie: owner }),
     )
     expect(project.summary.previous).toBeNull()
+  })
+
+  it('leaves an archived account out of all accounts, but not out of a project', async () => {
+    type Trend = { cash: { months: { month: string; in: string; out: string }[] } }
+    const thisMonth = async () =>
+      (await json<Trend>(call('/api/dashboard/trend', { cookie: owner }))).cash.months.find(
+        (m) => m.month === month,
+      )
+    const bookOf = (query: string) =>
+      json<Book>(call(`/api/cash/transactions?${query}`, { cookie: owner }))
+    const before = await bookOf(`month=${month}`)
+    const trendBefore = await thisMonth()
+
+    const old = await json<{ id: string }>(
+      call('/api/cash/accounts', {
+        method: 'POST',
+        cookie: owner,
+        body: { name: 'Kas lama', kind: 'cash', openingBalance: '2.000.000' },
+      }),
+      201,
+    )
+    await json(
+      call('/api/cash/transactions', {
+        method: 'POST',
+        cookie: owner,
+        body: {
+          direction: 'in',
+          accountId: old.id,
+          date: `${shift(month, -1)}-01`,
+          amount: '1.000.000',
+          description: 'Uang masuk lama',
+          categoryId: otherIn,
+          projectId: '',
+          costType: null,
+        },
+      }),
+      201,
+    )
+    await json(
+      call('/api/cash/transactions', {
+        method: 'POST',
+        cookie: owner,
+        body: cost({ accountId: old.id, amount: '200.000', description: 'Cat dari kas lama' }),
+      }),
+      201,
+    )
+    await json(
+      call('/api/cash/transfers', {
+        method: 'POST',
+        cookie: owner,
+        body: { fromAccountId: old.id, toAccountId: pettyCash, date: today, amount: '300.000' },
+      }),
+      201,
+    )
+    await json(
+      call(`/api/cash/accounts/${old.id}`, {
+        method: 'PUT',
+        cookie: owner,
+        body: { name: 'Kas lama', kind: 'cash', openingBalance: '2.000.000', archived: true },
+      }),
+    )
+
+    // All accounts: the archived one's balance and entries are gone; what it
+    // handed over to an open account is money in.
+    const all = await bookOf(`month=${month}`)
+    const plus = (a: string | null, b: number) => (Number(a) + b).toFixed(2)
+    expect(all.summary).toMatchObject({
+      opening: before.summary.opening,
+      totalIn: plus(before.summary.totalIn, 300_000),
+      totalOut: before.summary.totalOut,
+      closing: plus(before.summary.closing, 300_000),
+    })
+    expect(all.rows.some((r) => r.description === 'Cat dari kas lama')).toBe(false)
+    const handedOver = all.rows.filter((r) => r.description.includes('Kas lama'))
+    expect(handedOver.map((r) => r.internal)).toEqual([false])
+    // Transfers between open accounts still only move money around.
+    expect(all.rows.filter((r) => r.internal).length).toBeGreaterThan(0)
+    // The month after sets itself against the same figures.
+    const next = await bookOf(`month=${shift(month, 1)}`)
+    expect(next.summary.previous).toMatchObject({
+      totalIn: all.summary.totalIn,
+      totalOut: all.summary.totalOut,
+    })
+    // So does the dashboard.
+    const trendAfter = await thisMonth()
+    expect(trendAfter?.in).toBe(plus(trendBefore?.in ?? '0', 300_000))
+    expect(trendAfter?.out).toBe(trendBefore?.out)
+
+    // The archived account on its own still has its whole book.
+    const alone = await bookOf(`account=${old.id}&month=${month}`)
+    expect(alone.summary).toMatchObject({
+      opening: '3000000.00',
+      totalOut: '500000.00',
+      closing: '2500000.00',
+    })
+    // A project's costs are its own, whatever account paid them.
+    const project = await bookOf(`project=${projectId}`)
+    expect(project.rows.some((r) => r.description === 'Cat dari kas lama')).toBe(true)
   })
 })
