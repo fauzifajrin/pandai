@@ -10,6 +10,7 @@ import {
   eq,
   gte,
   inArray,
+  isNull,
   lt,
   lte,
   max,
@@ -368,6 +369,26 @@ const lastDayOf = (month: string) => {
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
 }
 
+const monthBefore = (month: string) => {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)
+}
+
+/**
+ * The month before, to set this one against. For the running month only up to
+ * today's day, so half a month isn't weighed against a whole one.
+ */
+function comparedPeriod(month: string, today = todayIn()) {
+  const before = monthBefore(month)
+  const last = lastDayOf(before)
+  const day = Math.min(Number(today.slice(8, 10)), Number(last.slice(8, 10)))
+  return {
+    month: before,
+    from: `${before}-01`,
+    to: today.slice(0, 7) === month ? `${before}-${String(day).padStart(2, '0')}` : last,
+  }
+}
+
 /**
  * The cash book for a month (or a project's whole history), newest first.
  * For a whole account the rows carry a running balance and the period an
@@ -412,6 +433,37 @@ export async function listCashTransactions(
       .reduce((sum, r) => sum.plus(r.amount), new Decimal(0))
   const totalIn = total('in')
   const totalOut = total('out')
+
+  let previous: {
+    month: string
+    from: string
+    to: string
+    totalIn: string
+    totalOut: string
+  } | null = null
+  if (period) {
+    const compared = comparedPeriod(period.month)
+    const sumOf = (direction: CashDirection) =>
+      money(
+        sql`coalesce(sum(${cashTransactions.amount}) filter (where ${cashTransactions.direction} = ${direction}), 0)`,
+      )
+    const [before] = await tx
+      .select({ totalIn: sumOf('in'), totalOut: sumOf('out') })
+      .from(cashTransactions)
+      .where(
+        and(
+          filters,
+          gte(cashTransactions.date, compared.from),
+          lte(cashTransactions.date, compared.to),
+          query.account ? undefined : isNull(cashTransactions.transferId),
+        ),
+      )
+    previous = {
+      ...compared,
+      totalIn: before?.totalIn ?? '0.00',
+      totalOut: before?.totalOut ?? '0.00',
+    }
+  }
 
   // Balances only make sense for whole accounts over a period.
   const withBalance = period && !query.project && !query.category && !query.vendor && !createdBy
@@ -459,6 +511,7 @@ export async function listCashTransactions(
             ),
           )
           .toFixed(2) ?? null,
+      previous,
     },
     rows: rows.map((r) => ({ ...r, balance: balances.get(r.id) ?? null })),
   }

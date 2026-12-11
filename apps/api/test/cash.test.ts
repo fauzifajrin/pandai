@@ -4,7 +4,13 @@ import { addMember, call, cleanup, json, png, signUpWithTenant, upload } from '.
 type Account = { id: string; name: string; balance: string | null }
 type Category = { id: string; direction: 'in' | 'out'; name: string }
 type Book = {
-  summary: { opening: string | null; closing: string | null; totalIn: string; totalOut: string }
+  summary: {
+    opening: string | null
+    closing: string | null
+    totalIn: string
+    totalOut: string
+    previous: { month: string; from: string; to: string; totalIn: string; totalOut: string } | null
+  }
   rows: { id: string; description: string; balance: string | null; createdByName: string }[]
 }
 
@@ -21,6 +27,14 @@ const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' })
   .format(new Date())
   .slice(0, 7)
 const today = `${month}-01`
+const shift = (m: string, by: number) => {
+  const [y, mm] = m.split('-').map(Number) as [number, number]
+  return new Date(Date.UTC(y, mm - 1 + by, 1)).toISOString().slice(0, 7)
+}
+const lastDay = (m: string) => {
+  const [y, mm] = m.split('-').map(Number) as [number, number]
+  return new Date(Date.UTC(y, mm, 0)).toISOString().slice(0, 10)
+}
 
 const cost = (overrides: Record<string, unknown> = {}) => ({
   direction: 'out',
@@ -103,11 +117,12 @@ describe('cash book API', () => {
     const book = await json<Book>(
       call(`/api/cash/transactions?account=${pettyCash}&month=${month}`, { cookie: owner }),
     )
-    expect(book.summary).toEqual({
+    expect(book.summary).toMatchObject({
       opening: '0.00',
       totalIn: '5000000.00',
       totalOut: '250000.00',
       closing: '4750000.00',
+      previous: { month: shift(month, -1), totalIn: '0.00', totalOut: '0.00' },
     })
     expect(book.rows.map((r) => r.balance)).toEqual(['4750000.00', '5000000.00'])
 
@@ -234,5 +249,75 @@ describe('cash book API', () => {
       call(`/api/cash/imports/${imported.id}`, { method: 'DELETE', cookie: owner }),
     )
     expect(undo.rowCount).toBe(2)
+  })
+
+  it('sets a month against the same days of the month before', async () => {
+    const before = shift(month, -1)
+    const todayDay = Number(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()).slice(8),
+    )
+    const sameDay = `${before}-${String(Math.min(todayDay, Number(lastDay(before).slice(8)))).padStart(2, '0')}`
+    const bca = await json<{ id: string }>(
+      call('/api/cash/accounts', {
+        method: 'POST',
+        cookie: owner,
+        body: { name: 'BCA', kind: 'bank', openingBalance: '0' },
+      }),
+      201,
+    )
+    await json(
+      call('/api/cash/transactions', {
+        method: 'POST',
+        cookie: owner,
+        body: cost({
+          accountId: bca.id,
+          date: `${before}-01`,
+          amount: '100.000',
+          description: 'Sewa genset',
+          projectId: '',
+          costType: null,
+        }),
+      }),
+      201,
+    )
+    await json(
+      call('/api/cash/transfers', {
+        method: 'POST',
+        cookie: owner,
+        body: {
+          fromAccountId: bca.id,
+          toAccountId: pettyCash,
+          date: `${before}-01`,
+          amount: '50.000',
+        },
+      }),
+      201,
+    )
+
+    // All accounts: the running month against last month up to today's day, transfers left out.
+    const all = await json<Book>(call(`/api/cash/transactions?month=${month}`, { cookie: owner }))
+    expect(all.summary.previous).toEqual({
+      month: before,
+      from: `${before}-01`,
+      to: sameDay,
+      totalIn: '0.00',
+      totalOut: '100000.00',
+    })
+    // One account counts the transfer out of it.
+    const one = await json<Book>(
+      call(`/api/cash/transactions?account=${bca.id}&month=${month}`, { cookie: owner }),
+    )
+    expect(one.summary.previous).toMatchObject({ totalIn: '0.00', totalOut: '150000.00' })
+    // A past month is set against the whole month before it.
+    const past = await json<Book>(call(`/api/cash/transactions?month=${before}`, { cookie: owner }))
+    expect(past.summary).toMatchObject({
+      totalOut: '100000.00',
+      previous: { month: shift(month, -2), to: lastDay(shift(month, -2)) },
+    })
+    // Without a month (a project's whole history) there is nothing to compare.
+    const project = await json<Book>(
+      call(`/api/cash/transactions?project=${projectId}`, { cookie: owner }),
+    )
+    expect(project.summary.previous).toBeNull()
   })
 })

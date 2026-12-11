@@ -2,11 +2,6 @@ import { formatRupiah } from '@fabrikasi/core/money'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { FileSpreadsheet } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { type DashboardPeriod, type DashboardTrend, dashboardTrendQuery } from '@/lib/dashboard'
-import { downloadXlsx } from '@/lib/excel'
-import { cn } from '@/lib/utils'
 import {
   CashFlowChart,
   type CashMonth,
@@ -19,7 +14,12 @@ import {
   RankedBars,
   SegmentedBar,
   Swatch,
-} from './charts'
+} from '@/components/charts'
+import { Button } from '@/components/ui/button'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { type DashboardPeriod, type DashboardTrend, dashboardTrendQuery } from '@/lib/dashboard'
+import { downloadXlsx } from '@/lib/excel'
+import { cn } from '@/lib/utils'
 
 const periods: { value: DashboardPeriod; label: string }[] = [
   { value: '6', label: '6 bulan' },
@@ -150,7 +150,7 @@ function CashFlowCard({ cash }: { cash: Cash }) {
         />
       </div>
       <div className="relative px-5 pt-4 pb-2">
-        <CashFlowChart data={cash.months} />
+        <CashFlowChart data={cash.months.map((m) => ({ key: m.month, in: m.in, out: m.out }))} />
         {empty ? (
           <p className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-sm text-muted-foreground">
             Belum ada transaksi kas di periode ini.

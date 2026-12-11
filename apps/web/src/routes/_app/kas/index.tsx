@@ -5,6 +5,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   ArrowLeftRight,
+  ChartColumn,
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { CashInsights, CashStats, useStoredFlag } from '@/components/cash-summary'
 import { CashTabs } from '@/components/cash-tabs'
 import { PageHeader } from '@/components/page-header'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -85,6 +87,8 @@ function Ledger() {
   const category = categories?.find((c) => c.id === search.kategori)
   const project = search.proyek ? book.rows.find((r) => r.project)?.project : undefined
   const vendor = search.vendor ? book.rows.find((r) => r.vendor)?.vendor : undefined
+  const [insights, setInsights] = useStoredFlag('fabrikasi:kas-grafik', true)
+  const hasFlow = book.rows.some((r) => search.akun || !r.transferId)
 
   return (
     <>
@@ -183,28 +187,29 @@ function Ledger() {
             Vendor {vendor?.name ?? ''}
           </FilterChip>
         ) : null}
+        {hasFlow ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            aria-pressed={insights}
+            onClick={() => setInsights(!insights)}
+          >
+            <ChartColumn aria-hidden="true" />
+            {insights ? 'Sembunyikan grafik' : 'Tampilkan grafik'}
+          </Button>
+        ) : null}
       </div>
 
-      <Card className="mb-5 grid grid-cols-2 divide-divider sm:grid-cols-4 sm:divide-x">
-        {book.summary.opening !== null ? (
-          <Stat label={single ? 'Saldo awal' : 'Saldo awal semua akun'}>
-            {formatRupiah(book.summary.opening)}
-          </Stat>
-        ) : null}
-        <Stat label="Masuk" tone="ok">
-          {formatRupiah(book.summary.totalIn)}
-        </Stat>
-        <Stat label="Keluar" tone="err">
-          {formatRupiah(book.summary.totalOut)}
-        </Stat>
-        {book.summary.closing !== null ? (
-          <Stat label="Saldo akhir">{formatRupiah(book.summary.closing)}</Stat>
-        ) : (
-          <Stat label="Selisih">
-            {formatRupiah(sumDecimals([book.summary.totalIn, `-${book.summary.totalOut}`]))}
-          </Stat>
-        )}
-      </Card>
+      <CashStats book={book} single={Boolean(search.akun)} />
+      {insights ? (
+        <CashInsights
+          book={book}
+          single={Boolean(search.akun)}
+          search={search}
+          linkRows={canEdit}
+        />
+      ) : null}
 
       <Transactions
         rows={book.rows}
@@ -323,31 +328,6 @@ function FilterChip({ search, children }: { search: Search; children: ReactNode 
       <span className="truncate">{children}</span>
       <X className="size-3.5 flex-none" aria-label="Hapus filter" />
     </Link>
-  )
-}
-
-function Stat({
-  label,
-  tone,
-  children,
-}: {
-  label: string
-  tone?: 'ok' | 'err'
-  children: ReactNode
-}) {
-  return (
-    <div className="px-5 py-3.5">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div
-        className={cn(
-          'mt-0.5 text-[15px] font-semibold tabular-nums',
-          tone === 'ok' && 'text-ok',
-          tone === 'err' && 'text-err',
-        )}
-      >
-        {children}
-      </div>
-    </div>
   )
 }
 
