@@ -3,12 +3,12 @@ import { formatQty, formatRupiah } from '@fabrikasi/core/money'
 import { todayIn } from '@fabrikasi/core/numbering'
 import { Link } from '@tanstack/react-router'
 import { AlertTriangle, CircleCheck, Inbox, PackageMinus } from 'lucide-react'
+import { agingColor, compactRupiah, Meter, SegmentedBar, Swatch } from '@/components/charts'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard } from '@/lib/dashboard'
 import { followUpDue, leadStageMeta } from '@/lib/leads'
 import { projectStatusMeta } from '@/lib/projects'
 import { cn } from '@/lib/utils'
-import { agingColor, compactRupiah, Meter, SegmentedBar, Swatch } from './charts'
 
 const shortDate = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',

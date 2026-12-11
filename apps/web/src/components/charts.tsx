@@ -138,33 +138,56 @@ export function Swatch({ color, className }: { color: string; className?: string
 }
 
 export type CashMonth = { month: string; in: string; out: string }
+/** One column pair: a month ("2026-12") or a day ("2026-12-11") as the key. */
+export type FlowPoint = { key: string; in: string | number; out: string | number }
 
-const plotHeight = 190
 const plotTop = 10
 const axisBand = 24
 const axisWidth = 46
 
 /**
- * Money in and out per month as paired columns on one axis. Hovering or
- * focusing a month shows both amounts and the difference.
+ * Money in and out per month (or per day) as paired columns on one axis.
+ * Hovering or focusing a column pair shows both amounts and the difference,
+ * plus any extra rows given for it.
  */
-export function CashFlowChart({ data }: { data: CashMonth[] }) {
+export function CashFlowChart({
+  data,
+  axisLabel = shortMonth,
+  title = longMonth,
+  labelFrom = 'end',
+  labelGap = 30,
+  plotHeight = 190,
+  extraRows,
+}: {
+  data: FlowPoint[]
+  /** The short name under a column pair. */
+  axisLabel?: (key: string) => string
+  /** The name in the tooltip and for screen readers. */
+  title?: (key: string) => string
+  /** When names are thinned out, count from the first or the last column. */
+  labelFrom?: 'start' | 'end'
+  /** The least room, in pixels, between two names under the axis. */
+  labelGap?: number
+  plotHeight?: number
+  extraRows?: (index: number) => { label: string; value: string }[]
+}) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
-  const values = data.map((d) => ({ month: d.month, in: Number(d.in), out: Number(d.out) }))
+  const values = data.map((d) => ({ key: d.key, in: Number(d.in), out: Number(d.out) }))
   const ticks = axisTicks(Math.max(0, ...values.flatMap((v) => [v.in, v.out])))
   const domain = ticks.at(-1) ?? 1
   const base = plotTop + plotHeight
   const y = (v: number) => base - (v / domain) * plotHeight
   const plotWidth = Math.max(0, width - axisWidth)
   const band = values.length ? plotWidth / values.length : 0
-  const barWidth = Math.max(3, Math.min(16, (band * 0.7 - 2) / 2))
+  const barWidth = Math.max(2, Math.min(16, (band * 0.7 - 2) / 2))
   const visible = (v: number) => (v > 0 ? Math.min(y(v), base - 1.5) : base)
   const current = active === null ? null : values[active]
   const left = (i: number) => axisWidth + band * i
-  // On a narrow chart every other month is named, counting back from the latest.
-  const labelEvery = band < 30 ? 2 : 1
-  const named = (i: number) => active === i || (values.length - 1 - i) % labelEvery === 0
+  // On a narrow chart only every n-th column is named; the active one always is.
+  const labelEvery = band > 0 ? Math.max(1, Math.ceil(labelGap / band)) : 1
+  const named = (i: number) =>
+    active === i || (labelFrom === 'end' ? values.length - 1 - i : i) % labelEvery === 0
 
   return (
     <div
@@ -204,7 +227,7 @@ export function CashFlowChart({ data }: { data: CashMonth[] }) {
           {values.map((v, i) => {
             const center = left(i) + band / 2
             return (
-              <g key={v.month}>
+              <g key={v.key}>
                 {active === i ? (
                   <rect
                     x={left(i) + 1}
@@ -229,20 +252,20 @@ export function CashFlowChart({ data }: { data: CashMonth[] }) {
                   textAnchor="middle"
                   className={cn('text-[11px]', active === i ? 'fill-foreground' : 'fill-faint')}
                 >
-                  {named(i) ? shortMonth(v.month) : ''}
+                  {named(i) ? axisLabel(v.key) : ''}
                 </text>
               </g>
             )
           })}
         </svg>
       ) : null}
-      {/* The whole month, axis label included, is the hover and focus target. */}
+      {/* The whole column pair, axis label included, is the hover and focus target. */}
       {width > 0
         ? values.map((v, i) => (
             <button
-              key={v.month}
+              key={v.key}
               type="button"
-              aria-label={`${longMonth(v.month)}: masuk ${formatRupiah(v.in)}, keluar ${formatRupiah(v.out)}`}
+              aria-label={`${title(v.key)}: masuk ${formatRupiah(v.in)}, keluar ${formatRupiah(v.out)}`}
               className="absolute cursor-default rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               style={{ left: left(i), top: plotTop, width: band, height: plotHeight + axisBand }}
               onPointerEnter={() => setActive(i)}
@@ -253,7 +276,7 @@ export function CashFlowChart({ data }: { data: CashMonth[] }) {
         : null}
       {current && active !== null ? (
         <ChartTooltip
-          title={longMonth(current.month)}
+          title={title(current.key)}
           side={left(active) + band / 2 < width / 2 ? 'right' : 'left'}
           anchor={
             left(active) + band / 2 < width / 2 ? left(active) + band + 6 : width - left(active) + 6
@@ -262,6 +285,7 @@ export function CashFlowChart({ data }: { data: CashMonth[] }) {
             { color: chartColor.in, value: formatRupiah(current.in), label: 'Masuk' },
             { color: chartColor.out, value: formatRupiah(current.out), label: 'Keluar' },
             { value: formatRupiah(current.in - current.out), label: 'Selisih' },
+            ...(extraRows?.(active) ?? []),
           ]}
         />
       ) : null}
@@ -377,7 +401,8 @@ export function RankedBars({
   color,
   total,
 }: {
-  rows: { name: string; amount: number; detail?: ReactNode }[]
+  /** `label` replaces the plain name, e.g. with a link; `key` defaults to the name. */
+  rows: { key?: string; name: string; label?: ReactNode; amount: number }[]
   color: string
   total: number
 }) {
@@ -385,9 +410,11 @@ export function RankedBars({
   return (
     <ul className="grid gap-3.5">
       {rows.map((r) => (
-        <li key={r.name}>
+        <li key={r.key ?? r.name}>
           <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="min-w-0 truncate">{r.name}</span>
+            <span className="min-w-0 truncate" title={r.name}>
+              {r.label ?? r.name}
+            </span>
             <span className="flex-none font-medium tabular-nums">
               {compactRupiah(r.amount)}
               <span className="ml-1.5 font-normal text-faint">

@@ -255,6 +255,13 @@ describe('cash accounts and transactions', () => {
       totalIn: '0.00',
       totalOut: '450000.00',
       closing: '1550000.00',
+      previous: {
+        month: '2026-10',
+        from: '2026-10-01',
+        to: '2026-10-31',
+        totalIn: '2000000.00',
+        totalOut: '0.00',
+      },
     })
     expect(book.rows.map((r) => [r.description, r.balance])).toEqual([
       ['Bensin pickup', '1550000.00'],
@@ -286,6 +293,14 @@ describe('cash accounts and transactions', () => {
       totalIn: '0.00',
       totalOut: '450000.00',
       closing: '11550000.00',
+      // October in full, as November is over; the transfer counts in neither month.
+      previous: {
+        month: '2026-10',
+        from: '2026-10-01',
+        to: '2026-10-31',
+        totalIn: '2000000.00',
+        totalOut: '0.00',
+      },
     })
     const transfer = all.rows.filter((r) => r.transferId)
     expect(transfer.map((r) => [r.account.name, r.direction, r.transferAccountName])).toEqual(
