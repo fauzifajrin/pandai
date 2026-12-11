@@ -8,7 +8,7 @@ import {
 } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { Banknote, Landmark, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -71,7 +71,14 @@ function AccountsPage() {
                 </span>
                 <div className="min-w-0 flex-1 basis-48">
                   <div className="flex items-center gap-2 text-sm font-medium">
-                    <span className="truncate">{a.name}</span>
+                    <Link
+                      to="/kas"
+                      search={{ akun: a.id }}
+                      title="Lihat transaksinya"
+                      className="truncate hover:underline"
+                    >
+                      {a.name}
+                    </Link>
                     {a.archived ? <Badge>Diarsipkan</Badge> : null}
                   </div>
                   <div className="truncate text-[13px] text-muted-foreground">
@@ -210,7 +217,7 @@ function AccountForm({
       {account ? (
         <label className="flex items-center gap-2 self-center text-sm sm:mt-5">
           <input type="checkbox" className="size-4 accent-primary" {...form.register('archived')} />
-          Arsipkan (sembunyikan dari pilihan akun)
+          Arsipkan (tidak dipakai lagi, tidak dihitung di Semua akun)
         </label>
       ) : null}
       {save.error || remove.error ? (

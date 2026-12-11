@@ -55,6 +55,23 @@ const signed = sql<string>`case when ${cashTransactions.direction} = 'in' then $
 const money = (value: SQL) => sql<string>`(${value})::numeric(15,2)::text`
 const sumSigned = money(sql`coalesce(sum(${signed}), 0)`)
 
+/**
+ * "All accounts" means the open ones: an archived account is out of the
+ * picture, its balance and its history alike, like it is on the account chips.
+ */
+export const inOpenAccount = sql`${cashTransactions.accountId} in (select id from cash_accounts where not archived)`
+
+/**
+ * Money in or out of the open accounts together: a transfer between two of
+ * them only moves it around, one to or from an archived account does not.
+ */
+export const movesOpenMoney = sql`(${cashTransactions.transferId} is null or exists (
+  select 1 from cash_transactions other_side
+  join cash_accounts other_account on other_account.id = other_side.account_id
+  where other_side.transfer_id = ${cashTransactions.transferId}
+    and other_side.id <> ${cashTransactions.id}
+    and other_account.archived))`
+
 /** Gives a new tenant the default categories and one petty-cash account. */
 export async function ensureCashSetup(tx: Tx) {
   const [category] = await tx.select({ id: cashCategories.id }).from(cashCategories).limit(1)
@@ -317,6 +334,7 @@ const transactionColumns = {
   transferId: cashTransactions.transferId,
   /** The other account of a transfer. */
   transferAccountName: counterpartAccount.name,
+  transferAccountArchived: counterpartAccount.archived,
   importId: cashTransactions.importId,
   createdBy: cashTransactions.createdBy,
   createdByName: user.name,
@@ -369,7 +387,8 @@ function shape<
  * The cash book for a month, quarter or year (or a project's whole history), newest first.
  * For a whole account the rows carry a running balance and the period an
  * opening and closing balance. `createdBy` limits it to one person's entries,
- * without balances.
+ * without balances. Rows marked `internal` are transfers between accounts in
+ * view, left out of the money in and out.
  */
 export async function listCashTransactions(
   tx: Tx,
@@ -380,8 +399,12 @@ export async function listCashTransactions(
   const key =
     query.period ?? query.month ?? (query.project || query.vendor ? null : today.slice(0, 7))
   const period = parsePeriod(key)
+  // A project's, a vendor's or a person's entries are theirs whatever account
+  // paid them; the book of all accounts covers the open ones.
+  const openAccounts = !query.account && !query.project && !query.vendor && !createdBy
   const filters = and(
     query.account ? eq(cashTransactions.accountId, query.account) : undefined,
+    openAccounts ? inOpenAccount : undefined,
     query.project ? eq(cashTransactions.projectId, query.project) : undefined,
     query.category ? eq(cashTransactions.categoryId, query.category) : undefined,
     query.vendor ? eq(cashTransactions.vendorId, query.vendor) : undefined,
@@ -401,10 +424,14 @@ export async function listCashTransactions(
         desc(cashTransactions.createdAt),
         desc(cashTransactions.id),
       )
-  ).map(shape)
+  ).map(({ transferAccountArchived, ...row }) => ({
+    ...shape(row),
+    // Moving money between own accounts in view isn't income or spending.
+    internal:
+      row.transferId !== null && !query.account && !(openAccounts && transferAccountArchived),
+  }))
 
-  // Moving money between own accounts isn't income or spending.
-  const counted = query.account ? rows : rows.filter((r) => !r.transferId)
+  const counted = rows.filter((r) => !r.internal)
   const total = (direction: CashDirection) =>
     counted
       .filter((r) => r.direction === direction)
@@ -434,7 +461,11 @@ export async function listCashTransactions(
           filters,
           gte(cashTransactions.date, compared.from),
           lte(cashTransactions.date, compared.to),
-          query.account ? undefined : isNull(cashTransactions.transferId),
+          query.account
+            ? undefined
+            : openAccounts
+              ? movesOpenMoney
+              : isNull(cashTransactions.transferId),
         ),
       )
     previous = {
@@ -451,13 +482,13 @@ export async function listCashTransactions(
     const [base] = await tx
       .select({ total: money(sql`coalesce(sum(${cashAccounts.openingBalance}), 0)`) })
       .from(cashAccounts)
-      .where(query.account ? eq(cashAccounts.id, query.account) : undefined)
+      .where(query.account ? eq(cashAccounts.id, query.account) : eq(cashAccounts.archived, false))
     const [before] = await tx
       .select({ total: sumSigned })
       .from(cashTransactions)
       .where(
         and(
-          query.account ? eq(cashTransactions.accountId, query.account) : undefined,
+          query.account ? eq(cashTransactions.accountId, query.account) : inOpenAccount,
           lt(cashTransactions.date, period.from),
         ),
       )
@@ -480,7 +511,7 @@ export async function listCashTransactions(
       totalIn: totalIn.toFixed(2),
       totalOut: totalOut.toFixed(2),
       opening: opening?.toFixed(2) ?? null,
-      // Transfers inside "all accounts" cancel out, so the closing balance counts every row.
+      // Transfers between open accounts cancel out, so the closing balance counts every row.
       closing:
         opening
           ?.plus(
