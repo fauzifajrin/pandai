@@ -1,10 +1,24 @@
-import { formatRupiah } from '@fabrikasi/core/money'
+import { formatRupiah, sumDecimals } from '@fabrikasi/core/money'
 import { todayIn } from '@fabrikasi/core/numbering'
-import { type ProjectView, projectViews } from '@fabrikasi/core/schemas'
+import { type ProjectStatus, type ProjectView, projectViews } from '@fabrikasi/core/schemas'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight, FileSpreadsheet, Plus } from 'lucide-react'
 import { ProgressBar } from '@/components/field-updates'
+import {
+  dateRange,
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  inDates,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  PeriodFilter,
+  SearchBox,
+  searchOneOf,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
@@ -36,11 +50,34 @@ const emptyText: Record<ProjectView, string> = {
   all: 'Belum ada proyek. Buat dari penawaran yang disetujui, atau manual dari PO pelanggan.',
 }
 
+const sorts = [
+  { value: 'target', label: 'Target terdekat' },
+  { value: 'terbaru', label: 'Terbaru' },
+  { value: 'mulai', label: 'Mulai terbaru' },
+  { value: 'nilai', label: 'Nilai terbesar' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+/** A stage, or the running jobs past their target date. */
+type Stage = ProjectStatus | 'terlambat'
+const stages = [...(Object.keys(projectStatusMeta) as ProjectStatus[]), 'terlambat'] as const
+
+/** A customer name from the URL: project rows carry the name, not an id. */
+const searchName = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.slice(0, 120) : undefined
+
+type Search = ListSearch & { view?: ProjectView; customer?: string; tahap?: Stage }
+
 export const Route = createFileRoute('/_app/proyek/')({
-  validateSearch: (search: Record<string, unknown>): { view?: ProjectView } =>
-    projectViews.includes(search.view as ProjectView) && search.view !== 'active'
-      ? { view: search.view as ProjectView }
-      : {},
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    view:
+      projectViews.includes(search.view as ProjectView) && search.view !== 'active'
+        ? (search.view as ProjectView)
+        : undefined,
+    ...listSearch(search),
+    customer: searchName(search.customer),
+    tahap: searchOneOf(search.tahap, stages),
+  }),
   loaderDeps: ({ search }) => ({ view: search.view ?? 'active' }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(projectsQuery(deps.view)),
   component: ProjectsPage,
@@ -61,18 +98,48 @@ function TargetDate({ date, late }: { date: string | null; late: number }) {
 }
 
 function ProjectsPage() {
-  const { view = 'active' } = Route.useSearch()
-  const { data: projects } = useSuspenseQuery(projectsQuery(view))
+  const search = Route.useSearch()
+  const { view = 'active' } = search
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+  const { data: all } = useSuspenseQuery(projectsQuery(view))
   const today = todayIn()
   const can = useCan()
   const canEdit = can('projects.edit')
   const showValue = can('projects.value')
+  const range = dateRange(search)
+  const filtered = Boolean(search.q || search.customer || search.tahap || range)
+  const sortOptions = sorts.filter((s) => s.value !== 'nilai' || showValue)
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sortOptions.map((s) => s.value),
+    ) ?? (view === 'active' ? 'target' : 'terbaru')
+  const projects = sortRows(
+    all.filter(
+      (p) =>
+        matchesText(search.q, p.number, p.name, p.customerName, p.location) &&
+        (!search.customer || p.customerName === search.customer) &&
+        (!search.tahap ||
+          (search.tahap === 'terlambat' ? daysLate(p, today) > 0 : p.status === search.tahap)) &&
+        inDates(p.startDate, range),
+    ),
+    sort,
+  )
+  const customers = optionsFrom(all, (p) => ({ value: p.customerName, label: p.customerName }))
+  const stageOptions = [
+    ...optionsFrom(all, (p) => ({ value: p.status, label: projectStatusMeta[p.status].label })),
+    ...(all.some((p) => daysLate(p, today) > 0)
+      ? [{ value: 'terlambat', label: 'Lewat target' }]
+      : []),
+  ]
 
   return (
     <>
       <PageHeader
         title="Proyek"
-        description={`${projects.length} proyek${view === 'active' ? ' berjalan' : ''}`}
+        description={`${all.length} proyek${view === 'active' ? ' berjalan' : ''}`}
         actions={
           <>
             <Button variant="ghost" onClick={() => void exportProjects(projects, showValue)}>
@@ -96,18 +163,74 @@ function ProjectsPage() {
           <Link
             key={tab.view}
             to="/proyek"
-            search={tab.view === 'active' ? {} : { view: tab.view }}
-            activeOptions={{ includeSearch: true }}
+            search={(prev) => ({
+              ...prev,
+              view: tab.view === 'active' ? undefined : tab.view,
+              // Stages differ per tab, so a picked stage doesn't carry over.
+              tahap: undefined,
+            })}
+            activeOptions={{ includeSearch: true, explicitUndefined: true }}
             className={tabLink}
           >
             {tab.label}
           </Link>
         ))}
       </TabNav>
+      <FilterBar>
+        <SearchBox
+          label="Cari proyek"
+          placeholder="Cari nomor, nama, customer, lokasi"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
+        {customers.length ? (
+          <FilterSelect
+            label="Customer"
+            allLabel="Semua customer"
+            options={customers}
+            value={search.customer}
+            onChange={(customer) => setSearch({ customer })}
+          />
+        ) : null}
+        {stageOptions.length > 1 || search.tahap ? (
+          <FilterSelect
+            label="Tahap"
+            allLabel="Semua tahap"
+            options={stageOptions}
+            value={search.tahap}
+            onChange={(tahap) => setSearch({ tahap: tahap as Stage | undefined })}
+          />
+        ) : null}
+        <PeriodFilter label="Tanggal mulai" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Urutkan"
+          options={[...sortOptions]}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={projects.length}
+        total={all.length}
+        noun="proyek"
+        active={filtered}
+        onReset={() =>
+          navigate({ search: { view: search.view, urut: search.urut }, replace: true })
+        }
+      >
+        {showValue && projects.length ? (
+          <span>
+            Nilai kontrak{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(sumDecimals(projects.map((p) => p.total ?? '0')))}
+            </span>
+          </span>
+        ) : null}
+      </FilterSummary>
 
       {projects.length === 0 ? (
         <Card className="px-5 py-10 text-center text-sm text-muted-foreground">
-          {emptyText[view]}
+          {filtered ? 'Tidak ada proyek yang cocok dengan filter.' : emptyText[view]}
         </Card>
       ) : (
         <>
@@ -268,6 +391,19 @@ function ReadyQuotes() {
 }
 
 type ProjectRow = ProjectList[number]
+
+function sortRows(rows: ProjectRow[], sort: Sort) {
+  // Dates sort as text; a missing one goes last either way.
+  const late = (value: string | null) => value ?? '9999-12-31'
+  const early = (value: string | null) => value ?? '0000-01-01'
+  const by: Record<Sort, (a: ProjectRow, b: ProjectRow) => number> = {
+    target: (a, b) => late(a.targetDate).localeCompare(late(b.targetDate)),
+    terbaru: (a, b) => b.number.localeCompare(a.number, 'id', { numeric: true }),
+    mulai: (a, b) => early(b.startDate).localeCompare(early(a.startDate)),
+    nilai: (a, b) => Number(b.total ?? 0) - Number(a.total ?? 0),
+  }
+  return [...rows].sort(by[sort])
+}
 
 function exportProjects(rows: ProjectRow[], showValue: boolean) {
   const date = (value: string | null) => (value ? new Date(`${value}T00:00:00Z`) : null)

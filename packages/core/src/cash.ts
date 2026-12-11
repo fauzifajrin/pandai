@@ -23,6 +23,7 @@ import { defaultCashCategories, guessCategoryName, otherCategoryName } from './c
 import { DomainError } from './errors'
 import { assertFileKind, fileSummary } from './files'
 import { todayIn } from './numbering'
+import { comparedPeriod, parsePeriod } from './periods'
 import type {
   CashAccountData,
   CashCategoryData,
@@ -364,33 +365,8 @@ function shape<
   }
 }
 
-const lastDayOf = (month: string) => {
-  const [y, m] = month.split('-').map(Number) as [number, number]
-  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
-}
-
-const monthBefore = (month: string) => {
-  const [y, m] = month.split('-').map(Number) as [number, number]
-  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)
-}
-
 /**
- * The month before, to set this one against. For the running month only up to
- * today's day, so half a month isn't weighed against a whole one.
- */
-function comparedPeriod(month: string, today = todayIn()) {
-  const before = monthBefore(month)
-  const last = lastDayOf(before)
-  const day = Math.min(Number(today.slice(8, 10)), Number(last.slice(8, 10)))
-  return {
-    month: before,
-    from: `${before}-01`,
-    to: today.slice(0, 7) === month ? `${before}-${String(day).padStart(2, '0')}` : last,
-  }
-}
-
-/**
- * The cash book for a month (or a project's whole history), newest first.
+ * The cash book for a month, quarter or year (or a project's whole history), newest first.
  * For a whole account the rows carry a running balance and the period an
  * opening and closing balance. `createdBy` limits it to one person's entries,
  * without balances.
@@ -400,8 +376,10 @@ export async function listCashTransactions(
   query: CashListQuery,
   { createdBy }: { createdBy?: string } = {},
 ) {
-  const month = query.month ?? (query.project || query.vendor ? null : todayIn().slice(0, 7))
-  const period = month ? { month, from: `${month}-01`, to: lastDayOf(month) } : null
+  const today = todayIn()
+  const key =
+    query.period ?? query.month ?? (query.project || query.vendor ? null : today.slice(0, 7))
+  const period = parsePeriod(key)
   const filters = and(
     query.account ? eq(cashTransactions.accountId, query.account) : undefined,
     query.project ? eq(cashTransactions.projectId, query.project) : undefined,
@@ -435,14 +413,15 @@ export async function listCashTransactions(
   const totalOut = total('out')
 
   let previous: {
-    month: string
+    key: string
     from: string
     to: string
     totalIn: string
     totalOut: string
   } | null = null
   if (period) {
-    const compared = comparedPeriod(period.month)
+    const { key: priorKey, from, to } = comparedPeriod(period, today)
+    const compared = { key: priorKey, from, to }
     const sumOf = (direction: CashDirection) =>
       money(
         sql`coalesce(sum(${cashTransactions.amount}) filter (where ${cashTransactions.direction} = ${direction}), 0)`,

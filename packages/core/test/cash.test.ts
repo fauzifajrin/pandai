@@ -249,14 +249,19 @@ describe('cash accounts and transactions', () => {
     const book = await asA((tx) =>
       listCashTransactions(tx, { account: pettyCash, month: '2026-11' }),
     )
-    expect(book.period).toEqual({ month: '2026-11', from: '2026-11-01', to: '2026-11-30' })
+    expect(book.period).toEqual({
+      kind: 'month',
+      key: '2026-11',
+      from: '2026-11-01',
+      to: '2026-11-30',
+    })
     expect(book.summary).toEqual({
       opening: '2000000.00',
       totalIn: '0.00',
       totalOut: '450000.00',
       closing: '1550000.00',
       previous: {
-        month: '2026-10',
+        key: '2026-10',
         from: '2026-10-01',
         to: '2026-10-31',
         totalIn: '2000000.00',
@@ -295,13 +300,25 @@ describe('cash accounts and transactions', () => {
       closing: '11550000.00',
       // October in full, as November is over; the transfer counts in neither month.
       previous: {
-        month: '2026-10',
+        key: '2026-10',
         from: '2026-10-01',
         to: '2026-10-31',
         totalIn: '2000000.00',
         totalOut: '0.00',
       },
     })
+    // A quarter and a year hold the same entries, set against the period before.
+    const quarter = await asA((tx) => listCashTransactions(tx, { period: '2026-Q4' }))
+    expect(quarter.period).toMatchObject({ kind: 'quarter', from: '2026-10-01', to: '2026-12-31' })
+    expect(quarter.summary).toMatchObject({
+      opening: '10000000.00',
+      totalIn: '2000000.00',
+      totalOut: '450000.00',
+      previous: { key: '2026-Q3', totalIn: '0.00', totalOut: '0.00' },
+    })
+    const year = await asA((tx) => listCashTransactions(tx, { period: '2026', month: '2026-01' }))
+    expect(year.period?.key).toBe('2026')
+    expect(year.summary.previous?.key).toBe('2025')
     const transfer = all.rows.filter((r) => r.transferId)
     expect(transfer.map((r) => [r.account.name, r.direction, r.transferAccountName])).toEqual(
       expect.arrayContaining([

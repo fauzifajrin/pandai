@@ -2,22 +2,63 @@ import { type JobKind, jobKindLabel, jobKinds } from '@fabrikasi/core/costing'
 import { formatQty, formatRupiah, sumDecimals } from '@fabrikasi/core/money'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { FileSpreadsheet, Plus, Search } from 'lucide-react'
-import { useState } from 'react'
+import { FileSpreadsheet, Plus } from 'lucide-react'
 import { EstimateTabs } from '@/components/estimate-tabs'
+import {
+  dateRange,
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  inDates,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  PeriodFilter,
+  SearchBox,
+  searchOneOf,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
 import { type EstimateList, estimatesQuery } from '@/lib/estimates'
 import { downloadXlsx } from '@/lib/excel'
 import { requireCan, useCan } from '@/lib/me'
 import { formatTimestampDate } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
 
+const statuses = [
+  { value: 'draft', label: 'Belum jadi penawaran' },
+  { value: 'penawaran', label: 'Sudah jadi penawaran' },
+] as const
+type Status = (typeof statuses)[number]['value']
+
+const sorts = [
+  { value: 'terbaru', label: 'Terakhir diubah' },
+  { value: 'terlama', label: 'Paling lama diubah' },
+  { value: 'harga', label: 'Harga jual terbesar' },
+  { value: 'margin-tinggi', label: 'Margin tertinggi' },
+  { value: 'margin-rendah', label: 'Margin terendah' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+/** The list carries customer names, not ids, so the filter keeps the name. */
+const searchName = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : undefined
+
+type Search = ListSearch & { jenis?: JobKind; status?: Status; customer?: string }
+
 export const Route = createFileRoute('/_app/estimasi/')({
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    ...listSearch(search),
+    jenis: searchOneOf(search.jenis, jobKinds),
+    status: searchOneOf(
+      search.status,
+      statuses.map((s) => s.value),
+    ),
+    customer: searchName(search.customer),
+  }),
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'costing.view'),
   loader: ({ context }) => context.queryClient.ensureQueryData(estimatesQuery()),
   component: EstimatesPage,
@@ -40,18 +81,33 @@ function marginOf(r: Row) {
 const percent = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 })
 
 function EstimatesPage() {
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const { data } = useSuspenseQuery(estimatesQuery())
   const can = useCan()
   const canEdit = can('costing.edit')
-  const [q, setQ] = useState('')
-  const [kind, setKind] = useState<JobKind | ''>('')
-  const needle = q.trim().toLowerCase()
-  const rows = data.filter(
-    (r) =>
-      (!kind || r.kind === kind) &&
-      (!needle ||
-        [r.number, r.name, r.customerName ?? ''].some((v) => v.toLowerCase().includes(needle))),
+  const range = dateRange(search)
+  const filtered = Boolean(search.q || search.jenis || search.status || search.customer || range)
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? 'terbaru'
+  const rows = sortRows(
+    data.filter(
+      (r) =>
+        matchesText(search.q, r.number, r.name, r.customerName) &&
+        (!search.jenis || r.kind === search.jenis) &&
+        (!search.status || (search.status === 'penawaran') === r.quotes > 0) &&
+        (!search.customer || r.customerName === search.customer) &&
+        inDates(r.updatedAt, range),
+    ),
+    sort,
   )
+  const kinds = optionsFrom(data, (r) => ({ value: r.kind, label: jobKindLabel[r.kind] }))
+  const customers = optionsFrom(data, (r) => ({ value: r.customerName, label: r.customerName }))
 
   return (
     <>
@@ -73,43 +129,79 @@ function EstimatesPage() {
           </>
         }
       />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <EstimateTabs />
-        <div className="mb-4 flex w-full flex-wrap gap-2 sm:w-auto">
-          <Select
-            aria-label="Jenis pekerjaan"
-            className="w-auto"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as JobKind | '')}
-          >
-            <option value="">Semua jenis</option>
-            {jobKinds.map((k) => (
-              <option key={k} value={k}>
-                {jobKindLabel[k]}
-              </option>
-            ))}
-          </Select>
-          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              aria-label="Cari estimasi"
-              placeholder="Cari nomor, pekerjaan, customer"
-              className="pl-9"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
+      <EstimateTabs />
+      <FilterBar>
+        <SearchBox
+          label="Cari estimasi"
+          placeholder="Cari nomor, pekerjaan, customer"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
+        {kinds.length ? (
+          <FilterSelect
+            label="Jenis pekerjaan"
+            allLabel="Semua jenis"
+            options={kinds}
+            value={search.jenis}
+            onChange={(jenis) => setSearch({ jenis: searchOneOf(jenis, jobKinds) })}
+          />
+        ) : null}
+        {customers.length ? (
+          <FilterSelect
+            label="Customer"
+            allLabel="Semua customer"
+            options={customers}
+            value={search.customer}
+            onChange={(customer) => setSearch({ customer })}
+          />
+        ) : null}
+        <FilterSelect
+          label="Status"
+          allLabel="Semua status"
+          options={[...statuses]}
+          value={search.status}
+          onChange={(status) =>
+            setSearch({
+              status: searchOneOf(
+                status,
+                statuses.map((s) => s.value),
+              ),
+            })
+          }
+        />
+        <PeriodFilter label="Terakhir diubah" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Urutkan"
+          options={[...sorts]}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={rows.length}
+        total={data.length}
+        noun="estimasi"
+        active={filtered}
+        onReset={() => navigate({ search: { urut: search.urut }, replace: true })}
+      >
+        {rows.length ? (
+          <span>
+            Harga jual{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(sumDecimals(rows.map((r) => r.sellingPrice)))}
+            </span>{' '}
+            · HPP{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(sumDecimals(rows.map((r) => r.hpp)))}
+            </span>
+          </span>
+        ) : null}
+      </FilterSummary>
 
       {rows.length === 0 ? (
         <Card className="px-5 py-10 text-center text-sm text-muted-foreground">
-          {needle || kind
-            ? 'Tidak ada estimasi yang cocok.'
+          {filtered
+            ? 'Tidak ada estimasi yang cocok dengan filter.'
             : canEdit
               ? 'Belum ada estimasi. Mulai dari template kanopi, railing, konstruksi baja, atau grating.'
               : 'Belum ada estimasi.'}
@@ -233,6 +325,25 @@ function EstimatesPage() {
       )}
     </>
   )
+}
+
+/** Rows without a price (no margin) always go last. */
+function byMargin(a: Row, b: Row, direction: 1 | -1) {
+  const [ma, mb] = [marginOf(a)?.percent, marginOf(b)?.percent]
+  if (ma === undefined || mb === undefined)
+    return (ma === undefined ? 1 : 0) - (mb === undefined ? 1 : 0)
+  return (ma - mb) * direction
+}
+
+function sortRows(rows: Row[], sort: Sort) {
+  const by: Record<Sort, (a: Row, b: Row) => number> = {
+    terbaru: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+    terlama: (a, b) => a.updatedAt.localeCompare(b.updatedAt),
+    harga: (a, b) => Number(b.sellingPrice) - Number(a.sellingPrice),
+    'margin-tinggi': (a, b) => byMargin(a, b, -1),
+    'margin-rendah': (a, b) => byMargin(a, b, 1),
+  }
+  return [...rows].sort(by[sort])
 }
 
 function exportRows(rows: Row[]) {

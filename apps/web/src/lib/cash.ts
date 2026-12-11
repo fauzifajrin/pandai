@@ -43,25 +43,6 @@ export const projectCashQuery = (id: string) =>
     queryFn: async () => (await ok(client.api.projects[':id'].cash.$get({ param: { id } }))).json(),
   })
 
-const monthFormat = new Intl.DateTimeFormat('id-ID', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-
-/** "2026-12" → "Desember 2026" */
-export const monthLabel = (month: string) => monthFormat.format(new Date(`${month}-01T00:00:00Z`))
-
-/** "2026-12" plus or minus whole months. */
-export function shiftMonth(month: string, by: number) {
-  const [y, m] = month.split('-').map(Number) as [number, number]
-  const d = new Date(Date.UTC(y, m - 1 + by, 1))
-  return d.toISOString().slice(0, 7)
-}
-
-export const isMonth = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
-
 export type CashBook = InferResponseType<typeof client.api.cash.transactions.$get, 200>
 
 const short = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' })

@@ -25,6 +25,7 @@ import {
   sumDecimals,
 } from './money'
 import { numberFormatProblem, numberResets } from './numbering'
+import { isPeriodKey } from './periods'
 
 const optionalText = (max: number) =>
   z
@@ -564,6 +565,8 @@ export const cashListQuery = z.object({
   account: z.uuid().optional(),
   /** YYYY-MM. Without it: the current month, or all time when filtering by project or vendor. */
   month: month.optional(),
+  /** A month, quarter ("2026-Q1") or year ("2026"); wins over `month`. */
+  period: z.string().refine(isPeriodKey, 'Periode tidak dikenal').optional(),
   project: z.uuid().optional(),
   category: z.uuid().optional(),
   vendor: z.uuid().optional(),

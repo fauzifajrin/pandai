@@ -8,10 +8,20 @@ import { type CustomerData, type CustomerInput, customerInput } from '@fabrikasi
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { FileSpreadsheet, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { FileSpreadsheet, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Field } from '@/components/form-field'
+import {
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  SearchBox,
+  searchOneOf,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,7 +34,48 @@ import { downloadXlsx } from '@/lib/excel'
 import { requireCan, useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
 
+const sorts = [
+  { value: 'nama', label: 'Nama A–Z' },
+  { value: 'terbaru', label: 'Terbaru ditambahkan' },
+  { value: 'sering', label: 'Paling sering dipakai' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+const taxFilters = [
+  { value: 'pkp', label: 'PKP' },
+  { value: 'non-pkp', label: 'Non-PKP' },
+  { value: 'tanpa-npwp', label: 'Belum ada NPWP/NIK' },
+] as const
+type TaxFilter = (typeof taxFilters)[number]['value']
+
+const contactFilters = [
+  { value: 'ada-telepon', label: 'Ada telepon' },
+  { value: 'ada-email', label: 'Ada email' },
+  { value: 'tanpa-kontak', label: 'Belum ada telepon/email' },
+] as const
+type ContactFilter = (typeof contactFilters)[number]['value']
+
+type Search = Omit<ListSearch, 'periode' | 'dari' | 'sampai'> & {
+  pajak?: TaxFilter
+  kontak?: ContactFilter
+}
+
 export const Route = createFileRoute('/_app/pelanggan')({
+  validateSearch: (search: Record<string, unknown>): Search => {
+    const { q, urut } = listSearch(search)
+    return {
+      q,
+      urut,
+      pajak: searchOneOf(
+        search.pajak,
+        taxFilters.map((f) => f.value),
+      ),
+      kontak: searchOneOf(
+        search.kontak,
+        contactFilters.map((f) => f.value),
+      ),
+    }
+  },
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'customers.view'),
   loader: ({ context }) => context.queryClient.ensureQueryData(customersQuery),
   component: CustomersPage,
@@ -35,21 +86,33 @@ const th =
 const td = 'border-b border-divider px-4 py-3 align-top first:pl-5 last:pr-5'
 
 function CustomersPage() {
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const { data: customers } = useSuspenseQuery(customersQuery)
   const canEdit = useCan()('customers.edit')
   const [editing, setEditing] = useState<string | null>(null)
-  const [q, setQ] = useState('')
 
-  const needle = q.trim().toLowerCase()
-  const rows = needle
-    ? customers.filter((c) =>
-        [c.name, c.contactName, c.phone, c.email, c.npwp]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(needle),
-      )
-    : customers
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? 'nama'
+  const filtered = Boolean(search.q || search.pajak || search.kontak)
+  const rows = sortRows(
+    customers.filter(
+      (c) =>
+        matchesText(search.q, c.name, c.contactName, c.phone, c.email, c.npwp, c.address) &&
+        (search.pajak !== 'pkp' || c.pkp) &&
+        (search.pajak !== 'non-pkp' || !c.pkp) &&
+        (search.pajak !== 'tanpa-npwp' || !c.npwp) &&
+        (search.kontak !== 'ada-telepon' || Boolean(c.phone)) &&
+        (search.kontak !== 'ada-email' || Boolean(c.email)) &&
+        (search.kontak !== 'tanpa-kontak' || (!c.phone && !c.email)),
+    ),
+    sort,
+  )
   const pkpCount = customers.filter((c) => c.pkp).length
 
   return (
@@ -83,20 +146,43 @@ function CustomersPage() {
       ) : null}
 
       {customers.length > 0 ? (
-        <div className="relative mb-4 w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-            aria-hidden="true"
+        <>
+          <FilterBar>
+            <SearchBox
+              label="Cari pelanggan"
+              placeholder="Cari nama, PIC, telepon, NPWP"
+              value={search.q}
+              onChange={(q) => setSearch({ q })}
+            />
+            <FilterSelect
+              label="Pajak"
+              allLabel="Semua status pajak"
+              options={[...taxFilters]}
+              value={search.pajak}
+              onChange={(pajak) => setSearch({ pajak: pajak as TaxFilter | undefined })}
+            />
+            <FilterSelect
+              label="Kontak"
+              allLabel="Semua kontak"
+              options={[...contactFilters]}
+              value={search.kontak}
+              onChange={(kontak) => setSearch({ kontak: kontak as ContactFilter | undefined })}
+            />
+            <FilterSelect
+              label="Urutkan"
+              options={[...sorts]}
+              value={sort}
+              onChange={(urut) => setSearch({ urut })}
+            />
+          </FilterBar>
+          <FilterSummary
+            shown={rows.length}
+            total={customers.length}
+            noun="pelanggan"
+            active={filtered}
+            onReset={() => navigate({ search: { urut: search.urut }, replace: true })}
           />
-          <Input
-            type="search"
-            aria-label="Cari pelanggan"
-            placeholder="Cari nama, PIC, telepon, NPWP"
-            className="pl-9"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
+        </>
       ) : null}
 
       <Card className="overflow-hidden">
@@ -124,7 +210,9 @@ function CustomersPage() {
                   <td colSpan={4} className="px-5 py-10 text-center text-muted-foreground">
                     {customers.length === 0
                       ? 'Belum ada pelanggan. Tambahkan pelanggan pertama untuk mulai membuat penawaran.'
-                      : 'Tidak ada pelanggan yang cocok.'}
+                      : filtered
+                        ? 'Tidak ada pelanggan yang cocok dengan filter.'
+                        : 'Tidak ada pelanggan yang cocok.'}
                   </td>
                 </tr>
               ) : (
@@ -209,6 +297,15 @@ function CustomersPage() {
       </Card>
     </>
   )
+}
+
+function sortRows(rows: Customer[], sort: Sort) {
+  const by: Record<Sort, (a: Customer, b: Customer) => number> = {
+    nama: (a, b) => a.name.localeCompare(b.name, 'id'),
+    terbaru: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)),
+    sering: (a, b) => b.uses - a.uses || a.name.localeCompare(b.name, 'id'),
+  }
+  return [...rows].sort(by[sort])
 }
 
 const blank: CustomerInput = {

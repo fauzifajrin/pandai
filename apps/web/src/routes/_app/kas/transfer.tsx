@@ -48,7 +48,7 @@ function TransferPage() {
       (await ok(client.api.cash.transfers.$post({ json }))).json(),
     onSuccess: async (_result, json) => {
       await queryClient.invalidateQueries({ queryKey: ['cash'] })
-      await navigate({ to: '/kas', search: { bulan: json.date.slice(0, 7) } })
+      await navigate({ to: '/kas', search: { periode: json.date.slice(0, 7) } })
     },
   })
 

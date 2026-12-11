@@ -1,12 +1,22 @@
-import { formatRupiah } from '@fabrikasi/core/money'
+import { formatRupiah, sumDecimals } from '@fabrikasi/core/money'
 import { type VendorData, type VendorInput, vendorInput } from '@fabrikasi/core/schemas'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { FileSpreadsheet, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { FileSpreadsheet, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Field } from '@/components/form-field'
+import {
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  SearchBox,
+  searchOneOf,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,7 +29,40 @@ import { requireCan, useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
 import { type Vendor, vendorsQuery } from '@/lib/vendors'
 
+const sorts = [
+  { value: 'nama', label: 'Nama A–Z' },
+  { value: 'dibayar', label: 'Total dibayar terbesar' },
+  { value: 'terakhir', label: 'Terakhir dibayar' },
+  { value: 'hutang', label: 'Hutang PO terbesar' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+const spendFilters = [
+  { value: 'hutang', label: 'Ada hutang PO' },
+  { value: 'pernah', label: 'Pernah dibayar' },
+  { value: 'belum', label: 'Belum pernah dibayar' },
+] as const
+type SpendFilter = (typeof spendFilters)[number]['value']
+
+type Search = Omit<ListSearch, 'periode' | 'dari' | 'sampai'> & {
+  bayar?: SpendFilter
+  /** Also list vendors switched off. */
+  nonaktif?: boolean
+}
+
 export const Route = createFileRoute('/_app/vendor')({
+  validateSearch: (search: Record<string, unknown>): Search => {
+    const { q, urut } = listSearch(search)
+    return {
+      q,
+      urut,
+      bayar: searchOneOf(
+        search.bayar,
+        spendFilters.map((f) => f.value),
+      ),
+      nonaktif: search.nonaktif === true || search.nonaktif === 'true' ? true : undefined,
+    }
+  },
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'vendors.view'),
   loader: ({ context }) => context.queryClient.ensureQueryData(vendorsQuery),
   component: VendorsPage,
@@ -30,24 +73,32 @@ const th =
 const td = 'border-b border-divider px-4 py-3 align-top first:pl-5 last:pr-5'
 
 function VendorsPage() {
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const { data: vendors } = useSuspenseQuery(vendorsQuery)
   const can = useCan()
   const canEdit = can('vendors.edit')
   const canSeeCash = can('cash.view')
   const [editing, setEditing] = useState<string | null>(null)
-  const [q, setQ] = useState('')
-  const [showInactive, setShowInactive] = useState(false)
 
-  const needle = q.trim().toLowerCase()
-  const rows = vendors.filter(
-    (v) =>
-      (showInactive || v.active) &&
-      (!needle ||
-        [v.name, v.supplies, v.contactName, v.phone, v.npwp]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(needle)),
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? 'nama'
+  const filtered = Boolean(search.q || search.bayar)
+  const visible = vendors.filter((v) => search.nonaktif || v.active)
+  const rows = sortRows(
+    visible.filter(
+      (v) =>
+        matchesText(search.q, v.name, v.supplies, v.contactName, v.phone, v.npwp) &&
+        (search.bayar !== 'hutang' || Number(v.payable) > 0) &&
+        (search.bayar !== 'pernah' || v.payments > 0) &&
+        (search.bayar !== 'belum' || v.payments === 0),
+    ),
+    sort,
   )
   const inactive = vendors.filter((v) => !v.active).length
 
@@ -82,33 +133,67 @@ function VendorsPage() {
       ) : null}
 
       {vendors.length > 0 ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-72">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              aria-label="Cari vendor"
+        <>
+          <FilterBar>
+            <SearchBox
+              label="Cari vendor"
               placeholder="Cari nama, barang/jasa, PIC"
-              className="pl-9"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={search.q}
+              onChange={(q) => setSearch({ q })}
             />
-          </div>
-          {inactive > 0 ? (
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={showInactive}
-                onChange={(e) => setShowInactive(e.target.checked)}
-              />
-              Tampilkan nonaktif ({inactive})
-            </label>
-          ) : null}
-        </div>
+            <FilterSelect
+              label="Pembayaran"
+              allLabel="Semua vendor"
+              options={[...spendFilters]}
+              value={search.bayar}
+              onChange={(bayar) => setSearch({ bayar: bayar as SpendFilter | undefined })}
+            />
+            <FilterSelect
+              label="Urutkan"
+              options={[...sorts]}
+              value={sort}
+              onChange={(urut) => setSearch({ urut })}
+            />
+            {inactive > 0 ? (
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={Boolean(search.nonaktif)}
+                  onChange={(e) => setSearch({ nonaktif: e.target.checked || undefined })}
+                />
+                Tampilkan nonaktif ({inactive})
+              </label>
+            ) : null}
+          </FilterBar>
+          <FilterSummary
+            shown={rows.length}
+            total={visible.length}
+            noun="vendor"
+            active={filtered}
+            onReset={() =>
+              navigate({ search: { urut: search.urut, nonaktif: search.nonaktif }, replace: true })
+            }
+          >
+            {rows.some((v) => v.payments > 0) ? (
+              <span>
+                Dibayar{' '}
+                <span className="font-medium text-foreground tabular-nums">
+                  {formatRupiah(sumDecimals(rows.map((v) => v.totalPaid)))}
+                </span>
+                {rows.some((v) => Number(v.payable) > 0) ? (
+                  <>
+                    {' '}
+                    · hutang PO{' '}
+                    <span className="font-medium text-foreground tabular-nums">
+                      {formatRupiah(sumDecimals(rows.map((v) => v.payable)))}
+                    </span>
+                  </>
+                ) : null}
+              </span>
+            ) : null}
+          </FilterSummary>
+        </>
       ) : null}
 
       <Card className="overflow-hidden">
@@ -139,7 +224,9 @@ function VendorsPage() {
                   <td colSpan={5} className="px-5 py-10 text-center text-muted-foreground">
                     {vendors.length === 0
                       ? 'Belum ada vendor. Tambahkan supplier besi, toko consumable, atau subkon langganan.'
-                      : 'Tidak ada vendor yang cocok.'}
+                      : filtered
+                        ? 'Tidak ada vendor yang cocok dengan filter.'
+                        : 'Tidak ada vendor yang cocok.'}
                   </td>
                 </tr>
               ) : (
@@ -417,6 +504,17 @@ function VendorForm({ vendor, onDone }: { vendor?: Vendor; onDone: () => void })
       </div>
     </form>
   )
+}
+
+function sortRows(rows: Vendor[], sort: Sort) {
+  const by: Record<Sort, (a: Vendor, b: Vendor) => number> = {
+    nama: (a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'id'),
+    dibayar: (a, b) => Number(b.totalPaid) - Number(a.totalPaid),
+    // Never paid goes last.
+    terakhir: (a, b) => (b.lastPaidOn ?? '').localeCompare(a.lastPaidOn ?? ''),
+    hutang: (a, b) => Number(b.payable) - Number(a.payable),
+  }
+  return [...rows].sort(by[sort])
 }
 
 function exportVendors(rows: Vendor[]) {

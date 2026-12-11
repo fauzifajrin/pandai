@@ -3,15 +3,29 @@ import { formatRupiah, sumDecimals } from '@fabrikasi/core/money'
 import { type InvoiceView, invoiceViews } from '@fabrikasi/core/schemas'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { FileSpreadsheet, Plus, Search } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { FileSpreadsheet, Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { InvoiceTabs } from '@/components/invoice-tabs'
+import {
+  dateRange,
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  inDates,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  PeriodFilter,
+  SearchBox,
+  searchOneOf,
+  searchToken,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { downloadXlsx } from '@/lib/excel'
 import {
   type InvoiceList,
@@ -25,11 +39,27 @@ import { cn } from '@/lib/utils'
 
 const tabs: InvoiceView[] = ['all', 'open', 'overdue', 'draft', 'paid', 'cancelled']
 
+const sorts = [
+  { value: 'terbaru', label: 'Terbaru' },
+  { value: 'terlama', label: 'Terlama' },
+  { value: 'jatuh-tempo', label: 'Jatuh tempo terdekat' },
+  { value: 'sisa', label: 'Sisa terbesar' },
+  { value: 'nilai', label: 'Nilai terbesar' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+type Search = ListSearch & { view?: InvoiceView; customer?: string; proyek?: string }
+
 export const Route = createFileRoute('/_app/invoice/')({
-  validateSearch: (search: Record<string, unknown>): { view?: InvoiceView } =>
-    invoiceViews.includes(search.view as InvoiceView) && search.view !== 'all'
-      ? { view: search.view as InvoiceView }
-      : {},
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    view:
+      invoiceViews.includes(search.view as InvoiceView) && search.view !== 'all'
+        ? (search.view as InvoiceView)
+        : undefined,
+    ...listSearch(search),
+    customer: searchToken(search.customer),
+    proyek: searchToken(search.proyek),
+  }),
   loaderDeps: ({ search }) => ({ view: search.view ?? 'all' }),
   loader: ({ context, deps }) =>
     context.queryClient.ensureQueryData(invoicesQuery({ view: deps.view })),
@@ -43,19 +73,33 @@ const td = 'border-b border-divider px-4 py-3 text-muted-foreground first:pl-5 l
 type Row = InvoiceList['rows'][number]
 
 function InvoicesPage() {
-  const { view = 'all' } = Route.useSearch()
+  const search = Route.useSearch()
+  const { view = 'all' } = search
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const { data } = useSuspenseQuery(invoicesQuery({ view }))
   const can = useCan()
   const canEdit = can('invoices.edit')
-  const [q, setQ] = useState('')
-  const needle = q.trim().toLowerCase()
-  const rows = needle
-    ? data.rows.filter((r) =>
-        [r.number, r.customerName, r.subject, r.projectNumber ?? ''].some((v) =>
-          v.toLowerCase().includes(needle),
-        ),
-      )
-    : data.rows
+  const range = dateRange(search)
+  const filtered = Boolean(search.q || search.customer || search.proyek || range)
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? (view === 'open' || view === 'overdue' ? 'jatuh-tempo' : 'terbaru')
+  const rows = sortRows(
+    data.rows.filter(
+      (r) =>
+        matchesText(search.q, r.number, r.customerName, r.subject, r.projectNumber) &&
+        (!search.customer || r.customerId === search.customer) &&
+        (!search.proyek || r.projectId === search.proyek) &&
+        inDates(r.issueDate, range),
+    ),
+    sort,
+  )
+  const customers = optionsFrom(data.rows, (r) => ({ value: r.customerId, label: r.customerName }))
+  const projects = optionsFrom(data.rows, (r) => ({ value: r.projectId, label: r.projectNumber }))
   const { buckets, receivable } = data.summary
   const late30 = sumDecimals([
     buckets.d31_60.amount,
@@ -109,40 +153,82 @@ function InvoicesPage() {
         </Stat>
       </Card>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <TabNav label="Filter status">
-          {tabs.map((tab) => (
-            <Link
-              key={tab}
-              to="/invoice"
-              search={tab === 'all' ? {} : { view: tab }}
-              activeOptions={{ includeSearch: true }}
-              className={tabLink}
-            >
-              {invoiceViewLabel[tab]}
-            </Link>
-          ))}
-        </TabNav>
-        <div className="relative mb-4 w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-            aria-hidden="true"
+      <TabNav label="Filter status">
+        {tabs.map((tab) => (
+          <Link
+            key={tab}
+            to="/invoice"
+            search={(prev) => ({ ...prev, view: tab === 'all' ? undefined : tab })}
+            activeOptions={{ includeSearch: true, explicitUndefined: true }}
+            className={tabLink}
+          >
+            {invoiceViewLabel[tab]}
+          </Link>
+        ))}
+      </TabNav>
+      <FilterBar>
+        <SearchBox
+          label="Cari invoice"
+          placeholder="Cari nomor, customer, perihal"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
+        <FilterSelect
+          label="Customer"
+          allLabel="Semua customer"
+          options={customers}
+          value={search.customer}
+          onChange={(customer) => setSearch({ customer })}
+        />
+        {projects.length ? (
+          <FilterSelect
+            label="Proyek"
+            allLabel="Semua proyek"
+            options={projects}
+            value={search.proyek}
+            onChange={(proyek) => setSearch({ proyek })}
           />
-          <Input
-            type="search"
-            aria-label="Cari invoice"
-            placeholder="Cari nomor, customer, proyek"
-            className="pl-9"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
-      </div>
+        ) : null}
+        <PeriodFilter label="Tanggal invoice" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Urutkan"
+          options={[...sorts]}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={rows.length}
+        total={data.rows.length}
+        noun="invoice"
+        active={filtered}
+        onReset={() =>
+          navigate({ search: { view: search.view, urut: search.urut }, replace: true })
+        }
+      >
+        {rows.length ? (
+          <span>
+            Ditagih{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(sumDecimals(rows.map((r) => r.amountDue)))}
+            </span>
+            {rows.some(isOpen) ? (
+              <>
+                {' '}
+                · sisa{' '}
+                <span className="font-medium text-foreground tabular-nums">
+                  {formatRupiah(sumDecimals(rows.filter(isOpen).map((r) => r.balance)))}
+                </span>
+              </>
+            ) : null}
+          </span>
+        ) : null}
+      </FilterSummary>
 
       {rows.length === 0 ? (
         <Card className="px-5 py-10 text-center text-sm text-muted-foreground">
-          {needle
-            ? 'Tidak ada invoice yang cocok.'
+          {filtered
+            ? 'Tidak ada invoice yang cocok dengan filter.'
             : view === 'all'
               ? canEdit
                 ? 'Belum ada invoice. Buat dari termin proyek, dari penawaran, atau manual.'
@@ -269,6 +355,17 @@ function InvoicesPage() {
 }
 
 const isOpen = (r: Row) => r.status === 'sent' || r.status === 'partial'
+
+function sortRows(rows: Row[], sort: Sort) {
+  const by: Record<Sort, (a: Row, b: Row) => number> = {
+    terbaru: (a, b) => b.issueDate.localeCompare(a.issueDate) || b.number.localeCompare(a.number),
+    terlama: (a, b) => a.issueDate.localeCompare(b.issueDate) || a.number.localeCompare(b.number),
+    'jatuh-tempo': (a, b) => a.dueDate.localeCompare(b.dueDate),
+    sisa: (a, b) => (isOpen(b) ? Number(b.balance) : 0) - (isOpen(a) ? Number(a.balance) : 0),
+    nilai: (a, b) => Number(b.amountDue) - Number(a.amountDue),
+  }
+  return [...rows].sort(by[sort])
+}
 
 function exportRows(rows: Row[]) {
   return downloadXlsx(

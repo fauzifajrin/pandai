@@ -2,24 +2,68 @@ import { formatQty, formatRupiah } from '@fabrikasi/core/money'
 import type { StockItemCreateData } from '@fabrikasi/core/schemas'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { Plus, Search } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import {
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  SearchBox,
+  searchOneOf,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { emptyStockItem, StockItemForm } from '@/components/stock-item-form'
 import { StockTabs } from '@/components/stock-tabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { client, ok } from '@/lib/api'
 import { requireCan, useCan } from '@/lib/me'
 import { formatDate } from '@/lib/quotes'
 import { type StockRow, stockItemQuery, stockQuery } from '@/lib/stock'
 import { cn } from '@/lib/utils'
 
+const sorts = [
+  { value: 'nama', label: 'Nama A–Z' },
+  { value: 'sedikit', label: 'Stok paling sedikit' },
+  { value: 'nilai', label: 'Nilai terbesar' },
+  { value: 'terakhir', label: 'Terakhir keluar/masuk' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+const levels = ['habis', 'ada'] as const
+type Level = (typeof levels)[number]
+
+type Search = Omit<ListSearch, 'periode' | 'dari' | 'sampai'> & {
+  menipis?: boolean
+  /** Out of stock, or still some left. */
+  stok?: Level
+  lokasi?: string
+  nonaktif?: boolean
+}
+
+const flag = (value: unknown) => (value === true || value === 'true' ? true : undefined)
+/** A free-text option from the URL, such as a location name. */
+const searchLabel = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.slice(0, 80) : undefined
+
 export const Route = createFileRoute('/_app/stok/')({
-  validateSearch: (search: Record<string, unknown>): { menipis?: boolean } =>
-    search.menipis === true || search.menipis === 'true' ? { menipis: true } : {},
+  validateSearch: (search: Record<string, unknown>): Search => {
+    const { q, urut } = listSearch(search)
+    const menipis = flag(search.menipis)
+    return {
+      q,
+      urut,
+      menipis,
+      stok: menipis ? undefined : searchOneOf(search.stok, levels),
+      lokasi: searchLabel(search.lokasi),
+      nonaktif: flag(search.nonaktif),
+    }
+  },
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'stock.view'),
   loader: ({ context }) => context.queryClient.ensureQueryData(stockQuery),
   component: StockPage,
@@ -30,16 +74,17 @@ const th =
 const td = 'border-b border-divider px-4 py-3 align-top first:pl-5 last:pr-5'
 
 function StockPage() {
-  const { menipis } = Route.useSearch()
+  const search = Route.useSearch()
+  const { menipis } = search
   const { data } = useSuspenseQuery(stockQuery)
   const can = useCan()
   const canEdit = can('stock.edit')
   const showValue = data.value !== null
   const navigate = useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ from: Route.fullPath, search: (prev) => ({ ...prev, ...patch }), replace: true })
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState(false)
-  const [q, setQ] = useState('')
-  const [inactive, setInactive] = useState(false)
 
   const create = useMutation({
     mutationFn: async (json: StockItemCreateData) =>
@@ -52,14 +97,28 @@ function StockPage() {
     },
   })
 
-  const needle = q.trim().toLowerCase()
-  const rows = data.rows.filter(
-    (r) =>
-      (inactive || r.active) &&
-      (!menipis || r.low) &&
-      (!needle || [r.name, r.location].filter(Boolean).join(' ').toLowerCase().includes(needle)),
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? 'nama'
+  const level = menipis ? 'menipis' : search.stok
+  const filtered = Boolean(search.q || level || search.lokasi)
+  const visible = data.rows.filter((r) => search.nonaktif || r.active)
+  const rows = sortRows(
+    visible.filter(
+      (r) =>
+        matchesText(search.q, r.name, r.location) &&
+        (!menipis || r.low) &&
+        (search.stok !== 'habis' || Number(r.balance) <= 0) &&
+        (search.stok !== 'ada' || Number(r.balance) > 0) &&
+        (!search.lokasi || r.location === search.lokasi),
+    ),
+    sort,
   )
   const hiddenInactive = data.rows.filter((r) => !r.active).length
+  const locations = optionsFrom(data.rows, (r) => ({ value: r.location, label: r.location }))
+  const sortOptions = showValue ? [...sorts] : sorts.filter((s) => s.value !== 'nilai')
 
   return (
     <>
@@ -95,24 +154,11 @@ function StockPage() {
       ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Cari barang"
-            placeholder="Cari nama atau lokasi"
-            className="pl-9"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
         {data.low > 0 ? (
           <Link
+            from={Route.fullPath}
             to="/stok"
-            search={menipis ? {} : { menipis: true }}
+            search={(prev) => ({ ...prev, menipis: menipis ? undefined : true, stok: undefined })}
             aria-pressed={!!menipis}
             className={cn(
               'rounded-full border px-3 py-1 text-[13px] font-medium no-underline',
@@ -129,8 +175,8 @@ function StockPage() {
             <input
               type="checkbox"
               className="size-4 accent-primary"
-              checked={inactive}
-              onChange={(e) => setInactive(e.target.checked)}
+              checked={Boolean(search.nonaktif)}
+              onChange={(e) => setSearch({ nonaktif: e.target.checked || undefined })}
             />
             Tampilkan nonaktif ({hiddenInactive})
           </label>
@@ -144,6 +190,67 @@ function StockPage() {
           </p>
         ) : null}
       </div>
+      <FilterBar>
+        <SearchBox
+          label="Cari barang"
+          placeholder="Cari nama atau lokasi"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
+        <FilterSelect
+          label="Stok"
+          allLabel="Semua stok"
+          options={[
+            { value: 'menipis', label: 'Hampir habis' },
+            { value: 'habis', label: 'Habis' },
+            { value: 'ada', label: 'Masih ada' },
+          ]}
+          value={level}
+          onChange={(value) =>
+            setSearch({
+              menipis: value === 'menipis' ? true : undefined,
+              stok: value === 'habis' || value === 'ada' ? value : undefined,
+            })
+          }
+        />
+        {locations.length ? (
+          <FilterSelect
+            label="Lokasi"
+            allLabel="Semua lokasi"
+            options={locations}
+            value={search.lokasi}
+            onChange={(lokasi) => setSearch({ lokasi })}
+          />
+        ) : null}
+        <FilterSelect
+          label="Urutkan"
+          options={sortOptions}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={rows.length}
+        total={visible.length}
+        noun="barang"
+        active={filtered}
+        onReset={() =>
+          navigate({
+            to: '/stok',
+            search: { urut: search.urut, nonaktif: search.nonaktif },
+            replace: true,
+          })
+        }
+      >
+        {showValue && rows.length ? (
+          <span>
+            Nilai{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(rows.reduce((sum, r) => sum + Number(r.value ?? 0), 0))}
+            </span>
+          </span>
+        ) : null}
+      </FilterSummary>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -177,7 +284,9 @@ function StockPage() {
                   <td colSpan={5} className="px-5 py-10 text-center text-muted-foreground">
                     {data.rows.length === 0
                       ? 'Belum ada barang di stok. Tambahkan material yang biasa disimpan di gudang, atau terima PO tanpa proyek ke stok.'
-                      : 'Tidak ada barang yang cocok.'}
+                      : filtered
+                        ? 'Tidak ada barang yang cocok dengan filter.'
+                        : 'Tidak ada barang yang cocok.'}
                   </td>
                 </tr>
               ) : (
@@ -189,6 +298,17 @@ function StockPage() {
       </Card>
     </>
   )
+}
+
+function sortRows(rows: StockRow[], sort: Sort) {
+  const by: Record<Sort, (a: StockRow, b: StockRow) => number> = {
+    nama: (a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'id'),
+    sedikit: (a, b) => Number(a.balance) - Number(b.balance),
+    nilai: (a, b) => Number(b.value ?? 0) - Number(a.value ?? 0),
+    // Never moved goes last.
+    terakhir: (a, b) => (b.lastMovedOn ?? '').localeCompare(a.lastMovedOn ?? ''),
+  }
+  return [...rows].sort(by[sort])
 }
 
 function StockTableRow({ row, showValue }: { row: StockRow; showValue: boolean }) {

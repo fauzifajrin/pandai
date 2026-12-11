@@ -1,13 +1,27 @@
-import { formatQty, formatRupiah } from '@fabrikasi/core/money'
+import { formatQty, formatRupiah, sumDecimals } from '@fabrikasi/core/money'
+import { type PurchaseStatus, purchaseStatuses } from '@fabrikasi/core/schemas'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Plus, Search } from 'lucide-react'
-import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import {
+  dateRange,
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  inDates,
+  type ListSearch,
+  listSearch,
+  matchesText,
+  optionsFrom,
+  PeriodFilter,
+  SearchBox,
+  searchOneOf,
+  searchToken,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { requireCan, useCan } from '@/lib/me'
 import {
   type PurchaseRow,
@@ -24,9 +38,29 @@ const views: { value: PurchaseView; label: string }[] = [
   { value: 'all', label: 'Semua' },
 ]
 
+const sorts = [
+  { value: 'terbaru', label: 'Terbaru' },
+  { value: 'terlama', label: 'Terlama' },
+  { value: 'kirim', label: 'Jadwal kirim terdekat' },
+  { value: 'sisa', label: 'Sisa bayar terbesar' },
+  { value: 'nilai', label: 'Nilai terbesar' },
+] as const
+type Sort = (typeof sorts)[number]['value']
+
+type Search = ListSearch & {
+  view?: PurchaseView
+  vendor?: string
+  proyek?: string
+  status?: PurchaseStatus
+}
+
 export const Route = createFileRoute('/_app/pembelian/')({
-  validateSearch: (search: Record<string, unknown>): { view?: PurchaseView } => ({
+  validateSearch: (search: Record<string, unknown>): Search => ({
     view: views.some((v) => v.value === search.view) ? (search.view as PurchaseView) : undefined,
+    ...listSearch(search),
+    vendor: searchToken(search.vendor),
+    proyek: searchToken(search.proyek),
+    status: searchOneOf(search.status, purchaseStatuses),
   }),
   loaderDeps: ({ search }) => ({ view: search.view ?? 'open' }),
   beforeLoad: ({ context }) => requireCan(context.queryClient, 'purchases.view'),
@@ -39,21 +73,39 @@ const th =
 const td = 'border-b border-divider px-4 py-3 align-top first:pl-5 last:pr-5'
 
 function PurchasesPage() {
-  const { view = 'open' } = Route.useSearch()
+  const search = Route.useSearch()
+  const { view = 'open' } = search
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const { data } = useSuspenseQuery(purchasesQuery(view))
   const can = useCan()
-  const [q, setQ] = useState('')
-
-  const needle = q.trim().toLowerCase()
-  const rows = data.rows.filter(
-    (r) =>
-      !needle ||
-      [r.number, r.vendorName, r.project?.number, r.project?.name]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(needle),
+  const range = dateRange(search)
+  const filtered = Boolean(search.q || search.vendor || search.proyek || search.status || range)
+  const sort: Sort =
+    searchOneOf(
+      search.urut,
+      sorts.map((s) => s.value),
+    ) ?? 'terbaru'
+  const rows = sortRows(
+    data.rows.filter(
+      (r) =>
+        matchesText(search.q, r.number, r.vendorName, r.project?.number, r.project?.name) &&
+        (!search.vendor || r.vendorId === search.vendor) &&
+        (!search.proyek || r.project?.id === search.proyek) &&
+        (!search.status || r.status === search.status) &&
+        inDates(r.issueDate, range),
+    ),
+    sort,
   )
+  const vendors = optionsFrom(data.rows, (r) => ({ value: r.vendorId, label: r.vendorName }))
+  const projects = optionsFrom(data.rows, (r) => ({
+    value: r.project?.id,
+    label: r.project ? `${r.project.number} · ${r.project.name}` : null,
+  }))
+  const statuses = purchaseStatuses
+    .filter((st) => data.rows.some((r) => r.status === st))
+    .map((st) => ({ value: st, label: purchaseStatusMeta[st].label }))
 
   return (
     <>
@@ -71,26 +123,16 @@ function PurchasesPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Cari PO"
-            placeholder="Cari nomor, vendor, proyek"
-            className="pl-9"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
         <nav className="flex rounded-lg border border-input bg-card p-0.5" aria-label="Tampilan">
           {views.map((v) => (
             <Link
               key={v.value}
               to="/pembelian"
-              search={{ view: v.value === 'open' ? undefined : v.value }}
+              search={(prev) => ({
+                ...prev,
+                view: v.value === 'open' ? undefined : v.value,
+                status: undefined,
+              })}
               aria-pressed={view === v.value}
               className={cn(
                 'rounded-md px-3 py-1 text-sm font-medium text-muted-foreground no-underline hover:text-foreground',
@@ -108,6 +150,75 @@ function PurchasesPage() {
           </strong>
         </p>
       </div>
+      <FilterBar>
+        <SearchBox
+          label="Cari PO"
+          placeholder="Cari nomor, vendor, proyek"
+          value={search.q}
+          onChange={(q) => setSearch({ q })}
+        />
+        {vendors.length ? (
+          <FilterSelect
+            label="Vendor"
+            allLabel="Semua vendor"
+            options={vendors}
+            value={search.vendor}
+            onChange={(vendor) => setSearch({ vendor })}
+          />
+        ) : null}
+        {projects.length ? (
+          <FilterSelect
+            label="Proyek"
+            allLabel="Semua proyek"
+            options={projects}
+            value={search.proyek}
+            onChange={(proyek) => setSearch({ proyek })}
+          />
+        ) : null}
+        {statuses.length > 1 || search.status ? (
+          <FilterSelect
+            label="Status"
+            allLabel="Semua status"
+            options={statuses}
+            value={search.status}
+            onChange={(status) => setSearch({ status: status as PurchaseStatus | undefined })}
+          />
+        ) : null}
+        <PeriodFilter label="Tanggal PO" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Urutkan"
+          options={[...sorts]}
+          value={sort}
+          onChange={(urut) => setSearch({ urut })}
+        />
+      </FilterBar>
+      <FilterSummary
+        shown={rows.length}
+        total={data.rows.length}
+        noun="PO"
+        active={filtered}
+        onReset={() =>
+          navigate({ search: { view: search.view, urut: search.urut }, replace: true })
+        }
+      >
+        {rows.length ? (
+          <span>
+            Total{' '}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatRupiah(sumDecimals(rows.map((r) => r.total)))}
+            </span>
+            {rows.some((r) => leftToPay(r) > 0) ? (
+              <>
+                {' '}
+                · sisa bayar{' '}
+                <span className="font-medium text-foreground tabular-nums">
+                  {formatRupiah(rows.reduce((sum, r) => sum + leftToPay(r), 0))}
+                </span>
+              </>
+            ) : null}
+          </span>
+        ) : null}
+      </FilterSummary>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -139,7 +250,9 @@ function PurchasesPage() {
                       ? view === 'payable'
                         ? 'Tidak ada PO yang belum lunas.'
                         : 'Belum ada PO. Buat PO waktu pesan material ke vendor, supaya barang datang dan hutangnya tercatat.'
-                      : 'Tidak ada PO yang cocok.'}
+                      : filtered
+                        ? 'Tidak ada PO yang cocok dengan filter.'
+                        : 'Tidak ada PO yang cocok.'}
                   </td>
                 </tr>
               ) : (
@@ -153,10 +266,27 @@ function PurchasesPage() {
   )
 }
 
+const isOwing = (row: PurchaseRow) => row.status !== 'draft' && row.status !== 'cancelled'
+/** What is still to pay on an ordered PO; nothing on a draft or a cancelled one. */
+const leftToPay = (row: PurchaseRow) =>
+  isOwing(row) ? Math.max(Number(row.total) - Number(row.paid), 0) : 0
+
+function sortRows(rows: PurchaseRow[], sort: Sort) {
+  const by: Record<Sort, (a: PurchaseRow, b: PurchaseRow) => number> = {
+    terbaru: (a, b) => b.issueDate.localeCompare(a.issueDate) || b.number.localeCompare(a.number),
+    terlama: (a, b) => a.issueDate.localeCompare(b.issueDate) || a.number.localeCompare(b.number),
+    // POs without a delivery date go last.
+    kirim: (a, b) => (a.expectedDate ?? '9999').localeCompare(b.expectedDate ?? '9999'),
+    sisa: (a, b) => leftToPay(b) - leftToPay(a),
+    nilai: (a, b) => Number(b.total) - Number(a.total),
+  }
+  return [...rows].sort(by[sort])
+}
+
 function PurchaseTableRow({ row }: { row: PurchaseRow }) {
   const meta = purchaseStatusMeta[row.status]
-  const owing = row.status !== 'draft' && row.status !== 'cancelled'
-  const left = owing ? Math.max(Number(row.total) - Number(row.paid), 0) : 0
+  const owing = isOwing(row)
+  const left = leftToPay(row)
   const partly = row.status === 'partial' || row.status === 'ordered'
   return (
     <tr className="relative hover:bg-subtle max-sm:grid max-sm:gap-1 max-sm:border-b max-sm:border-divider max-sm:px-5 max-sm:py-3 max-sm:[&>td]:border-0 max-sm:[&>td]:p-0">

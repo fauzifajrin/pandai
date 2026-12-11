@@ -1,46 +1,52 @@
 import { projectCostTypeLabel } from '@fabrikasi/core/cashbook'
 import { formatRupiah, sumDecimals } from '@fabrikasi/core/money'
 import { todayIn } from '@fabrikasi/core/numbering'
+import { parsePeriod } from '@fabrikasi/core/periods'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import {
-  ArrowLeftRight,
-  ChartColumn,
-  ChevronLeft,
-  ChevronRight,
-  FileSpreadsheet,
-  Paperclip,
-  Plus,
-  X,
-} from 'lucide-react'
+import { ArrowLeftRight, ChartColumn, FileSpreadsheet, Paperclip, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { CashInsights, CashStats, useStoredFlag } from '@/components/cash-summary'
+import { CashInsights, type CashSearch, CashStats, useStoredFlag } from '@/components/cash-summary'
 import { CashTabs } from '@/components/cash-tabs'
+import {
+  FilterBar,
+  FilterSelect,
+  FilterSummary,
+  matchesText,
+  PeriodFilter,
+  periodName,
+  SearchBox,
+  searchOneOf,
+  searchPeriod,
+} from '@/components/list-filters'
 import { PageHeader } from '@/components/page-header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Select } from '@/components/ui/select'
 import {
   type CashBook,
   cashAccountsQuery,
   cashBookQuery,
   cashCategoriesQuery,
-  isMonth,
-  monthLabel,
-  shiftMonth,
+  cashProjectsQuery,
   shortDate,
 } from '@/lib/cash'
 import { downloadXlsx } from '@/lib/excel'
 import { useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
+import { vendorOptionsQuery } from '@/lib/vendors'
 
-type Search = { akun?: string; bulan?: string; proyek?: string; kategori?: string; vendor?: string }
+type Search = CashSearch
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const id = (value: unknown) => (typeof value === 'string' && uuid.test(value) ? value : undefined)
 
-/** The book's filters from the URL. Without a month: this month, or all time for a project or vendor. */
+/**
+ * What the server narrows the book by. Without a period: this month, or all
+ * time for a project or vendor. Text and direction are filtered on the page.
+ */
 const bookQuery = (s: Search) => ({
   account: s.akun,
-  month: s.bulan ?? (s.proyek || s.vendor ? undefined : todayIn().slice(0, 7)),
+  period: s.periode ?? (s.proyek || s.vendor ? undefined : todayIn().slice(0, 7)),
   project: s.proyek,
   category: s.kategori,
   vendor: s.vendor,
@@ -49,12 +55,15 @@ const bookQuery = (s: Search) => ({
 export const Route = createFileRoute('/_app/kas/')({
   validateSearch: (search: Record<string, unknown>): Search => ({
     akun: id(search.akun),
-    bulan: isMonth(search.bulan) ? search.bulan : undefined,
+    // `bulan` from older links is a month key too.
+    periode: searchPeriod(search.periode) ?? searchPeriod(search.bulan),
     proyek: id(search.proyek),
     kategori: id(search.kategori),
     vendor: id(search.vendor),
+    q: typeof search.q === 'string' && search.q.trim() ? search.q.slice(0, 100) : undefined,
+    jenis: searchOneOf(search.jenis, ['in', 'out'] as const),
   }),
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search: { q: _q, jenis: _jenis, ...server } }) => server,
   loader: ({ context: { queryClient }, deps }) =>
     Promise.all([
       queryClient.ensureQueryData(cashAccountsQuery),
@@ -67,28 +76,81 @@ const th =
   'border-b border-divider px-4 py-2.5 text-left text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5'
 const td = 'border-b border-divider px-4 py-3 align-top first:pl-5 last:pr-5'
 
+type Row = CashBook['rows'][number]
+
 function CashPage() {
   const can = useCan()
   return can('cash.view') ? <Ledger /> : <MyCosts />
 }
 
+/** Text and direction, narrowed on the page over the rows the server sent. */
+const shownRows = (rows: Row[], search: Search) =>
+  rows.filter(
+    (r) =>
+      (!search.jenis || r.direction === search.jenis) &&
+      matchesText(
+        search.q,
+        r.description,
+        r.category?.name,
+        r.project?.number,
+        r.project?.name,
+        r.vendor?.name,
+        r.account.name,
+        r.transferAccountName,
+      ),
+  )
+
+const periodText = (book: CashBook) => {
+  const period = parsePeriod(book.period?.key)
+  return period ? periodName(period) : 'Semua waktu'
+}
+
+const activeSelect = 'border-primary/60 bg-accent/40 font-medium'
+
 function Ledger() {
   const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const setSearch = (patch: Partial<Search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
   const query = bookQuery(search)
   const { data: accounts } = useSuspenseQuery(cashAccountsQuery)
   const { data: book } = useSuspenseQuery(cashBookQuery(query))
   const { data: categories } = useQuery(cashCategoriesQuery)
+  const { data: runningProjects } = useQuery(cashProjectsQuery)
   const can = useCan()
   const canEdit = can('cash.edit')
+  const { data: vendorList } = useQuery({
+    ...vendorOptionsQuery,
+    enabled: can('vendors.view') || canEdit || can('cash.record'),
+  })
   const active = accounts.filter((a) => !a.archived)
   // Archived accounts are hidden below and left out of the dashboard total too.
   const totalBalance = sumDecimals(active.map((a) => a.balance ?? '0'))
   const single = search.akun ? accounts.find((a) => a.id === search.akun) : undefined
-  const category = categories?.find((c) => c.id === search.kategori)
-  const project = search.proyek ? book.rows.find((r) => r.project)?.project : undefined
-  const vendor = search.vendor ? book.rows.find((r) => r.vendor)?.vendor : undefined
   const [insights, setInsights] = useStoredFlag('fabrikasi:kas-grafik', true)
   const hasFlow = book.rows.some((r) => search.akun || !r.transferId)
+  const rows = shownRows(book.rows, search)
+  const narrowed = Boolean(search.q || search.jenis)
+
+  // Pickers list what exists, plus whatever the book itself mentions (a finished project, say).
+  const projectOptions = new Map<string, string>()
+  for (const p of runningProjects ?? []) projectOptions.set(p.id, `${p.number} · ${p.name}`)
+  for (const r of book.rows) {
+    if (r.project && !projectOptions.has(r.project.id))
+      projectOptions.set(r.project.id, `${r.project.number} · ${r.project.name}`)
+  }
+  const vendorOptions = new Map<string, string>()
+  for (const v of vendorList ?? []) vendorOptions.set(v.id, v.name)
+  for (const r of book.rows) {
+    if (r.vendor && !vendorOptions.has(r.vendor.id)) vendorOptions.set(r.vendor.id, r.vendor.name)
+  }
+  const toOptions = (map: Map<string, string>) =>
+    [...map]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'id'))
+  const visibleCategories = (categories ?? []).filter(
+    (c) => !c.archived || c.id === search.kategori,
+  )
 
   return (
     <>
@@ -98,7 +160,7 @@ function Ledger() {
         actions={
           canEdit ? (
             <>
-              <Button variant="ghost" onClick={() => void exportBook(book.rows, single?.name)}>
+              <Button variant="ghost" onClick={() => void exportBook(rows, single?.name)}>
                 <FileSpreadsheet aria-hidden="true" />
                 Export
               </Button>
@@ -120,7 +182,7 @@ function Ledger() {
               </Link>
             </>
           ) : (
-            <Button variant="ghost" onClick={() => void exportBook(book.rows, single?.name)}>
+            <Button variant="ghost" onClick={() => void exportBook(rows, single?.name)}>
               <FileSpreadsheet aria-hidden="true" />
               Export Excel
             </Button>
@@ -148,44 +210,53 @@ function Ledger() {
         ))}
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {book.period ? (
-          <div className="flex items-center gap-1">
-            <Link
-              to="/kas"
-              search={{ ...search, bulan: shiftMonth(book.period.month, -1) }}
-              aria-label="Bulan sebelumnya"
-              className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-            >
-              <ChevronLeft />
-            </Link>
-            <h2 className="min-w-36 text-center text-[15px] font-semibold">
-              {monthLabel(book.period.month)}
-            </h2>
-            <Link
-              to="/kas"
-              search={{ ...search, bulan: shiftMonth(book.period.month, 1) }}
-              aria-label="Bulan berikutnya"
-              className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-            >
-              <ChevronRight />
-            </Link>
-          </div>
-        ) : (
-          <h2 className="text-[15px] font-semibold">Semua waktu</h2>
-        )}
-        {search.proyek ? (
-          <FilterChip search={{ ...search, proyek: undefined }}>
-            Proyek {project ? `${project.number} · ${project.name}` : ''}
-          </FilterChip>
+      {/* These narrow the whole book, figures and charts included. */}
+      <FilterBar className="mb-4">
+        <PeriodFilter
+          value={{ periode: book.period?.key }}
+          onChange={(next) => setSearch({ periode: next.periode })}
+          allowAll={Boolean(search.proyek || search.vendor)}
+          allowRange={false}
+        />
+        <Select
+          aria-label="Kategori"
+          value={search.kategori ?? ''}
+          onChange={(e) => setSearch({ kategori: e.target.value || undefined })}
+          className={cn(
+            'w-auto max-w-full min-w-36 flex-1 truncate sm:max-w-56 sm:flex-none',
+            search.kategori && activeSelect,
+          )}
+        >
+          <option value="">Semua kategori</option>
+          {(['out', 'in'] as const).map((direction) => (
+            <optgroup key={direction} label={direction === 'out' ? 'Uang keluar' : 'Uang masuk'}>
+              {visibleCategories
+                .filter((c) => c.direction === direction)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </Select>
+        {projectOptions.size ? (
+          <FilterSelect
+            label="Proyek"
+            allLabel="Semua proyek"
+            options={toOptions(projectOptions)}
+            value={search.proyek}
+            onChange={(proyek) => setSearch({ proyek })}
+          />
         ) : null}
-        {category ? (
-          <FilterChip search={{ ...search, kategori: undefined }}>{category.name}</FilterChip>
-        ) : null}
-        {search.vendor ? (
-          <FilterChip search={{ ...search, vendor: undefined }}>
-            Vendor {vendor?.name ?? ''}
-          </FilterChip>
+        {vendorOptions.size ? (
+          <FilterSelect
+            label="Vendor"
+            allLabel="Semua vendor"
+            options={toOptions(vendorOptions)}
+            value={search.vendor}
+            onChange={(vendor) => setSearch({ vendor })}
+          />
         ) : null}
         {hasFlow ? (
           <Button
@@ -199,7 +270,7 @@ function Ledger() {
             {insights ? 'Sembunyikan grafik' : 'Tampilkan grafik'}
           </Button>
         ) : null}
-      </div>
+      </FilterBar>
 
       <CashStats book={book} single={Boolean(search.akun)} />
       {insights ? (
@@ -211,24 +282,73 @@ function Ledger() {
         />
       ) : null}
 
+      {book.rows.length ? (
+        <>
+          {/* These only narrow the list below. */}
+          <FilterBar>
+            <SearchBox
+              label="Cari transaksi"
+              placeholder="Cari keterangan, kategori, proyek"
+              value={search.q}
+              onChange={(q) => setSearch({ q })}
+            />
+            <FilterSelect
+              label="Jenis"
+              allLabel="Masuk & keluar"
+              options={[
+                { value: 'in', label: 'Masuk' },
+                { value: 'out', label: 'Keluar' },
+              ]}
+              value={search.jenis}
+              onChange={(jenis) => setSearch({ jenis: searchOneOf(jenis, ['in', 'out'] as const) })}
+            />
+          </FilterBar>
+          <FilterSummary
+            shown={rows.length}
+            total={book.rows.length}
+            noun="transaksi"
+            active={narrowed}
+            onReset={() => setSearch({ q: undefined, jenis: undefined })}
+          >
+            {narrowed && rows.length ? <ShownTotals rows={rows} /> : null}
+          </FilterSummary>
+        </>
+      ) : null}
+
       <Transactions
-        rows={book.rows}
+        rows={rows}
         showAccount={!search.akun}
         showBalance={book.rows.some((r) => r.balance !== null)}
         linkRows={canEdit}
         empty={
-          book.period
-            ? `Belum ada transaksi di ${monthLabel(book.period.month)}.`
-            : 'Belum ada transaksi.'
+          narrowed
+            ? 'Tidak ada transaksi yang cocok dengan filter.'
+            : book.period
+              ? `Belum ada transaksi di ${periodText(book)}.`
+              : 'Belum ada transaksi.'
         }
       />
     </>
   )
 }
 
+/** Money in and out of the rows on screen. */
+function ShownTotals({ rows }: { rows: Row[] }) {
+  const total = (direction: Row['direction']) =>
+    sumDecimals(rows.filter((r) => r.direction === direction).map((r) => r.amount))
+  return (
+    <span>
+      Masuk <span className="font-medium text-ok tabular-nums">{formatRupiah(total('in'))}</span> ·
+      keluar{' '}
+      <span className="font-medium text-foreground tabular-nums">{formatRupiah(total('out'))}</span>
+    </span>
+  )
+}
+
 /** Field staff: the project costs they recorded. */
 function MyCosts() {
   const search = Route.useSearch()
+  const navigate = Route.useNavigate()
   const { data: book } = useSuspenseQuery(cashBookQuery(bookQuery(search)))
   const now = Date.now()
   return (
@@ -244,40 +364,29 @@ function MyCosts() {
         }
       />
       {book.period ? (
-        <div className="mb-4 flex items-center gap-1">
-          <Link
-            to="/kas"
-            search={{ bulan: shiftMonth(book.period.month, -1) }}
-            aria-label="Bulan sebelumnya"
-            className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-          >
-            <ChevronLeft />
-          </Link>
-          <h2 className="min-w-36 text-center text-[15px] font-semibold">
-            {monthLabel(book.period.month)}
-          </h2>
-          <Link
-            to="/kas"
-            search={{ bulan: shiftMonth(book.period.month, 1) }}
-            aria-label="Bulan berikutnya"
-            className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-          >
-            <ChevronRight />
-          </Link>
+        <FilterBar className="mb-4">
+          <PeriodFilter
+            value={{ periode: book.period.key }}
+            onChange={(next) =>
+              navigate({ search: (prev) => ({ ...prev, periode: next.periode }), replace: true })
+            }
+            allowAll={false}
+            allowRange={false}
+          />
           <span className="ml-auto text-sm text-muted-foreground">
             Total{' '}
             <span className="font-semibold text-foreground tabular-nums">
               {formatRupiah(book.summary.totalOut)}
             </span>
           </span>
-        </div>
+        </FilterBar>
       ) : null}
       <Transactions
         rows={book.rows}
         showAccount
         showBalance={false}
         linkRows={(r) => now - new Date(r.createdAt).getTime() < 24 * 3600_000}
-        empty="Belum ada biaya yang kamu catat bulan ini."
+        empty={`Belum ada biaya yang kamu catat di ${periodText(book)}.`}
       />
     </>
   )
@@ -316,22 +425,6 @@ function AccountChip({
     </Link>
   )
 }
-
-function FilterChip({ search, children }: { search: Search; children: ReactNode }) {
-  return (
-    <Link
-      to="/kas"
-      search={search}
-      className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent px-3 py-1 text-[13px] font-medium text-accent-foreground hover:bg-accent/70"
-      title="Hapus filter"
-    >
-      <span className="truncate">{children}</span>
-      <X className="size-3.5 flex-none" aria-label="Hapus filter" />
-    </Link>
-  )
-}
-
-type Row = CashBook['rows'][number]
 
 function Meta({ row }: { row: Row }) {
   const parts: ReactNode[] = []
