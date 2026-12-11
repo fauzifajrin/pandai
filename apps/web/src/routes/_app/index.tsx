@@ -1,5 +1,4 @@
 import { formatRupiah, sumDecimals } from '@fabrikasi/core/money'
-import { todayIn } from '@fabrikasi/core/numbering'
 import { setupStepInfo } from '@fabrikasi/core/setup'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, type LinkProps } from '@tanstack/react-router'
@@ -10,27 +9,39 @@ import {
   FileSpreadsheet,
   FolderKanban,
   HardHat,
-  Inbox,
   ReceiptText,
   Wallet,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { Attention } from '@/components/dashboard/attention'
+import { Performance } from '@/components/dashboard/performance'
 import { PageHeader } from '@/components/page-header'
 import { PlanNotice } from '@/components/plan-notice'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { type Dashboard, dashboardQuery, type ProfitRow } from '@/lib/dashboard'
+import {
+  type Dashboard,
+  type DashboardPeriod,
+  dashboardQuery,
+  dashboardTrendQuery,
+  type ProfitRow,
+} from '@/lib/dashboard'
 import { downloadXlsx } from '@/lib/excel'
-import { followUpDue, leadStageMeta } from '@/lib/leads'
 import { useCan, useFeature, useTenant } from '@/lib/me'
 import { onboardingQuery } from '@/lib/onboarding'
 import { projectStatusMeta } from '@/lib/projects'
 import { formatDate } from '@/lib/quotes'
 import { cn } from '@/lib/utils'
 
+const defaultPeriod: DashboardPeriod = '12'
+
 export const Route = createFileRoute('/_app/')({
-  loader: ({ context }) => context.queryClient.prefetchQuery(dashboardQuery),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.prefetchQuery(dashboardQuery),
+      context.queryClient.prefetchQuery(dashboardTrendQuery(defaultPeriod)),
+    ]),
   component: DashboardPage,
 })
 
@@ -39,6 +50,8 @@ function DashboardPage() {
   const { data } = useQuery(dashboardQuery)
   const can = useCan()
   const projectProfit = useFeature('projectProfit')
+  const [period, setPeriod] = useState<DashboardPeriod>(defaultPeriod)
+  const showTrends = can('cash.view') || can('quotes.view')
 
   return (
     <>
@@ -50,7 +63,8 @@ function DashboardPage() {
       {data ? (
         <>
           <Tiles data={data} />
-          {data.leadFollowUps?.length ? <LeadFollowUps rows={data.leadFollowUps} /> : null}
+          {showTrends ? <Performance period={period} onPeriod={setPeriod} /> : null}
+          <Attention data={data} />
           {data.profit ? (
             <ProjectProfits rows={data.profit} showPlan={can('costing.view')} />
           ) : !projectProfit && can('projects.value') && can('cash.view') ? (
@@ -92,50 +106,6 @@ function DashboardPage() {
         </div>
       )}
     </>
-  )
-}
-
-/** Open leads whose follow-up date has come; nothing shows when none are due. */
-function LeadFollowUps({ rows }: { rows: NonNullable<Dashboard['leadFollowUps']> }) {
-  return (
-    <Card className="mb-5 overflow-hidden">
-      <CardHeader>
-        <CardTitle>Follow-up lead</CardTitle>
-        <Link to="/leads" className="text-[13px] font-medium text-accent-foreground">
-          Semua lead
-        </Link>
-      </CardHeader>
-      <ul className="divide-y divide-divider">
-        {rows.map((lead) => {
-          const late = followUpDue(lead.followUpOn, todayIn()) ?? 0
-          return (
-            <li key={lead.id}>
-              <Link
-                to="/leads/$id"
-                params={{ id: lead.id }}
-                className="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-5 py-3 no-underline hover:bg-subtle"
-              >
-                <Inbox className="size-4 flex-none text-faint" aria-hidden="true" />
-                <span className="min-w-0 flex-1 basis-48">
-                  <span className="block truncate text-sm font-medium text-foreground">
-                    {lead.company ?? lead.name}
-                  </span>
-                  <span className="block truncate text-xs text-faint">
-                    {leadStageMeta[lead.stage].label}
-                    {lead.jobType ? ` · ${lead.jobType}` : ''}
-                  </span>
-                </span>
-                <span
-                  className={cn('text-[13px] font-medium', late > 0 ? 'text-err' : 'text-warn')}
-                >
-                  {late > 0 ? `Lewat ${late} hari` : 'Hari ini'}
-                </span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </Card>
   )
 }
 
