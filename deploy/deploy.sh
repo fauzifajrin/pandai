@@ -16,19 +16,36 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   exit 1
 fi
 export FABRIKASI_TAG="${FABRIKASI_TAG:-$(git rev-parse --short HEAD)}"
+export FABRIKASI_ASSET_ARCHIVE="${FABRIKASI_ASSET_ARCHIVE:-$HOME/fabrikasi-prod/web-assets}"
 
 compose() { docker compose -f deploy/docker-compose.prod.yml --env-file "$FABRIKASI_ENV_FILE" "$@"; }
 
-echo "[1/4] Build fabrikasi:$FABRIKASI_TAG"
+echo "[1/5] Build fabrikasi:$FABRIKASI_TAG"
 docker build -t "fabrikasi:$FABRIKASI_TAG" .
 
-echo "[2/4] Database"
+echo "[2/5] Web files"
+# Pages opened before this deploy still ask for the running release's build files
+# (their names change with every build). Keep those and the new ones; drop files no
+# release has used for 30 days.
+mkdir -p "$FABRIKASI_ASSET_ARCHIVE/assets"
+staging="$(mktemp -d)"
+if docker container inspect fabrikasi-api >/dev/null 2>&1; then
+  docker cp fabrikasi-api:/app/apps/web/dist/assets/. "$staging/" || true
+fi
+fresh="$(docker create "fabrikasi:$FABRIKASI_TAG")"
+docker cp "$fresh:/app/apps/web/dist/assets/." "$staging/"
+docker rm "$fresh" >/dev/null
+cp -r "$staging/." "$FABRIKASI_ASSET_ARCHIVE/assets/" # copies are dated today
+rm -rf "$staging"
+find "$FABRIKASI_ASSET_ARCHIVE/assets" -type f -mtime +30 -delete
+
+echo "[3/5] Database"
 compose up -d --wait postgres
 
-echo "[3/4] Migrations"
+echo "[4/5] Migrations"
 compose run --rm migrate
 
-echo "[4/4] API + worker"
+echo "[5/5] API + worker"
 compose up -d --wait api worker
 
 port="$(compose port api 8787 | cut -d: -f2)"

@@ -10,6 +10,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ExternalLink, Globe, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { useBottomBar } from '@/components/assistant/assistant-launcher'
 import { Field } from '@/components/form-field'
 import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
@@ -97,6 +98,7 @@ function WebsitePage() {
   const { data: sources } = useSuspenseQuery(websiteSourcesQuery)
   const queryClient = useQueryClient()
   const can = useCan()
+  const bottomBar = useBottomBar()
   const [draft, setDraft] = useState<WebsiteInput>({ slug: site.slug, content: site.content })
   const [errors, setErrors] = useState<Errors>({})
   const [notice, setNotice] = useState<string | null>(null)
@@ -736,7 +738,10 @@ function WebsitePage() {
         </Section>
       </fieldset>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-chrome bg-card/95 backdrop-blur md:left-[232px]">
+      <div
+        ref={bottomBar}
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-chrome bg-card/95 backdrop-blur md:left-[232px]"
+      >
         <div className="mx-auto flex max-w-[920px] flex-wrap items-center justify-end gap-3 px-4 py-3">
           <p
             aria-live="polite"

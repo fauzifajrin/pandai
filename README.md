@@ -95,7 +95,7 @@ Satu image untuk API (sekaligus menyajikan build web) dan worker. Production jal
    deploy/deploy.sh
    ```
 
-   Script ini build image `fabrikasi:<commit>`, menyalakan Postgres, menjalankan migrasi, lalu (re)start API dan worker sampai health check lolos. Deploy berikutnya cukup jalankan lagi.
+   Script ini build image `fabrikasi:<commit>`, menyimpan file build web rilis yang sedang jalan dan rilis baru di `~/fabrikasi-prod/web-assets` (30 hari, supaya tab yang dibuka sebelum deploy tetap bisa membuka layar lain), menyalakan Postgres, menjalankan migrasi, lalu (re)start API dan worker sampai health check lolos. Deploy berikutnya cukup jalankan lagi.
 
 Yang perlu diketahui:
 
