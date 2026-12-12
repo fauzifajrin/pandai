@@ -9,6 +9,7 @@ import { env, googleEnabled } from './env'
 import { authRequest } from './request-context'
 import { accounting } from './routes/accounting'
 import { assets } from './routes/assets'
+import { assistant } from './routes/assistant'
 import { audit } from './routes/audit'
 import { billing, paymentWebhooks } from './routes/billing'
 import { cash } from './routes/cash'
@@ -78,6 +79,7 @@ const routes = app
   .route('/api/invitations', invitations)
   .route('/api/notifications', notifications)
   .route('/api/onboarding', onboarding)
+  .route('/api/assistant', assistant)
   .route('/api/audit', audit)
   .route('/api/billing', billing)
   .route('/api/webhooks', paymentWebhooks)

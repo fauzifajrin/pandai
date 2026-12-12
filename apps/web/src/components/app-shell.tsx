@@ -14,6 +14,7 @@ import {
   HardHat,
   Inbox,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   type LucideIcon,
   Plus,
@@ -28,6 +29,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { AssistantLauncher } from '@/components/assistant/assistant-launcher'
 import { fileUrl } from '@/components/file-upload'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
@@ -58,6 +60,7 @@ type NavItem = {
     | '/lapangan'
     | '/website'
     | '/pengaturan'
+    | '/bantuan'
   label: string
   icon: LucideIcon
   exact?: boolean
@@ -94,6 +97,7 @@ const masterData: NavItem[] = [
 const system: NavItem[] = [
   { to: '/website', label: 'Website', icon: Globe, permission: 'settings.edit' },
   { to: '/pengaturan', label: 'Pengaturan', icon: Settings },
+  { to: '/bantuan', label: 'Bantuan', icon: LifeBuoy },
 ]
 
 const navLink =
@@ -445,6 +449,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SubscriptionGate>{children}</SubscriptionGate>
         </main>
       </div>
+      <AssistantLauncher />
     </div>
   )
 }

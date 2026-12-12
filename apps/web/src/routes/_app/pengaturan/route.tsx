@@ -29,6 +29,9 @@ function SettingsLayout() {
         <Link to="/pengaturan/pengguna" className={tabLink}>
           Pengguna &amp; akses
         </Link>
+        <Link to="/pengaturan/asisten" className={tabLink}>
+          Asisten AI
+        </Link>
         {can('billing.manage') ? (
           <Link to="/pengaturan/langganan" className={tabLink}>
             Langganan

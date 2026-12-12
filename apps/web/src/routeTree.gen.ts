@@ -15,12 +15,14 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAkunRouteImport } from './routes/_app/akun'
+import { Route as AppBantuanRouteImport } from './routes/_app/bantuan'
 import { Route as AppMulaiRouteImport } from './routes/_app/mulai'
 import { Route as AppPelangganRouteImport } from './routes/_app/pelanggan'
 import { Route as AppPengaturanRouteRouteImport } from './routes/_app/pengaturan/route'
 import { Route as AppVendorRouteImport } from './routes/_app/vendor'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminIdRouteImport } from './routes/admin/$id'
+import { Route as AdminAsistenRouteImport } from './routes/admin/asisten'
 import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as UndanganIdRouteImport } from './routes/undangan.$id'
 import { Route as AppAsetIndexRouteImport } from './routes/_app/aset/index'
@@ -55,6 +57,7 @@ import { Route as AppPenawaranIndexRouteImport } from './routes/_app/penawaran/i
 import { Route as AppPenawaranBaruRouteImport } from './routes/_app/penawaran/baru'
 import { Route as AppPengaturanIndexRouteImport } from './routes/_app/pengaturan/index'
 import { Route as AppPengaturanAktivitasRouteImport } from './routes/_app/pengaturan/aktivitas'
+import { Route as AppPengaturanAsistenRouteImport } from './routes/_app/pengaturan/asisten'
 import { Route as AppPengaturanDokumenRouteImport } from './routes/_app/pengaturan/dokumen'
 import { Route as AppPengaturanLanggananRouteImport } from './routes/_app/pengaturan/langganan'
 import { Route as AppPengaturanPenggunaRouteImport } from './routes/_app/pengaturan/pengguna'
@@ -109,6 +112,11 @@ const AppAkunRoute = AppAkunRouteImport.update({
   path: '/akun',
   getParentRoute: () => AppRoute,
 } as any)
+const AppBantuanRoute = AppBantuanRouteImport.update({
+  id: '/bantuan',
+  path: '/bantuan',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMulaiRoute = AppMulaiRouteImport.update({
   id: '/mulai',
   path: '/mulai',
@@ -137,6 +145,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminIdRoute = AdminIdRouteImport.update({
   id: '/$id',
   path: '/$id',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminAsistenRoute = AdminAsistenRouteImport.update({
+  id: '/asisten',
+  path: '/asisten',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const PTokenRoute = PTokenRouteImport.update({
@@ -309,6 +322,11 @@ const AppPengaturanAktivitasRoute = AppPengaturanAktivitasRouteImport.update({
   path: '/aktivitas',
   getParentRoute: () => AppPengaturanRouteRoute,
 } as any)
+const AppPengaturanAsistenRoute = AppPengaturanAsistenRouteImport.update({
+  id: '/asisten',
+  path: '/asisten',
+  getParentRoute: () => AppPengaturanRouteRoute,
+} as any)
 const AppPengaturanDokumenRoute = AppPengaturanDokumenRouteImport.update({
   id: '/dokumen',
   path: '/dokumen',
@@ -437,10 +455,12 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/akun': typeof AppAkunRoute
+  '/bantuan': typeof AppBantuanRoute
   '/mulai': typeof AppMulaiRoute
   '/pelanggan': typeof AppPelangganRoute
   '/vendor': typeof AppVendorRoute
   '/admin/$id': typeof AdminIdRoute
+  '/admin/asisten': typeof AdminAsistenRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/admin/': typeof AdminIndexRoute
@@ -466,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/pembelian/baru': typeof AppPembelianBaruRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
   '/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
+  '/pengaturan/asisten': typeof AppPengaturanAsistenRoute
   '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
@@ -505,10 +526,12 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/akun': typeof AppAkunRoute
+  '/bantuan': typeof AppBantuanRoute
   '/mulai': typeof AppMulaiRoute
   '/pelanggan': typeof AppPelangganRoute
   '/vendor': typeof AppVendorRoute
   '/admin/$id': typeof AdminIdRoute
+  '/admin/asisten': typeof AdminAsistenRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/': typeof AppIndexRoute
@@ -535,6 +558,7 @@ export interface FileRoutesByTo {
   '/pembelian/baru': typeof AppPembelianBaruRoute
   '/penawaran/baru': typeof AppPenawaranBaruRoute
   '/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
+  '/pengaturan/asisten': typeof AppPengaturanAsistenRoute
   '/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
@@ -578,10 +602,12 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/_app/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/_app/akun': typeof AppAkunRoute
+  '/_app/bantuan': typeof AppBantuanRoute
   '/_app/mulai': typeof AppMulaiRoute
   '/_app/pelanggan': typeof AppPelangganRoute
   '/_app/vendor': typeof AppVendorRoute
   '/admin/$id': typeof AdminIdRoute
+  '/admin/asisten': typeof AdminAsistenRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
   '/_app/': typeof AppIndexRoute
@@ -608,6 +634,7 @@ export interface FileRoutesById {
   '/_app/pembelian/baru': typeof AppPembelianBaruRoute
   '/_app/penawaran/baru': typeof AppPenawaranBaruRoute
   '/_app/pengaturan/aktivitas': typeof AppPengaturanAktivitasRoute
+  '/_app/pengaturan/asisten': typeof AppPengaturanAsistenRoute
   '/_app/pengaturan/dokumen': typeof AppPengaturanDokumenRoute
   '/_app/pengaturan/langganan': typeof AppPengaturanLanggananRoute
   '/_app/pengaturan/pengguna': typeof AppPengaturanPenggunaRoute
@@ -652,10 +679,12 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/pengaturan'
     | '/akun'
+    | '/bantuan'
     | '/mulai'
     | '/pelanggan'
     | '/vendor'
     | '/admin/$id'
+    | '/admin/asisten'
     | '/p/$token'
     | '/undangan/$id'
     | '/admin/'
@@ -681,6 +710,7 @@ export interface FileRouteTypes {
     | '/pembelian/baru'
     | '/penawaran/baru'
     | '/pengaturan/aktivitas'
+    | '/pengaturan/asisten'
     | '/pengaturan/dokumen'
     | '/pengaturan/langganan'
     | '/pengaturan/pengguna'
@@ -720,10 +750,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/akun'
+    | '/bantuan'
     | '/mulai'
     | '/pelanggan'
     | '/vendor'
     | '/admin/$id'
+    | '/admin/asisten'
     | '/p/$token'
     | '/undangan/$id'
     | '/'
@@ -750,6 +782,7 @@ export interface FileRouteTypes {
     | '/pembelian/baru'
     | '/penawaran/baru'
     | '/pengaturan/aktivitas'
+    | '/pengaturan/asisten'
     | '/pengaturan/dokumen'
     | '/pengaturan/langganan'
     | '/pengaturan/pengguna'
@@ -792,10 +825,12 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/_app/pengaturan'
     | '/_app/akun'
+    | '/_app/bantuan'
     | '/_app/mulai'
     | '/_app/pelanggan'
     | '/_app/vendor'
     | '/admin/$id'
+    | '/admin/asisten'
     | '/p/$token'
     | '/undangan/$id'
     | '/_app/'
@@ -822,6 +857,7 @@ export interface FileRouteTypes {
     | '/_app/pembelian/baru'
     | '/_app/penawaran/baru'
     | '/_app/pengaturan/aktivitas'
+    | '/_app/pengaturan/asisten'
     | '/_app/pengaturan/dokumen'
     | '/_app/pengaturan/langganan'
     | '/_app/pengaturan/pengguna'
@@ -911,6 +947,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAkunRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/bantuan': {
+      id: '/_app/bantuan'
+      path: '/bantuan'
+      fullPath: '/bantuan'
+      preLoaderRoute: typeof AppBantuanRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/mulai': {
       id: '/_app/mulai'
       path: '/mulai'
@@ -951,6 +994,13 @@ declare module '@tanstack/react-router' {
       path: '/$id'
       fullPath: '/admin/$id'
       preLoaderRoute: typeof AdminIdRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/asisten': {
+      id: '/admin/asisten'
+      path: '/asisten'
+      fullPath: '/admin/asisten'
+      preLoaderRoute: typeof AdminAsistenRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/p/$token': {
@@ -1191,6 +1241,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPengaturanAktivitasRouteImport
       parentRoute: typeof AppPengaturanRouteRoute
     }
+    '/_app/pengaturan/asisten': {
+      id: '/_app/pengaturan/asisten'
+      path: '/asisten'
+      fullPath: '/pengaturan/asisten'
+      preLoaderRoute: typeof AppPengaturanAsistenRouteImport
+      parentRoute: typeof AppPengaturanRouteRoute
+    }
     '/_app/pengaturan/dokumen': {
       id: '/_app/pengaturan/dokumen'
       path: '/dokumen'
@@ -1364,11 +1421,13 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteRouteChildren {
   AdminIdRoute: typeof AdminIdRoute
+  AdminAsistenRoute: typeof AdminAsistenRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminIdRoute: AdminIdRoute,
+  AdminAsistenRoute: AdminAsistenRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
@@ -1378,6 +1437,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 
 interface AppPengaturanRouteRouteChildren {
   AppPengaturanAktivitasRoute: typeof AppPengaturanAktivitasRoute
+  AppPengaturanAsistenRoute: typeof AppPengaturanAsistenRoute
   AppPengaturanDokumenRoute: typeof AppPengaturanDokumenRoute
   AppPengaturanLanggananRoute: typeof AppPengaturanLanggananRoute
   AppPengaturanPenggunaRoute: typeof AppPengaturanPenggunaRoute
@@ -1386,6 +1446,7 @@ interface AppPengaturanRouteRouteChildren {
 
 const AppPengaturanRouteRouteChildren: AppPengaturanRouteRouteChildren = {
   AppPengaturanAktivitasRoute: AppPengaturanAktivitasRoute,
+  AppPengaturanAsistenRoute: AppPengaturanAsistenRoute,
   AppPengaturanDokumenRoute: AppPengaturanDokumenRoute,
   AppPengaturanLanggananRoute: AppPengaturanLanggananRoute,
   AppPengaturanPenggunaRoute: AppPengaturanPenggunaRoute,
@@ -1398,6 +1459,7 @@ const AppPengaturanRouteRouteWithChildren =
 interface AppRouteChildren {
   AppPengaturanRouteRoute: typeof AppPengaturanRouteRouteWithChildren
   AppAkunRoute: typeof AppAkunRoute
+  AppBantuanRoute: typeof AppBantuanRoute
   AppMulaiRoute: typeof AppMulaiRoute
   AppPelangganRoute: typeof AppPelangganRoute
   AppVendorRoute: typeof AppVendorRoute
@@ -1458,6 +1520,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppPengaturanRouteRoute: AppPengaturanRouteRouteWithChildren,
   AppAkunRoute: AppAkunRoute,
+  AppBantuanRoute: AppBantuanRoute,
   AppMulaiRoute: AppMulaiRoute,
   AppPelangganRoute: AppPelangganRoute,
   AppVendorRoute: AppVendorRoute,

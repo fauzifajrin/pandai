@@ -1,5 +1,7 @@
 // Background worker: PDF rendering, reminders, email and WhatsApp go here.
 // Handlers that touch tenant data must use `withTenant(db, job.data.tenantId, ...)`.
+import { purgeAllOldConversations } from '@fabrikasi/core'
+import { ASSISTANT_RETENTION_DAYS } from '@fabrikasi/core/assistant'
 import { PgBoss } from 'pg-boss'
 import { runBillingCycle } from './billing-job'
 import { db } from './db'
@@ -39,6 +41,13 @@ await boss.schedule(queues.billing, '0 7 * * *', {}, { tz: 'Asia/Jakarta' })
 await boss.work(queues.billing, async () => {
   const sent = await runBillingCycle()
   console.log(`[worker] billing reminders: ${sent}`)
+})
+// AI chats idle for longer than the retention period, at night.
+await boss.createQueue(queues.assistantCleanup)
+await boss.schedule(queues.assistantCleanup, '30 2 * * *', {}, { tz: 'Asia/Jakarta' })
+await boss.work(queues.assistantCleanup, async () => {
+  const deleted = await purgeAllOldConversations(db, ASSISTANT_RETENTION_DAYS)
+  console.log(`[worker] old AI chats deleted: ${deleted}`)
 })
 console.log('[worker] started')
 

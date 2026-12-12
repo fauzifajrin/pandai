@@ -49,6 +49,18 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
+
+  /**
+   * AI assistant. The model is `provider:model`, chosen by a platform admin; this is
+   * the default until one does. Each provider needs its key; without it the assistant is off.
+   */
+  AI_CHAT_MODEL: z.string().default('anthropic:claude-opus-5-5'),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
+  /** Any OpenAI-compatible API (OpenRouter, DeepSeek, a local model): `compatible:<model>`. */
+  AI_COMPATIBLE_BASE_URL: z.url().optional(),
+  AI_COMPATIBLE_API_KEY: z.string().optional(),
 })
 
 export const env = schema.parse(process.env)

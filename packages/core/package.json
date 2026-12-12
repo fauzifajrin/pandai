@@ -22,7 +22,9 @@
     "./coretax": "./src/coretax.ts",
     "./asset-meta": "./src/asset-meta.ts",
     "./ledger": "./src/ledger.ts",
-    "./periods": "./src/periods.ts"
+    "./periods": "./src/periods.ts",
+    "./assistant": "./src/assistant-config.ts",
+    "./guide": "./src/assistant-guide.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

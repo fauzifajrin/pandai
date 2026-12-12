@@ -66,6 +66,7 @@ export const auditEntities: Record<string, { label: string; to?: RecordPage; ver
   subscriptions: { label: 'Langganan' },
   subscription_invoices: { label: 'Tagihan langganan' },
   support_access: { label: 'Sesi support' },
+  assistant_settings: { label: 'Asisten AI' },
   // Logged once per email sent, so "mengirim" reads better than "membuat".
   quote_emails: { label: 'Email penawaran', to: '/penawaran/$id', verb: 'mengirim' },
   // One entry for a whole data migration (`import-ijt`), with row counts.
@@ -170,6 +171,7 @@ const fieldLabels: Record<string, string> = {
   last_reminder: 'Pengingat terakhir',
   suspend_reason: 'Alasan penangguhan',
   support_access_until: 'Izin support sampai',
+  enabled: 'Menyala',
   until: 'Sampai',
   to: 'Kepada',
   cc: 'Cc',
@@ -248,7 +250,10 @@ const isoTimestamp = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/
 
 /** Ids and timestamps say nothing to a person reading the log. */
 export const isHiddenField = (key: string, value: unknown) =>
-  key.endsWith('_id') || key.endsWith('_at') || (typeof value === 'string' && uuid.test(value))
+  key.endsWith('_id') ||
+  key.endsWith('_at') ||
+  key === 'enabled_by' ||
+  (typeof value === 'string' && uuid.test(value))
 
 export function formatAuditValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—'

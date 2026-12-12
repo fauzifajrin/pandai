@@ -18,6 +18,11 @@ export default defineConfig({
       EMAIL_TRANSPORT: 'resend',
       RESEND_API_KEY: '',
       EMAIL_FROM: '',
+      // The assistant answers with a mock model in tests, never a real provider.
+      ANTHROPIC_API_KEY: '',
+      OPENAI_API_KEY: '',
+      GOOGLE_GENERATIVE_AI_API_KEY: '',
+      AI_CHAT_MODEL: 'anthropic:claude-opus-5-5',
     },
   },
 })

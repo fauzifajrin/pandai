@@ -1,20 +1,26 @@
 import {
+  aiUsageByTenant,
   confirmTransfer,
   enterTenant,
   extendTrial,
+  getAiConfig,
   isPlatformAdmin,
   leaveTenant,
   listPlatformTenants,
   platformTenant,
   purgeTenant,
+  saveAiConfig,
   setTenantSuspended,
 } from '@fabrikasi/core'
+import { aiProviders, builtInModelPrices, modelSpecPattern } from '@fabrikasi/core/assistant'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { z } from 'zod'
+import { forgetAiConfig } from '../assistant/model'
 import { auth, type Session } from '../auth'
 import { db } from '../db'
+import { env } from '../env'
 import { storage } from '../storage'
 
 type PlatformEnv = { Variables: { user: Session['user']; session: Session['session'] } }
@@ -37,6 +43,27 @@ const platformAdminOnly = createMiddleware<PlatformEnv>(async (c, next) => {
   await next()
 })
 
+const price = z.number().min(0).max(1000)
+const aiConfigInput = z.object({
+  chatModel: z.string().trim().regex(modelSpecPattern, 'Tulis model sebagai provider:model'),
+  /** USD per million tokens, per `provider:model`. */
+  prices: z
+    .record(
+      z.string().regex(modelSpecPattern),
+      z.object({ input: price, output: price, cacheRead: price, cacheWrite: price }),
+    )
+    .refine((r) => Object.keys(r).length <= 50, 'Terlalu banyak model'),
+  usdRate: z.number().min(1000).max(100_000),
+})
+
+/** Which AI providers have a key on this server. */
+const providerKeys = () => ({
+  anthropic: Boolean(env.ANTHROPIC_API_KEY),
+  openai: Boolean(env.OPENAI_API_KEY),
+  google: Boolean(env.GOOGLE_GENERATIVE_AI_API_KEY),
+  compatible: Boolean(env.AI_COMPATIBLE_BASE_URL),
+})
+
 const tenantParam = zValidator('param', z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }))
 const admin = (c: { var: PlatformEnv['Variables'] }) => ({
   id: c.var.user.id,
@@ -54,6 +81,25 @@ export const platform = new Hono<PlatformEnv>()
   })
   .use(platformAdminOnly)
   .get('/tenants', async (c) => c.json(await listPlatformTenants(db, c.var.user.id)))
+  // The AI assistant: which model answers, what models cost, and each tenant's use this month.
+  .get('/assistant', async (c) => {
+    const [config, usage] = await Promise.all([
+      getAiConfig(db, env.AI_CHAT_MODEL),
+      aiUsageByTenant(db),
+    ])
+    return c.json({
+      config,
+      providers: aiProviders,
+      keys: providerKeys(),
+      builtInPrices: builtInModelPrices,
+      usage,
+    })
+  })
+  .put('/assistant', zValidator('json', aiConfigInput), async (c) => {
+    await saveAiConfig(db, c.var.user.id, c.req.valid('json'))
+    forgetAiConfig()
+    return c.json(await getAiConfig(db, env.AI_CHAT_MODEL))
+  })
   .get('/tenants/:id', tenantParam, async (c) =>
     c.json(await platformTenant(db, c.var.user.id, c.req.valid('param').id)),
   )
