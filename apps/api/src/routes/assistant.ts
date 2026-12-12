@@ -15,7 +15,11 @@ import {
   startAiUsage,
   todayIn,
 } from '@fabrikasi/core'
-import { ASSISTANT_MAX_QUESTION, conversationTitle } from '@fabrikasi/core/assistant'
+import {
+  ASSISTANT_MAX_QUESTION,
+  conversationTitle,
+  QUOTE_DRAFT_TOOL,
+} from '@fabrikasi/core/assistant'
 import { schema, withTenant } from '@fabrikasi/db'
 import { zValidator } from '@hono/zod-validator'
 import {
@@ -63,12 +67,20 @@ const chatInput = z.object({
 /** Messages sent back to the model: the last few turns, as text. */
 const HISTORY_MESSAGES = 12
 
-type StoredPart = { type: string; text?: string }
+type StoredPart = { type: string; text?: string; state?: string; input?: unknown; output?: unknown }
+
+/** A quote draft the assistant prepared, as text it can read back to change it. */
+function draftText(part: StoredPart) {
+  if (part.type !== `tool-${QUOTE_DRAFT_TOOL}` || part.state !== 'output-available') return null
+  if (!(part.output as { draft?: unknown } | undefined)?.draft) return null
+  return `(Draft penawaran yang aku siapkan di jawaban ini, belum disimpan: ${JSON.stringify(part.input)})`
+}
 
 /**
  * Earlier turns go back to the model as their text only. Tool results are
  * looked up again when needed (the member's access may have changed), and
- * reasoning is tied to the request that produced it.
+ * reasoning is tied to the request that produced it. A prepared quote draft is
+ * the exception: the member may ask to change it, so what went into it is kept.
  */
 function historyForModel(messages: { id: string; role: 'user' | 'assistant'; parts: unknown[] }[]) {
   return messages
@@ -77,8 +89,9 @@ function historyForModel(messages: { id: string; role: 'user' | 'assistant'; par
       id: m.id,
       role: m.role,
       parts: (m.parts as StoredPart[])
-        .filter((p) => p.type === 'text' && p.text?.trim())
-        .map((p) => ({ type: 'text' as const, text: p.text ?? '' })),
+        .map((p) => (p.type === 'text' ? p.text?.trim() && p.text : draftText(p)))
+        .filter((text): text is string => Boolean(text))
+        .map((text) => ({ type: 'text' as const, text })),
     }))
     .filter((m) => m.parts.length > 0)
 }

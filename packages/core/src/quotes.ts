@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
-import { and, desc, eq, max, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, max, ne, notInArray, sql } from 'drizzle-orm'
 import { recordAudit, transactionActor } from './audit'
 import { DomainError } from './errors'
 import { linkLeadToQuote, winLeadsForQuote } from './leads'
@@ -369,6 +369,48 @@ function allocateQuoteNumber(
 }
 
 /** Defaults for a new quote form. */
+/** `%`, `_` and `\` match themselves in a LIKE pattern. */
+const likeWord = (word: string) => `%${word.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+
+/**
+ * Lines of earlier quotes whose description, details or customer contain every
+ * word of `search`, newest first: the prices the business used before.
+ * Cancelled quotes and revised-away versions are left out.
+ */
+export async function quoteItemHistory(tx: Tx, search: string, limit = 20) {
+  const words = search.trim().split(/\s+/).filter(Boolean).slice(0, 6)
+  const text = sql`${quoteItems.description} || ' ' || coalesce(${quoteItems.details}, '') || ' ' || coalesce(${quotes.customerSnapshot}->>'name', '')`
+  const rows = await tx
+    .select({
+      quoteId: quotes.id,
+      baseNumber: quotes.baseNumber,
+      revision: quotes.revision,
+      status: quotes.status,
+      issueDate: quotes.issueDate,
+      customerName: sql<string>`${quotes.customerSnapshot}->>'name'`,
+      description: quoteItems.description,
+      details: quoteItems.details,
+      qty: quoteItems.qty,
+      unit: quoteItems.unit,
+      unitPrice: quoteItems.unitPrice,
+      discount: quoteItems.discount,
+    })
+    .from(quoteItems)
+    .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
+    .where(
+      and(
+        notInArray(quotes.status, ['cancelled', 'superseded']),
+        ...words.map((w) => sql`${text} ilike ${likeWord(w)}`),
+      ),
+    )
+    .orderBy(desc(quotes.issueDate), desc(quotes.createdAt), quoteItems.position)
+    .limit(limit)
+  return rows.map(({ baseNumber, revision, ...row }) => ({
+    ...row,
+    quoteNumber: quoteNumber(baseNumber, revision),
+  }))
+}
+
 export async function quoteDefaults(tx: Tx) {
   const settings = await getTenantSettings(tx)
   const issueDate = todayIn()

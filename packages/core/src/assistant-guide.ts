@@ -131,6 +131,13 @@ Surat penawaran harga ke pelanggan. Setiap penawaran yang terkirim punya link ya
 
 Pilihan **Pajak**: **PPN 12% · DPP nilai lain 11/12**, **PPN 12% dari harga penuh**, atau **Tanpa PPN**.
 
+### Membuat penawaran lewat asisten
+Kalau asisten AI sudah dinyalakan, penawaran bisa disiapkan dengan bahasa sehari-hari (peran yang boleh membuat penawaran saja):
+1. Klik **Tanya**, lalu tulis pekerjaannya, misalnya "buatin penawaran pagar hollow 40x40 buat CV Maju Las, 20 meter, 450rb per meter, pakai PPN".
+2. Asisten menyiapkan **Draft penawaran**: pelanggan, item, jumlah dan totalnya. Harga yang tidak disebut diambil dari penawaran sebelumnya untuk pekerjaan yang sama, atau dibiarkan kosong.
+3. Klik **Buka di form**. Cek semuanya, isi yang masih kosong, lalu klik **Simpan draft**. Asisten tidak menyimpan apa pun sendiri; penawaran baru tersimpan setelah kamu klik **Simpan draft**.
+4. Mau diubah? Tulis saja di chat, misalnya "harganya jadi 500rb", lalu buka lagi draft yang baru.
+
 ### Mengirim penawaran
 1. Buka penawaran yang masih **Draft**. Klik **Ubah** kalau ada yang perlu diperbaiki, atau **PDF** untuk melihat hasil cetaknya.
 2. Klik **Kirim ke pelanggan**, lalu konfirmasi. Status jadi **Terkirim** dan link pelanggan langsung dibuat.
@@ -605,7 +612,7 @@ Asisten AI (tombol **Tanya** di pojok kanan bawah) mati sampai Pemilik atau Admi
 2. Baca penjelasannya, lalu centang persetujuan bahwa data usaha diproses oleh penyedia AI.
 3. Klik **Nyalakan asisten**.
 
-Setelah menyala, semua anggota bisa bertanya lewat tombol **Tanya**. Asisten hanya membaca data, tidak pernah mengubah apa pun, dan hanya melihat data yang boleh dilihat peran si penanya. Jumlah pertanyaan per bulan dibatasi sesuai paket, sisanya tampil di bawah kotak tanya. Riwayat obrolan tersimpan 90 hari dan bisa dihapus kapan saja oleh pemiliknya. Klik **Matikan asisten** untuk mematikannya lagi. Siapa yang menyalakan atau mematikan tercatat di log aktivitas.
+Setelah menyala, semua anggota bisa bertanya lewat tombol **Tanya**. Asisten hanya membaca data dan tidak pernah menyimpan atau mengubah apa pun sendiri; draft penawaran yang disiapkannya baru tersimpan setelah anggota mengecek dan menyimpannya di form. Asisten hanya melihat data yang boleh dilihat peran si penanya. Jumlah pertanyaan per bulan dibatasi sesuai paket, sisanya tampil di bawah kotak tanya. Riwayat obrolan tersimpan 90 hari dan bisa dihapus kapan saja oleh pemiliknya. Klik **Matikan asisten** untuk mematikannya lagi. Siapa yang menyalakan atau mematikan tercatat di log aktivitas.
 
 ### Log aktivitas (/pengaturan/aktivitas)
 Catatan siapa mengubah apa dan kapan. Saring lewat **Jenis data** dan **Oleh**, lalu klik **Muat lebih banyak** untuk catatan lama. Log tercatat otomatis dan tidak bisa diubah atau dihapus.

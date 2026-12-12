@@ -90,6 +90,14 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* A sideways-scrolling box (a wide table) must hold everything in it, also
+     screen-reader-only labels, which are positioned absolutely: placed against
+     the page instead, they made the whole page wider than a phone's screen.
+     Here in base, so `absolute`/`sticky` on the box itself still win. */
+  .overflow-x-auto,
+  .overflow-auto {
+    position: relative;
+  }
 }
 
 @layer components {

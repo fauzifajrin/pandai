@@ -160,6 +160,9 @@ export const quoteStatuses = [
 export type QuoteStatus = (typeof quoteStatuses)[number]
 export const quoteListQuery = z.object({ status: z.enum(quoteStatuses).optional() })
 
+/** Words to look for in earlier quote lines, e.g. "pagar hollow". */
+export const quoteItemHistoryQuery = z.object({ q: z.string().trim().min(1).max(100) })
+
 export const quoteActions = ['send', 'accept', 'reject', 'cancel'] as const
 export type QuoteAction = (typeof quoteActions)[number]
 export const quoteTransitionInput = z.object({ action: z.enum(quoteActions) })

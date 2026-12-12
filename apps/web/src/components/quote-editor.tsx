@@ -20,6 +20,7 @@ export { emptyItem } from '@/components/line-items'
 
 export function QuoteEditor({
   defaultValues,
+  newCustomerName,
   taxRate,
   submitLabel,
   pending,
@@ -28,6 +29,8 @@ export function QuoteEditor({
   cancel,
 }: {
   defaultValues: QuoteInput
+  /** A customer named elsewhere (by the assistant) who isn't in the list yet. */
+  newCustomerName?: string
   taxRate: string
   submitLabel: string
   pending: boolean
@@ -58,7 +61,7 @@ export function QuoteEditor({
   )
 
   return (
-    <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="grid gap-6">
+    <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 gap-6">
       {error ? (
         <p role="alert" className="rounded-lg border border-err/20 bg-err-bg px-4 py-3 text-err">
           {error}
@@ -94,7 +97,11 @@ export function QuoteEditor({
               ))}
             </Select>
             <FieldError>{errors.customerId?.message}</FieldError>
-            <QuickCustomer empty={customers.length === 0} onAdded={setJustAdded} />
+            <QuickCustomer
+              empty={customers.length === 0}
+              suggestedName={newCustomerName}
+              onAdded={setJustAdded}
+            />
           </div>
           <div className="grid content-start gap-1.5">
             <Label htmlFor="attention">Up. / kontak</Label>
@@ -226,11 +233,20 @@ export function TotalsTable({
 }
 
 /** Adds a customer without leaving the quote: name and WhatsApp number are enough. */
-function QuickCustomer({ empty, onAdded }: { empty: boolean; onAdded: (id: string) => void }) {
+function QuickCustomer({
+  empty,
+  suggestedName,
+  onAdded,
+}: {
+  empty: boolean
+  /** Opens the form with this name filled in. */
+  suggestedName?: string
+  onAdded: (id: string) => void
+}) {
   const canAdd = useCan()('customers.edit')
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
+  const [open, setOpen] = useState(Boolean(suggestedName))
+  const [name, setName] = useState(suggestedName ?? '')
   const [phone, setPhone] = useState('')
   const add = useMutation({
     mutationFn: async () =>
@@ -245,6 +261,13 @@ function QuickCustomer({ empty, onAdded }: { empty: boolean; onAdded: (id: strin
   })
 
   if (!canAdd) {
+    if (suggestedName) {
+      return (
+        <p className="text-[13px] text-muted-foreground">
+          {suggestedName} belum terdaftar sebagai pelanggan.
+        </p>
+      )
+    }
     return empty ? <p className="text-[13px] text-muted-foreground">Belum ada pelanggan.</p> : null
   }
   if (!open) {
@@ -264,10 +287,17 @@ function QuickCustomer({ empty, onAdded }: { empty: boolean; onAdded: (id: strin
   }
   return (
     <div className="grid gap-2 rounded-lg border border-divider bg-subtle/60 p-3">
+      {suggestedName ? (
+        <p className="text-[13px] text-muted-foreground">
+          Pelanggan dari chat belum terdaftar. Cek namanya, lalu klik{' '}
+          <strong className="font-medium text-foreground">Tambah</strong>.
+        </p>
+      ) : null}
       <Input
         aria-label="Nama pelanggan baru"
         placeholder="Nama pelanggan, misal PT Baja Makmur"
-        autoFocus
+        // Not when the page opens with it, which would scroll and pop a phone's keyboard.
+        autoFocus={!suggestedName}
         value={name}
         onChange={(e) => setName(e.target.value)}
       />

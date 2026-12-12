@@ -1,12 +1,15 @@
 import { useChat } from '@ai-sdk/react'
-import { suggestedQuestions } from '@fabrikasi/core/assistant'
+import { QUOTE_DRAFT_TOOL, type QuoteDraft, suggestedQuestions } from '@fabrikasi/core/assistant'
+import { formatRupiah } from '@fabrikasi/core/money'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import {
+  ArrowRight,
   ArrowUp,
   BookOpen,
   Check,
+  FileText,
   History,
   Loader2,
   Sparkles,
@@ -18,14 +21,16 @@ import {
   X,
 } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import type { AssistantRequest } from '@/components/assistant/assistant-launcher'
 import { Markdown } from '@/components/markdown'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   assistantQuery,
   chatErrorMessage,
   conversationsQuery,
   deleteAllConversations,
   deleteConversation,
+  keepQuoteDraft,
   loadConversation,
   rateAnswer,
   toolLabel,
@@ -38,9 +43,22 @@ import { cn } from '@/lib/utils'
 type Meta = { conversationId?: string; feedback?: 'up' | 'down' | null }
 type ChatMessage = UIMessage<Meta>
 
-/** A chat on screen: its key for the chat hook, the stored chat it continues, and what it starts with. */
-type Session = { key: string; conversationId: string | null; messages: ChatMessage[] }
-const fresh = (): Session => ({ key: crypto.randomUUID(), conversationId: null, messages: [] })
+/**
+ * A chat on screen: its key for the chat hook, the stored chat it continues, what
+ * it starts with, and a question to ask as soon as it opens.
+ */
+type Session = {
+  key: string
+  conversationId: string | null
+  messages: ChatMessage[]
+  question?: string
+}
+const fresh = (question?: string): Session => ({
+  key: crypto.randomUUID(),
+  conversationId: null,
+  messages: [],
+  question,
+})
 
 type StoredChat = Awaited<ReturnType<typeof loadConversation>>
 const fromStored = (id: string, chat: StoredChat): ChatMessage[] =>
@@ -52,20 +70,33 @@ const fromStored = (id: string, chat: StoredChat): ChatMessage[] =>
   }))
 
 export default function AssistantPanel({
+  hidden,
   onClose,
-  question,
+  request,
 }: {
+  /** Closed: kept but not shown, so the chat is still there when it opens again. */
+  hidden: boolean
   onClose: () => void
-  /** Asked right away when the panel opens, e.g. from the help page. */
-  question?: string
+  /** Asked right away in a new chat, e.g. from the help page. */
+  request: AssistantRequest | null
 }) {
   const { data: status } = useQuery(assistantQuery)
-  const [session, setSession] = useState(fresh)
+  const [session, setSession] = useState(() => fresh(request?.question))
   const [view, setView] = useState<'chat' | 'history'>('chat')
+
+  // A question handed over later starts its own chat.
+  const handled = useRef(request?.at)
+  useEffect(() => {
+    if (request && request.at !== handled.current) {
+      handled.current = request.at
+      setSession(fresh(request.question))
+      setView('chat')
+    }
+  }, [request])
 
   if (!status) {
     return (
-      <Frame onClose={onClose}>
+      <Frame hidden={hidden} onClose={onClose}>
         <div className="grid flex-1 place-items-center">
           <Loader2 className="size-5 animate-spin text-faint" aria-label="Memuat" />
         </div>
@@ -74,7 +105,7 @@ export default function AssistantPanel({
   }
   if (!status.enabled) {
     return (
-      <Frame onClose={onClose}>
+      <Frame hidden={hidden} onClose={onClose}>
         <div className="grid flex-1 content-center gap-3 p-6 text-center text-sm">
           <Sparkles className="mx-auto size-8 text-primary" aria-hidden="true" />
           <p className="font-semibold">Asisten AI belum dinyalakan</p>
@@ -104,6 +135,7 @@ export default function AssistantPanel({
 
   return (
     <Frame
+      hidden={hidden}
       onClose={onClose}
       actions={
         <>
@@ -148,7 +180,6 @@ export default function AssistantPanel({
         <Chat
           key={session.key}
           session={session}
-          question={question}
           quotaLeft={status.quota.left}
           onConversation={(conversationId) => setSession((s) => ({ ...s, conversationId }))}
         />
@@ -160,20 +191,38 @@ export default function AssistantPanel({
 function Frame({
   children,
   actions,
+  hidden,
   onClose,
 }: {
   children: React.ReactNode
   actions?: React.ReactNode
+  hidden: boolean
   onClose: () => void
 }) {
+  const ref = useRef<HTMLElement>(null)
+  // Opened again: back to the question box and the end of the chat.
+  useEffect(() => {
+    if (hidden) return
+    const section = ref.current
+    section?.querySelector<HTMLElement>('[data-chat-scroll]')?.scrollTo({ top: 1e9 })
+    section?.querySelector<HTMLTextAreaElement>('textarea')?.focus()
+  }, [hidden])
   return (
-    // On a phone the panel covers the page, so following a link in it closes it.
+    // On a phone the panel covers the page, so following a link in it closes it;
+    // links marked data-close-panel close it everywhere.
     // biome-ignore lint/a11y/useKeyWithClickEvents: links fire click on Enter too
     <section
+      ref={ref}
+      hidden={hidden}
       aria-label="Tanya asisten"
       onClick={(e) => {
         const link = (e.target as HTMLElement).closest('a[href^="/"]')
-        if (link && !window.matchMedia('(min-width: 640px)').matches) onClose()
+        if (!link) return
+        if (
+          link.hasAttribute('data-close-panel') ||
+          !window.matchMedia('(min-width: 640px)').matches
+        )
+          onClose()
       }}
       className="fixed inset-0 z-40 flex flex-col bg-card sm:inset-auto sm:right-4 sm:bottom-4 sm:h-[min(640px,calc(100dvh-2rem))] sm:w-[400px] sm:rounded-xl sm:border sm:border-chrome sm:shadow-2xl"
     >
@@ -283,12 +332,10 @@ function HistoryList({
 
 function Chat({
   session,
-  question,
   quotaLeft,
   onConversation,
 }: {
   session: Session
-  question?: string
   quotaLeft: number
   onConversation: (id: string) => void
 }) {
@@ -415,13 +462,18 @@ function Chat({
       (lastPart.state === 'input-streaming' || lastPart.state === 'input-available'))
   const thinking = status === 'submitted' || (status === 'streaming' && !moving)
 
-  // A question handed over by the help page is asked once.
+  // A question handed over by the help page is asked once, a moment after the
+  // chat settles: asked during React's trial mount it would go to a chat hook
+  // that is thrown away.
   const asked = useRef(false)
   useEffect(() => {
-    if (question && !asked.current) {
+    const question = session.question
+    if (!question || asked.current) return
+    const timer = setTimeout(() => {
       asked.current = true
       ask(question)
-    }
+    })
+    return () => clearTimeout(timer)
   })
 
   const end = useRef<HTMLDivElement>(null)
@@ -435,7 +487,7 @@ function Chat({
 
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite" data-chat-scroll>
         {messages.length === 0 ? (
           <div className="grid gap-4">
             <div className="grid gap-1">
@@ -443,8 +495,11 @@ function Chat({
                 Halo{firstName ? `, ${firstName}` : ''}! Mau tanya apa?
               </p>
               <p className="text-sm text-muted-foreground">
-                Tanya cara pakai aplikasi, atau soal data usahamu: tagihan, kas, proyek, stok. Tulis
-                saja seperti chat biasa.
+                Tanya cara pakai aplikasi, atau soal data usahamu: tagihan, kas, proyek, stok.
+                {can('quotes.edit')
+                  ? ' Bisa juga minta dibuatkan draft penawaran, ceritakan saja pekerjaan dan harganya.'
+                  : null}{' '}
+                Tulis saja seperti chat biasa.
               </p>
             </div>
             <div className="grid gap-2">
@@ -528,10 +583,12 @@ function Message({
     .map((p) => (p.type === 'text' ? p.text : ''))
     .join('\n\n')
     .trim()
-  const lookups = message.parts.filter((p) => p.type.startsWith('tool-')) as {
-    type: string
-    state: string
-  }[]
+  const lookups = message.parts.filter((p) => p.type.startsWith('tool-')) as ToolPart[]
+  const drafts = lookups.flatMap((p) =>
+    p.type === `tool-${QUOTE_DRAFT_TOOL}` && p.state === 'output-available' && p.output?.draft
+      ? [{ id: p.toolCallId, draft: p.output.draft }]
+      : [],
+  )
   return (
     <div className="grid max-w-full gap-2">
       {lookups.length ? (
@@ -549,13 +606,20 @@ function Message({
                 ) : (
                   <Check className="size-3" aria-hidden="true" />
                 )}
-                Cek {toolLabel[p.type.slice(5)] ?? 'data'}
+                {p.type === `tool-${QUOTE_DRAFT_TOOL}`
+                  ? running
+                    ? 'Menyiapkan draft penawaran'
+                    : 'Draft penawaran'
+                  : `Cek ${toolLabel[p.type.slice(5)] ?? 'data'}`}
               </li>
             )
           })}
         </ul>
       ) : null}
       {text ? <Markdown text={text} /> : null}
+      {drafts.map((d) => (
+        <QuoteDraftCard key={d.id} id={d.id} draft={d.draft} />
+      ))}
       {done && text && conversationId ? (
         <Feedback
           conversationId={conversationId}
@@ -563,6 +627,78 @@ function Message({
           initial={message.metadata?.feedback ?? null}
         />
       ) : null}
+    </div>
+  )
+}
+
+type ToolPart = {
+  type: string
+  state: string
+  toolCallId: string
+  output?: { draft?: QuoteDraft }
+}
+
+/** A quote the assistant prepared: a glance at it, and the way into the quote form. */
+function QuoteDraftCard({ id, draft }: { id: string; draft: QuoteDraft }) {
+  const shown = draft.items.slice(0, 4)
+  const more = draft.items.length - shown.length
+  const unpriced = draft.items.filter((item) => item.unitPrice === '').length
+  const customer = draft.newCustomerName
+    ? `Pelanggan baru: ${draft.newCustomerName}`
+    : (draft.customerName ?? 'Pelanggan belum dipilih')
+  return (
+    <div className="grid gap-2.5 rounded-xl border border-chrome bg-subtle p-3 text-sm">
+      <div className="flex items-center gap-2">
+        <FileText className="size-4 text-primary" aria-hidden="true" />
+        <span className="font-semibold">Draft penawaran</span>
+        <span className="ml-auto text-xs text-faint">Belum disimpan</span>
+      </div>
+      <div className="grid gap-0.5">
+        <p className="font-medium">{draft.subject}</p>
+        <p className="text-xs text-muted-foreground">{customer}</p>
+      </div>
+      <ul className="grid gap-1.5 border-y border-divider py-2">
+        {shown.map((item, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: lines of a draft that never changes
+          <li key={i} className="grid gap-0.5">
+            <span className="line-clamp-2">{item.description}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {item.qty} {item.unit} ×{' '}
+              {item.unitPrice ? (
+                `Rp ${item.unitPrice}`
+              ) : (
+                <span className="font-medium text-warn">harga belum diisi</span>
+              )}
+            </span>
+          </li>
+        ))}
+        {more > 0 ? <li className="text-xs text-faint">+{more} item lagi</li> : null}
+      </ul>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-muted-foreground">
+          {unpriced ? 'Total sementara' : 'Total'}
+          {draft.taxMode === 'none' ? '' : ' termasuk PPN'}
+        </span>
+        <span className="font-semibold tabular-nums">
+          {unpriced === draft.items.length ? '–' : formatRupiah(draft.totals.total)}
+        </span>
+      </div>
+      {unpriced ? (
+        <p className="rounded-md bg-warn-bg px-2 py-1 text-xs text-warn">
+          {unpriced} item belum ada harganya. Isi di form sebelum disimpan.
+        </p>
+      ) : null}
+      <Link
+        to="/penawaran/baru"
+        search={{ draft: id }}
+        // The panel would cover the form's buttons; reopening it continues this chat.
+        data-close-panel
+        onClick={() => keepQuoteDraft(id, draft)}
+        className={buttonVariants({ variant: 'primary', size: 'sm' })}
+      >
+        Buka di form
+        <ArrowRight />
+      </Link>
     </div>
   )
 }

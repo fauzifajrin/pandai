@@ -197,7 +197,7 @@ export function EstimateEditor({
   )
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-6">
+    <form noValidate onSubmit={submit} className="grid grid-cols-1 gap-6">
       {error ? (
         <p role="alert" className="rounded-lg border border-err/20 bg-err-bg px-4 py-3 text-err">
           {error}

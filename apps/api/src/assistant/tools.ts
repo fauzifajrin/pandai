@@ -1,6 +1,10 @@
 // What the assistant can look up. Every tool is a GET on the app's own API, made
 // with the member's own session, so the assistant sees exactly what the member
 // may see (role, plan, hidden prices, tenant) and can never change anything.
+// The one that prepares a quote only hands a draft to the chat; the member saves it.
+import { QUOTE_DRAFT_TOOL, type QuoteDraft } from '@fabrikasi/core/assistant'
+import { calculateTotals, formatDecimalInput, formatRupiah } from '@fabrikasi/core/money'
+import { addDays } from '@fabrikasi/core/numbering'
 import { can, type Permission } from '@fabrikasi/core/permissions'
 import { type Tool, tool } from 'ai'
 import { z } from 'zod'
@@ -53,6 +57,10 @@ export function tidy(value: unknown): unknown {
   }
   return value
 }
+
+/** "Pak Andi" → "Andi": a greeting isn't part of a customer's name. */
+const withoutHonorific = (name: string) =>
+  name.replace(/^(bapak|bpk\.?|pak|ibu|bu|mas|mbak|mba|kak|koh|cik|ci)\s+/i, '')
 
 /** Rows that mention `query` anywhere in their text (case-insensitive). */
 function matching<T>(rows: T[], query: string | undefined) {
@@ -345,6 +353,209 @@ const entries: Record<string, Entry> = {
             (r): Json => ({ ...r, sudahJadiProyek: Boolean(r.projectId) }),
           )
           return listed(matching(rows, cari), maks, (r) => `/penawaran/${r.id}`)
+        },
+      }),
+  },
+
+  riwayat_harga: {
+    needs: ['quotes.view'],
+    make: (get) =>
+      tool({
+        description:
+          'Harga yang pernah dipakai di penawaran sebelumnya untuk pekerjaan atau item yang mirip, terbaru dulu: uraian, rincian, satuan, harga satuan, pelanggan dan nomor penawarannya. Pakai saat menyiapkan penawaran yang harganya tidak disebut user, atau saat user bertanya "biasanya harga X berapa".',
+        inputSchema: z.object({
+          cari: z
+            .string()
+            .min(1)
+            .max(100)
+            .describe(
+              'Satu atau dua kata inti pekerjaannya, mis. "kanopi", "pagar hollow", "railing". Semua kata harus ada, jadi jangan terlalu panjang.',
+            ),
+          maks: max,
+        }),
+        execute: async ({ cari, maks }) => {
+          const body = await get(`/api/quotes/items?q=${encodeURIComponent(cari)}`)
+          if (body.error) return body
+          const rows = rowsOf(body)
+          if (rows.length === 0) {
+            return { jumlah: 0, catatan: `Belum ada penawaran dengan item "${cari}"` }
+          }
+          return listed(rows, maks, (r) => `/penawaran/${r.quoteId}`)
+        },
+      }),
+  },
+
+  [QUOTE_DRAFT_TOOL]: {
+    needs: ['quotes.edit'],
+    make: (get) =>
+      tool({
+        description:
+          'Menyiapkan draft penawaran dari permintaan user, lalu menampilkannya sebagai kartu dengan tombol untuk membukanya di form penawaran. Draft TIDAK disimpan: user mengecek dan menyimpannya sendiri di form. Panggil lagi dengan isi lengkap kalau user minta perubahan.',
+        inputSchema: z.object({
+          pelanggan: z
+            .string()
+            .max(200)
+            .optional()
+            .describe('Nama pelanggan seperti yang ditulis user. Kosongkan kalau tidak disebut.'),
+          up: z
+            .string()
+            .max(200)
+            .optional()
+            .describe('Orang yang dituju (Up.), kalau disebut, mis. "Bapak Hendra"'),
+          perihal: z
+            .string()
+            .min(1)
+            .max(300)
+            .describe('Perihal / pekerjaan, mis. "Penawaran Harga Pembuatan Pagar Besi"'),
+          item: z
+            .array(
+              z.object({
+                uraian: z
+                  .string()
+                  .min(1)
+                  .max(500)
+                  .describe('Nama pekerjaan atau barang, singkat, mis. "Pembuatan kanopi alderon"'),
+                rincian: z
+                  .string()
+                  .max(2000)
+                  .optional()
+                  .describe('Spesifikasi: material, ukuran, finishing, termasuk/tidak termasuk'),
+                qty: z.number().positive().describe('Jumlah, angka biasa, mis. 15 atau 2.5'),
+                satuan: z
+                  .string()
+                  .min(1)
+                  .max(20)
+                  .describe('Satuan: m, m1, m², kg, unit, set, ls, btg, lbr, titik'),
+                hargaSatuan: z
+                  .number()
+                  .min(0)
+                  .nullish()
+                  .describe(
+                    'Harga per satuan dalam rupiah, angka biasa (850rb = 850000). Kosongkan kalau harganya belum diketahui.',
+                  ),
+                diskon: z
+                  .number()
+                  .min(0)
+                  .optional()
+                  .describe('Potongan dalam rupiah untuk baris ini (bukan persen)'),
+              }),
+            )
+            .min(1)
+            .max(30),
+          pajak: z
+            .enum(['ppn_dpp_nilai_lain', 'ppn', 'tanpa_ppn'])
+            .optional()
+            .describe(
+              'Hanya kalau user menyebut pajak: "ppn" = PPN dari harga penuh, "ppn_dpp_nilai_lain" = PPN dengan DPP nilai lain 11/12, "tanpa_ppn" = tanpa PPN atau harga sudah termasuk PPN. Kosong: pakai pengaturan usaha.',
+            ),
+          berlakuHari: z
+            .number()
+            .int()
+            .min(1)
+            .max(365)
+            .optional()
+            .describe('Masa berlaku dalam hari, hanya kalau disebut user'),
+          syaratBayar: z
+            .string()
+            .max(300)
+            .optional()
+            .describe('Termin pembayaran kalau disebut, mis. "DP 50%, pelunasan setelah selesai"'),
+          catatanInternal: z
+            .string()
+            .max(2000)
+            .optional()
+            .describe('Catatan untuk tim (tidak dicetak), kalau perlu'),
+        }),
+        execute: async (input) => {
+          const defaults = await get('/api/quotes/defaults')
+          if (defaults.error) return defaults
+
+          // The customer: one that matches, a new one, or none named.
+          let customer: Json | null = null
+          let newCustomerName: string | null = null
+          const named = input.pelanggan?.trim()
+          if (named) {
+            const list = await get('/api/customers')
+            if (list.error) return list
+            const rows = rowsOf(list)
+            const exact = rows.filter((r) => String(r.name).toLowerCase() === named.toLowerCase())
+            const found = exact.length ? exact : matching(rows, withoutHonorific(named))
+            if (found.length > 1) {
+              return {
+                error: `Ada ${found.length} pelanggan yang cocok dengan "${named}": ${found
+                  .slice(0, 8)
+                  .map((r) => r.name)
+                  .join(
+                    ', ',
+                  )}. Tanyakan ke user yang mana, lalu siapkan lagi dengan nama persisnya.`,
+              }
+            }
+            customer = found[0] ?? null
+            if (!customer) newCustomerName = named
+          }
+
+          const taxMode = input.pajak
+            ? input.pajak === 'tanpa_ppn'
+              ? 'none'
+              : input.pajak
+            : (defaults.taxMode as QuoteDraft['taxMode'])
+          const lines = input.item.map((i) => ({
+            qty: String(i.qty),
+            unitPrice: String(i.hargaSatuan ?? 0),
+            discount: String(i.diskon ?? 0),
+          }))
+          const tooMuch = input.item.find(
+            (i) => (i.diskon ?? 0) > i.qty * (i.hargaSatuan ?? 0) + 0.005,
+          )
+          if (tooMuch) {
+            return { error: `Diskon "${tooMuch.uraian}" lebih besar dari jumlah barisnya` }
+          }
+          const totals = calculateTotals(lines, { mode: taxMode, rate: String(defaults.taxRate) })
+
+          const draft: QuoteDraft = {
+            customerId: customer ? String(customer.id) : '',
+            customerName: customer ? String(customer.name) : (newCustomerName ?? null),
+            newCustomerName,
+            attention:
+              input.up?.trim() || (customer?.contactName ? String(customer.contactName) : ''),
+            subject: input.perihal.trim(),
+            validDays: input.berlakuHari ?? null,
+            paymentTerms: input.syaratBayar?.trim() ?? '',
+            notes: input.catatanInternal?.trim() ?? '',
+            taxMode,
+            items: input.item.map((i) => ({
+              description: i.uraian.trim(),
+              details: i.rincian?.trim() ?? '',
+              qty: formatDecimalInput(i.qty),
+              unit: i.satuan.trim(),
+              unitPrice: i.hargaSatuan == null ? '' : formatDecimalInput(i.hargaSatuan),
+              discount: i.diskon ? formatDecimalInput(i.diskon) : '',
+            })),
+            totals: { subtotal: totals.subtotal, tax: totals.tax, total: totals.total },
+          }
+          const unpriced = input.item.filter((i) => i.hargaSatuan == null).map((i) => i.uraian)
+          return {
+            draft,
+            ringkasan: {
+              status:
+                'Draft BELUM disimpan. User membukanya lewat tombol di kartu draft, mengecek, lalu klik Simpan draft.',
+              pelanggan: draft.customerName ?? 'belum dipilih',
+              ...(newCustomerName
+                ? { catatanPelanggan: 'Belum terdaftar; di form bisa langsung ditambah' }
+                : {}),
+              perihal: draft.subject,
+              jumlahItem: draft.items.length,
+              subtotal: formatRupiah(totals.subtotal),
+              pajak: taxMode === 'none' ? 'Tanpa PPN' : formatRupiah(totals.tax),
+              total: formatRupiah(totals.total),
+              ...(unpriced.length ? { hargaBelumDiisi: unpriced } : {}),
+              terisiOtomatis:
+                'Tanggal, masa berlaku dan syarat & ketentuan dari pengaturan usaha; Up. dari kontak pelanggan',
+              berlakuSampai: input.berlakuHari
+                ? addDays(String(defaults.issueDate), input.berlakuHari)
+                : defaults.validUntil,
+            },
+          }
         },
       }),
   },

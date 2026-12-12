@@ -1,3 +1,4 @@
+import type { QuoteDraft } from '@fabrikasi/core/assistant'
 import { createDb, schema, withTenant } from '@fabrikasi/db'
 import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
@@ -63,6 +64,7 @@ let ownerId = ''
 let tenantId = ''
 let field = ''
 let other = ''
+let bajaId = ''
 const admin = createDb(process.env.DATABASE_URL_ADMIN ?? '')
 
 beforeAll(async () => {
@@ -78,6 +80,7 @@ beforeAll(async () => {
     call('/api/customers', { method: 'POST', cookie: owner, body: { name: 'PT Contoh Baja' } }),
     201,
   )
+  bajaId = customer.id
   const project = await json<{ id: string; terms: { id: string }[] }>(
     call('/api/projects', {
       method: 'POST',
@@ -299,6 +302,141 @@ describe('asking', () => {
     expect(tools).not.toContain('buku_kas')
     expect(tools).not.toContain('daftar_invoice')
     expect(tools).not.toContain('saldo_kas')
+    expect(tools).not.toContain('siapkan_penawaran')
+    expect(tools).not.toContain('riwayat_harga')
+  })
+})
+
+describe('preparing a quote', () => {
+  type Prepared = { draft?: QuoteDraft; ringkasan?: Record<string, unknown>; error?: string }
+  const prepared = (answer: Asked) =>
+    answer.chunks.find(
+      (c) => c.type === 'tool-output-available' && c.toolCallId === 'call-siapkan_penawaran',
+    )?.output as Prepared
+  const drafts = async () =>
+    (await json<unknown[]>(call('/api/quotes?status=draft', { cookie: owner }))).length
+
+  it('turns plain words into a draft, with an earlier price, and saves nothing', async () => {
+    await json(
+      call('/api/quotes', {
+        method: 'POST',
+        cookie: owner,
+        body: {
+          customerId: bajaId,
+          subject: 'Railing tangga',
+          issueDate: '2026-12-01',
+          validUntil: '2026-12-15',
+          taxMode: 'none',
+          items: [
+            { description: 'Railing tangga SUS 304', qty: '10', unit: 'm', unitPrice: '1.250.000' },
+          ],
+        },
+      }),
+      201,
+    )
+    const before = await drafts()
+    script(
+      callTool('riwayat_harga', { cari: 'railing' }),
+      callTool('siapkan_penawaran', {
+        pelanggan: 'pt contoh baja',
+        perihal: 'Penawaran Harga Railing Tangga',
+        item: [
+          {
+            uraian: 'Railing tangga SUS 304',
+            rincian: 'Pipa 1,5 inch',
+            qty: 12,
+            satuan: 'm',
+            hargaSatuan: 1250000,
+          },
+          { uraian: 'Pemasangan', qty: 1, satuan: 'ls' },
+        ],
+        pajak: 'ppn',
+        syaratBayar: 'DP 50%',
+      }),
+      say('Draftnya siap, cek dulu ya.'),
+    )
+    const answer = await ask(
+      owner,
+      'buatin penawaran railing tangga 12 meter buat pt contoh baja, harga kayak biasa, ppn',
+      undefined,
+      '/penawaran',
+    )
+    expect(answer.status).toBe(200)
+
+    // The earlier price went back to the model, with a link to its quote.
+    const lookup = JSON.stringify(model.doStreamCalls[1]?.prompt.at(-1))
+    expect(lookup).toContain('1250000')
+    expect(lookup).toMatch(/\/penawaran\/[0-9a-f-]{36}/)
+
+    const { draft, ringkasan } = prepared(answer)
+    expect(draft).toMatchObject({
+      customerId: bajaId,
+      customerName: 'PT Contoh Baja',
+      newCustomerName: null,
+      subject: 'Penawaran Harga Railing Tangga',
+      taxMode: 'ppn',
+      paymentTerms: 'DP 50%',
+      validDays: null,
+      items: [
+        {
+          description: 'Railing tangga SUS 304',
+          details: 'Pipa 1,5 inch',
+          qty: '12',
+          unit: 'm',
+          unitPrice: '1.250.000',
+          discount: '',
+        },
+        { description: 'Pemasangan', details: '', qty: '1', unit: 'ls', unitPrice: '' },
+      ],
+      // 12 × 1.250.000 = 15.000.000; PPN 12% of the full price = 1.800.000
+      totals: { subtotal: '15000000.00', tax: '1800000.00', total: '16800000.00' },
+    })
+    expect(ringkasan).toMatchObject({ total: 'Rp 16.800.000', hargaBelumDiisi: ['Pemasangan'] })
+    expect(await drafts()).toBe(before)
+
+    // The draft is kept with the answer, so its card shows again from the history.
+    const chat = await stored(owner, answer.conversationId, 2)
+    const part = chat.messages[1]?.parts.find((p) => p.type === 'tool-siapkan_penawaran')
+    expect((part?.output as Prepared | undefined)?.draft?.customerId).toBe(bajaId)
+
+    // Asked to change it, the model reads back what went into the draft.
+    script(say('Sudah aku ganti.'))
+    await ask(owner, 'harganya jadi 1,3jt', answer.conversationId, '/penawaran')
+    const turns = model.doStreamCalls[0]?.prompt.filter((m) => m.role !== 'system') ?? []
+    expect(turns.map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
+    expect(JSON.stringify(turns[1])).toContain('Railing tangga SUS 304')
+    expect(JSON.stringify(turns[1])).toContain('1250000')
+  })
+
+  it('names a customer who is new, and asks which one when several match', async () => {
+    await json(
+      call('/api/customers', { method: 'POST', cookie: owner, body: { name: 'CV Contoh Las' } }),
+      201,
+    )
+    const item = [{ uraian: 'Kanopi alderon', qty: 15, satuan: 'm²', hargaSatuan: 500000 }]
+
+    script(
+      callTool('siapkan_penawaran', { pelanggan: 'Pak Andi', perihal: 'Kanopi', item }),
+      say('-'),
+    )
+    const fresh = prepared(await ask(owner, 'kanopi 5x3 buat pak andi 500rb/m2', undefined, '/'))
+    expect(fresh.draft).toMatchObject({
+      customerId: '',
+      customerName: 'Pak Andi',
+      newCustomerName: 'Pak Andi',
+      // No tax named: the business's own setting.
+      taxMode: 'ppn_dpp_nilai_lain',
+      totals: { subtotal: '7500000.00' },
+    })
+
+    script(
+      callTool('siapkan_penawaran', { pelanggan: 'contoh', perihal: 'Kanopi', item }),
+      say('-'),
+    )
+    const unsure = prepared(await ask(owner, 'kanopi buat contoh', undefined, '/'))
+    expect(unsure.draft).toBeUndefined()
+    expect(unsure.error).toContain('PT Contoh Baja')
+    expect(unsure.error).toContain('CV Contoh Las')
   })
 })
 
