@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { type ErrorComponentProps, Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ApiError, isTenantAccessError } from '@/lib/api'
@@ -12,6 +12,40 @@ function Message({ title, children }: { title: string; children: ReactNode }) {
       <h1 className="text-lg font-semibold tracking-[-0.01em]">{title}</h1>
       <div className="grid gap-4 text-sm text-muted-foreground">{children}</div>
     </Card>
+  )
+}
+
+/**
+ * A screen's code failed to load. After a deploy, a page opened earlier asks for
+ * build files whose names have changed; loading the page again picks up the new ones.
+ */
+const isStaleBuild = (error: unknown) =>
+  error instanceof Error &&
+  /dynamically imported module|importing a module script failed|not a valid javascript mime type|unable to preload css|failed to load module script/i.test(
+    error.message,
+  )
+
+const reloadedKey = 'fabrikasi:reloaded-for-update'
+
+function NewVersion() {
+  // Reload once by itself; if that didn't help within half a minute, leave it to the button.
+  useEffect(() => {
+    try {
+      const last = Number(sessionStorage.getItem(reloadedKey) ?? 0)
+      if (Date.now() - last < 30_000) return
+      sessionStorage.setItem(reloadedKey, String(Date.now()))
+    } catch {
+      return
+    }
+    window.location.reload()
+  }, [])
+  return (
+    <Message title="Aplikasi baru saja diperbarui">
+      <p>Muat ulang halaman ini supaya memakai versi terbaru.</p>
+      <Button variant="primary" onClick={() => window.location.reload()}>
+        Muat ulang
+      </Button>
+    </Message>
   )
 }
 
@@ -78,6 +112,8 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       </Message>
     )
   }
+
+  if (isStaleBuild(error)) return <NewVersion />
 
   return (
     <Message title="Terjadi kesalahan">

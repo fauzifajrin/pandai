@@ -12,6 +12,11 @@ const schema = z.object({
   BETTER_AUTH_URL: z.url(),
   /** Built web app served in production. */
   WEB_DIST: z.string().default('../web/dist'),
+  /**
+   * Build files of earlier releases (`<dir>/assets/…`), kept by deploy/deploy.sh so a
+   * page opened before a deploy can still load the screens it hasn't opened yet.
+   */
+  ASSET_ARCHIVE: z.string().optional(),
 
   /** Where uploaded files go: a local directory, or S3-compatible storage (R2, MinIO). */
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),

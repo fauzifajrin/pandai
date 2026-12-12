@@ -18,6 +18,14 @@ if (env.NODE_ENV === 'production') {
     c.header('cache-control', cache(path))
   }
   app.use('/*', serveStatic({ root: env.WEB_DIST, onFound }))
+  // A page opened before a deploy asks for the previous release's files.
+  if (env.ASSET_ARCHIVE) app.use('/assets/*', serveStatic({ root: env.ASSET_ARCHIVE, onFound }))
+  // A build file that is gone is a 404, not the app's page: the browser can't run HTML
+  // as a script, and the app reloads itself when a screen fails to load.
+  app.get('/assets/*', (c) => {
+    c.header('cache-control', 'no-store')
+    return c.text('Not found', 404)
+  })
   app.get('*', serveStatic({ root: env.WEB_DIST, path: 'index.html', onFound }))
 }
 

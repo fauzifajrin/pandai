@@ -13,8 +13,11 @@ x-app: &app
     DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD:?}@postgres:5432/fabrikasi
     # Owner role: migrations and the pg-boss schema only.
     DATABASE_URL_ADMIN: postgres://fabrikasi:${POSTGRES_PASSWORD:?}@postgres:5432/fabrikasi
+    ASSET_ARCHIVE: /app/asset-archive
   volumes:
     - files:/data
+    # Earlier releases' build files, kept by deploy.sh (see ASSET_ARCHIVE).
+    - ${FABRIKASI_ASSET_ARCHIVE:?set by deploy.sh}:/app/asset-archive:ro
   depends_on:
     postgres:
       condition: service_healthy

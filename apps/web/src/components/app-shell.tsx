@@ -445,7 +445,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <NavLinks items={[...main, ...masterData, ...system]} />
         </nav>
-        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 pb-24 md:px-8 md:pt-8">
           <SubscriptionGate>{children}</SubscriptionGate>
         </main>
       </div>

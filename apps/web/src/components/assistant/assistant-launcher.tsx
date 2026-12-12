@@ -1,10 +1,34 @@
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { assistantQuery } from '@/lib/assistant'
 
 // The chat code loads only when someone opens it.
 const AssistantPanel = lazy(() => import('./assistant-panel'))
+
+/**
+ * Marks a page that has a bar fixed to the bottom of the screen, so the "Tanya"
+ * button moves up above it instead of covering its buttons.
+ */
+export function useBottomBar() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const bar = ref.current
+    if (!bar) return
+    const body = document.body
+    const measure = () => body.style.setProperty('--bottom-bar-height', `${bar.offsetHeight}px`)
+    measure()
+    body.dataset.bottomBar = ''
+    const observer = new ResizeObserver(measure)
+    observer.observe(bar)
+    return () => {
+      observer.disconnect()
+      delete body.dataset.bottomBar
+      body.style.removeProperty('--bottom-bar-height')
+    }
+  }, [])
+  return ref
+}
 
 /**
  * The "Tanya" button on every page. Shown when the assistant is switched on, and
@@ -32,7 +56,7 @@ export function AssistantLauncher() {
         <button
           type="button"
           onClick={() => setOpen({})}
-          className="fixed right-4 bottom-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="fixed right-4 bottom-4 z-30 inline-flex [body[data-bottom-bar]_&]:bottom-[calc(var(--bottom-bar-height,0px)+1rem)] h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           <Sparkles className="size-5" aria-hidden="true" />
           Tanya
