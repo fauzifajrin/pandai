@@ -69,6 +69,11 @@ export function chatErrorMessage(error: Error) {
   } catch {
     // Not JSON: a network failure or a stream error.
   }
+  // Browsers word a dropped connection differently ("Load failed" on iPhone).
+  const m = error.message.toLowerCase()
+  if (m.includes('fetch') || m.includes('network') || m === 'load failed') {
+    return 'Koneksi terputus. Cek internetmu, lalu coba tanya lagi.'
+  }
   return error.message && !error.message.startsWith('{')
     ? error.message
     : 'Asisten sedang tidak bisa dihubungi. Coba lagi sebentar lagi.'
