@@ -232,6 +232,13 @@
       "when": 1796892690135,
       "tag": "0032_document_template",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797063342772,
+      "tag": "0033_assistant",
+      "breakpoints": true
     }
   ]
 }

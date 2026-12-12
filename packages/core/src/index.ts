@@ -1,6 +1,7 @@
 export * from './accounting'
 export * from './asset-meta'
 export * from './assets'
+export * from './assistant'
 export * from './audit'
 export * from './billing'
 export * from './cash'

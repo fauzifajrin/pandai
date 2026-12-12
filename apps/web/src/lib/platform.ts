@@ -50,3 +50,21 @@ export const phaseTone: Record<SubscriptionPhase, 'info' | 'ok' | 'warn' | 'err'
 
 export const planText = (plan: PlanKey | null, cycle: BillingCycle | null) =>
   plan ? `${plans[plan].name}${cycle ? ` · ${cycleLabel[cycle].toLowerCase()}` : ''}` : '—'
+
+/** The AI assistant's model, prices and each tenant's use this month. */
+export const platformAssistantQuery = queryOptions({
+  queryKey: ['platform', 'assistant'],
+  queryFn: async () => (await ok(client.api.platform.assistant.$get())).json(),
+})
+
+export type PlatformAssistant = Awaited<
+  ReturnType<NonNullable<typeof platformAssistantQuery.queryFn>>
+>
+
+export async function savePlatformAssistant(data: {
+  chatModel: string
+  prices: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>
+  usdRate: number
+}) {
+  return (await ok(client.api.platform.assistant.$put({ json: data }))).json()
+}

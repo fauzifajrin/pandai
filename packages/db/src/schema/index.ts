@@ -1,4 +1,5 @@
 export * from './assets'
+export * from './assistant'
 export * from './audit'
 export * from './auth'
 export * from './billing'

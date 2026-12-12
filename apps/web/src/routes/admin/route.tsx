@@ -24,6 +24,24 @@ function AdminLayout() {
         <span className="rounded bg-foreground px-1.5 py-0.5 text-[11px] font-semibold text-white">
           Admin platform
         </span>
+        <nav className="ml-2 flex items-center gap-1 text-[13px] font-medium">
+          {(
+            [
+              { to: '/admin', label: 'Tenant', exact: true },
+              { to: '/admin/asisten', label: 'Asisten AI', exact: false },
+            ] as const
+          ).map((l) => (
+            <Link
+              key={l.to}
+              to={l.to}
+              activeOptions={{ exact: l.exact }}
+              className="rounded-md px-2.5 py-1.5 text-muted-foreground no-underline hover:bg-hover hover:text-foreground"
+              activeProps={{ className: 'bg-hover text-foreground' }}
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
         <span className="flex-1" />
         <Link
           to="/"
