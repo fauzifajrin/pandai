@@ -106,7 +106,9 @@ export async function chatModel(): Promise<ChatModel | Unavailable> {
   return {
     spec,
     provider: parsed.provider,
-    providerLabel: aiProviderLabel[parsed.provider],
+    providerLabel:
+      (parsed.provider === 'compatible' && env.AI_COMPATIBLE_LABEL) ||
+      aiProviderLabel[parsed.provider],
     model: testModel ? testModel(spec) : build(parsed.provider, parsed.model),
     providerOptions: optionsFor(parsed.provider, parsed.model),
     config,

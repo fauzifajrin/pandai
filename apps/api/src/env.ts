@@ -61,6 +61,8 @@ const schema = z.object({
   /** Any OpenAI-compatible API (OpenRouter, DeepSeek, a local model): `compatible:<model>`. */
   AI_COMPATIBLE_BASE_URL: z.url().optional(),
   AI_COMPATIBLE_API_KEY: z.string().optional(),
+  /** Who runs that API, named in the consent text (e.g. "Sumopod (DeepSeek)"). */
+  AI_COMPATIBLE_LABEL: z.string().optional(),
 })
 
 export const env = schema.parse(process.env)
