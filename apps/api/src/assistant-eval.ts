@@ -5,7 +5,7 @@
 // The sample tenant is deleted afterwards unless --keep is given.
 import { writeFileSync } from 'node:fs'
 import { createDb, schema, withTenant } from '@fabrikasi/db'
-import { desc, inArray } from 'drizzle-orm'
+import { desc, eq, inArray, sql } from 'drizzle-orm'
 import { app } from './app'
 import { chatModel, isUnavailable } from './assistant/model'
 import { env } from './env'
@@ -304,6 +304,8 @@ try {
           if (!line.startsWith('data: ') || line === 'data: [DONE]') continue
           const e = JSON.parse(line.slice(6)) as Record<string, string>
           if (e.toolName) tools.add(e.toolName)
+          // Text before and after a lookup are separate parts, shown as paragraphs.
+          if (e.type === 'text-start' && text.trim()) text += '\n\n'
           if (e.type === 'text-delta') {
             firstText ??= performance.now()
             text += e.delta
@@ -314,14 +316,24 @@ try {
     }
     const seconds = (performance.now() - started) / 1000
 
-    // The usage row is finished just after the stream ends.
+    // The usage row is finished just after the stream ends. A refused question has none.
     let usage: typeof schema.aiUsage.$inferSelect | undefined
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; res.ok && i < 100; i++) {
       ;[usage] = await withTenant(db, org.id, (tx) =>
         tx.select().from(schema.aiUsage).orderBy(desc(schema.aiUsage.createdAt)).limit(1),
       )
       if (usage && usage.status !== 'pending') break
       await new Promise((r) => setTimeout(r, 100))
+    }
+    // One member may ask 30 an hour; move the question back an hour so the run isn't stopped.
+    if (usage) {
+      const id = usage.id
+      await withTenant(db, org.id, (tx) =>
+        tx
+          .update(schema.aiUsage)
+          .set({ createdAt: sql`${schema.aiUsage.createdAt} - interval '1 hour'` })
+          .where(eq(schema.aiUsage.id, id)),
+      )
     }
 
     const used = [...tools]

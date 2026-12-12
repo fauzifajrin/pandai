@@ -132,9 +132,10 @@ const entries: Record<string, Entry> = {
           const body = await get(`/api/invoices?view=${view}`)
           if (body.error) return body
           const rows = matching(rowsOf(body), cari)
+          // The total covers every customer, also when `cari` narrows the list.
           return {
             hariIni: body.today,
-            totalPiutang: tidy(body.summary),
+            totalPiutangSemuaPelanggan: tidy(body.summary),
             ...listed(rows, maks, (r) => `/invoice/${r.id}`),
           }
         },
@@ -163,10 +164,11 @@ const entries: Record<string, Entry> = {
               })),
             }),
           )
+          // The totals cover every customer, also when `cari` narrows the list.
           return {
             hariIni: body.today,
-            total: tidy(body.total),
-            umur: tidy(body.buckets),
+            totalSemuaPelanggan: tidy(body.total),
+            umurSemuaPelanggan: tidy(body.buckets),
             halaman: '/invoice/aging',
             ...listed(customers, maks, null),
           }
