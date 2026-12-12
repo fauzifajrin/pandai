@@ -42,6 +42,15 @@ type ChatMessage = UIMessage<Meta>
 type Session = { key: string; conversationId: string | null; messages: ChatMessage[] }
 const fresh = (): Session => ({ key: crypto.randomUUID(), conversationId: null, messages: [] })
 
+type StoredChat = Awaited<ReturnType<typeof loadConversation>>
+const fromStored = (id: string, chat: StoredChat): ChatMessage[] =>
+  chat.messages.map((m) => ({
+    id: m.id,
+    role: m.role,
+    parts: m.parts as ChatMessage['parts'],
+    metadata: { conversationId: id, feedback: m.feedback },
+  }))
+
 export default function AssistantPanel({
   onClose,
   question,
@@ -128,16 +137,7 @@ export default function AssistantPanel({
           current={session.conversationId}
           onOpen={async (id) => {
             const chat = await loadConversation(id)
-            setSession({
-              key: id,
-              conversationId: id,
-              messages: chat.messages.map((m) => ({
-                id: m.id,
-                role: m.role,
-                parts: m.parts as ChatMessage['parts'],
-                metadata: { conversationId: id, feedback: m.feedback },
-              })),
-            })
+            setSession({ key: id, conversationId: id, messages: fromStored(id, chat) })
             setView('chat')
           }}
           onDeleted={(id) => {
@@ -315,28 +315,105 @@ function Chat({
       }),
     [],
   )
-  const { messages, sendMessage, status, error, stop, clearError } = useChat<ChatMessage>({
-    id: session.key,
-    messages: session.messages,
-    transport,
-    onFinish: ({ message }) => {
-      const id = message.metadata?.conversationId
-      if (id && !conversationRef.current) {
-        conversationRef.current = id
-        onConversation(id)
+  const remember = (id: string | undefined) => {
+    if (id && !conversationRef.current) {
+      conversationRef.current = id
+      onConversation(id)
+    }
+  }
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: assistantQuery.queryKey })
+    void queryClient.invalidateQueries({ queryKey: conversationsQuery.queryKey })
+  }
+  /** The question whose answer was cut off by a dropped connection, and its chat. */
+  const [cutOff, setCutOff] = useState<{ conversationId: string; questionId: string } | null>(null)
+  const [gaveUp, setGaveUp] = useState(false)
+  const { messages, setMessages, sendMessage, status, error, stop, clearError } =
+    useChat<ChatMessage>({
+      id: session.key,
+      messages: session.messages,
+      transport,
+      onFinish: ({ message, messages: all, isDisconnect }) => {
+        const id = message.metadata?.conversationId ?? conversationRef.current ?? undefined
+        remember(id)
+        const question = all.findLast((m) => m.role === 'user')
+        if (isDisconnect && id && question) {
+          setCutOff({ conversationId: id, questionId: question.id })
+        }
+        refresh()
+      },
+    })
+
+  // A phone drops the connection when the browser goes to the background (the
+  // answer can take a while), but the server finishes the answer and keeps it.
+  // Fetch it from the stored chat instead of showing an error.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per cut-off answer
+  useEffect(() => {
+    if (!cutOff) return
+    let stopped = false
+    let checking = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = Date.now() + 120_000
+    const check = async () => {
+      if (stopped || checking) return
+      checking = true
+      clearTimeout(timer)
+      try {
+        const chat = await loadConversation(cutOff.conversationId)
+        const at = chat.messages.findIndex((m) => m.id === cutOff.questionId)
+        if (
+          !stopped &&
+          at >= 0 &&
+          chat.messages.slice(at + 1).some((m) => m.role === 'assistant')
+        ) {
+          setMessages(fromStored(cutOff.conversationId, chat))
+          clearError()
+          setCutOff(null)
+          refresh()
+          return
+        }
+      } catch {
+        // Still offline: try again.
+      } finally {
+        checking = false
       }
-      void queryClient.invalidateQueries({ queryKey: assistantQuery.queryKey })
-      void queryClient.invalidateQueries({ queryKey: conversationsQuery.queryKey })
-    },
-  })
+      if (stopped) return
+      if (Date.now() > deadline) {
+        setGaveUp(true)
+        setCutOff(null)
+        return
+      }
+      timer = setTimeout(check, 2500)
+    }
+    void check()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [cutOff])
 
   const busy = status === 'submitted' || status === 'streaming'
   const ask = (text: string) => {
     const q = text.trim()
     if (!q || busy) return
     clearError()
+    setCutOff(null)
+    setGaveUp(false)
     void sendMessage({ text: q })
   }
+  // Between lookups the model is still working with nothing moving on screen:
+  // no text being written and no lookup chip spinning.
+  const lastPart = messages.at(-1)?.parts.at(-1) as { type: string; state?: string } | undefined
+  const moving =
+    (lastPart?.type === 'text' && lastPart.state === 'streaming') ||
+    (lastPart?.type.startsWith('tool-') &&
+      (lastPart.state === 'input-streaming' || lastPart.state === 'input-available'))
+  const thinking = status === 'submitted' || (status === 'streaming' && !moving)
 
   // A question handed over by the help page is asked once.
   const asked = useRef(false)
@@ -397,15 +474,21 @@ function Chat({
                 key={m.id}
                 message={m}
                 conversationId={conversationRef.current}
-                done={!(busy && i === messages.length - 1)}
+                done={!((busy || error) && i === messages.length - 1)}
               />
             ))}
-            {status === 'submitted' ? <Thinking /> : null}
+            {thinking || cutOff ? <Thinking /> : null}
           </div>
         )}
-        {error ? (
+        {cutOff ? (
+          <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+            Koneksi sempat terputus. Jawabannya sedang diambil lagi…
+          </p>
+        ) : error ? (
           <p role="alert" className="mt-4 rounded-lg bg-err-bg px-3 py-2 text-sm text-err">
-            {chatErrorMessage(error)}
+            {gaveUp
+              ? 'Koneksi terputus sebelum jawabannya selesai. Coba tanya lagi ya.'
+              : chatErrorMessage(error)}
           </p>
         ) : null}
         <div ref={end} />
