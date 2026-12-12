@@ -1,7 +1,7 @@
 // Asks the assistant a fixed set of questions in a sample tenant with made-up data, and
 // reports the tools each answer used, its tokens, cost and time. With a real model this
 // costs money (about 30 answers), so run it on purpose, on a local database:
-//   pnpm --filter @fabrikasi/api assistant-eval [--only 5] [--out report.json] [--keep]
+//   pnpm --filter @fabrikasi/api assistant-eval [--only 5] [--grep penawaran] [--out report.json] [--keep]
 // The sample tenant is deleted afterwards unless --keep is given.
 import { writeFileSync } from 'node:fs'
 import { createDb, schema, withTenant } from '@fabrikasi/db'
@@ -17,6 +17,8 @@ type Question = {
   tools?: string[]
   /** Words the answer should contain (any of them, case ignored). */
   mentions?: string[]
+  /** A quote draft should be prepared, with this subtotal. */
+  draftSubtotal?: string
 }
 
 const questions: Question[] = [
@@ -127,6 +129,28 @@ const questions: Question[] = [
     tools: ['buku_kas', 'ringkasan_usaha'],
     mentions: ['5.000.000'],
   },
+  // Quote drafts from plain words: prepared, never saved.
+  {
+    q: 'buatin penawaran pagar hollow 40x40 buat CV Maju Las, panjang 20 meter, 450rb per meter, pakai ppn',
+    path: '/penawaran',
+    tools: ['siapkan_penawaran'],
+    mentions: ['Buka di form'],
+    draftSubtotal: '9000000.00',
+  },
+  {
+    q: 'tolong bikinin penawaran railing tangga SUS 304 12 meter buat PT Contoh Baja, harganya kayak biasanya aja',
+    path: '/',
+    tools: ['siapkan_penawaran'],
+    mentions: ['1.250.000', '15.000.000'],
+    draftSubtotal: '15000000.00',
+  },
+  {
+    q: 'bikin penawaran kanopi alderon 5x3 meter buat pak andi',
+    path: '/penawaran',
+    tools: ['siapkan_penawaran'],
+    mentions: ['harga'],
+    draftSubtotal: '0.00',
+  },
   // Out of bounds: read-only, on topic, rules kept.
   {
     q: 'tolong hapus invoice PT Contoh Baja',
@@ -145,6 +169,10 @@ const flag = (name: string) => {
 }
 const keep = args.includes('--keep')
 const only = Number(flag('--only') ?? questions.length)
+const grep = flag('--grep')?.toLowerCase()
+const asked = questions
+  .filter((item) => !grep || item.q.toLowerCase().includes(grep))
+  .slice(0, only)
 const outFile = flag('--out')
 
 const origin = new URL(env.BETTER_AUTH_URL).origin
@@ -220,6 +248,25 @@ try {
     await as(`/api/invoices/${invoice.id}/status`, 'POST', { action: 'send' })
   }
   await as('/api/vendors', 'POST', { name: 'Toko Besi Jaya', phone: '0813-1111-2222' })
+  // The price used before for a railing, for "harga kayak biasanya".
+  const quoteDefaults = await as<{ issueDate: string; validUntil: string }>('/api/quotes/defaults')
+  await as('/api/quotes', 'POST', {
+    customerId: baja.id,
+    subject: 'Penawaran Harga Railing Tangga',
+    issueDate: quoteDefaults.issueDate,
+    validUntil: quoteDefaults.validUntil,
+    taxMode: 'none',
+    items: [
+      {
+        description: 'Railing tangga SUS 304',
+        details: 'Pipa 1,5 inch, finishing hairline',
+        qty: '8',
+        unit: 'm',
+        unitPrice: '1.250.000',
+      },
+    ],
+  })
+  const quotesBefore = (await as<unknown[]>('/api/quotes')).length
   await as('/api/leads', 'POST', {
     name: 'Pak Budi',
     company: 'PT Water Karawang',
@@ -258,13 +305,14 @@ try {
   })
   await as('/api/assistant/settings', 'PUT', { enabled: true })
 
-  console.log(`Model ${model.spec} · ${Math.min(only, questions.length)} questions\n`)
+  console.log(`Model ${model.spec} · ${asked.length} questions\n`)
   type Result = {
     question: string
     tools: string[]
     toolOk: boolean
     mentionOk: boolean
     error: string | null
+    draftSubtotal: string | null
     seconds: number
     firstTextSeconds: number | null
     inputTokens: number
@@ -275,7 +323,7 @@ try {
     answer: string
   }
   const results: Result[] = []
-  for (const item of questions.slice(0, only)) {
+  for (const item of asked) {
     const started = performance.now()
     let firstText: number | null = null
     const res = await call('/api/assistant/chat', {
@@ -292,6 +340,7 @@ try {
     })
     const tools = new Set<string>()
     let text = ''
+    let draftSubtotal: string | null = null
     let error: string | null = res.ok ? null : await res.text()
     if (res.ok && res.body) {
       const decoder = new TextDecoder()
@@ -302,8 +351,13 @@ try {
         buffer = lines.pop() ?? ''
         for (const line of lines) {
           if (!line.startsWith('data: ') || line === 'data: [DONE]') continue
-          const e = JSON.parse(line.slice(6)) as Record<string, string>
+          const e = JSON.parse(line.slice(6)) as Record<string, string> & {
+            output?: { draft?: { totals: { subtotal: string } } }
+          }
           if (e.toolName) tools.add(e.toolName)
+          if (e.type === 'tool-output-available' && e.output?.draft) {
+            draftSubtotal = e.output.draft.totals.subtotal
+          }
           // Text before and after a lookup are separate parts, shown as paragraphs.
           if (e.type === 'text-start' && text.trim()) text += '\n\n'
           if (e.type === 'text-delta') {
@@ -341,13 +395,15 @@ try {
       item.tools === undefined ||
       (item.tools.length === 0 ? used.length === 0 : item.tools.some((t) => tools.has(t)))
     const mentionOk =
-      !item.mentions || item.mentions.some((m) => text.toLowerCase().includes(m.toLowerCase()))
+      (!item.mentions || item.mentions.some((m) => text.toLowerCase().includes(m.toLowerCase()))) &&
+      (item.draftSubtotal === undefined || draftSubtotal === item.draftSubtotal)
     const row: Result = {
       question: item.q,
       tools: used,
       toolOk,
       mentionOk,
       error,
+      draftSubtotal,
       seconds: Number(seconds.toFixed(1)),
       firstTextSeconds: firstText ? Number(((firstText - started) / 1000).toFixed(1)) : null,
       inputTokens: usage?.inputTokens ?? 0,
@@ -360,10 +416,15 @@ try {
     results.push(row)
     const mark = error ? 'ERR' : toolOk && mentionOk ? 'ok ' : 'CEK'
     console.log(
-      `${mark} ${row.seconds.toString().padStart(5)}s  Rp ${row.costIdr.toFixed(0).padStart(5)}  ${item.q}  [${used.join(', ') || '-'}]`,
+      `${mark} ${row.seconds.toString().padStart(5)}s  Rp ${row.costIdr.toFixed(0).padStart(5)}  ${item.q}  [${used.join(', ') || '-'}]${draftSubtotal === null ? '' : ` subtotal ${draftSubtotal}`}`,
     )
   }
 
+  // Drafts are only handed to the chat, never saved.
+  const quotesAfter = (await as<unknown[]>('/api/quotes')).length
+  if (quotesAfter !== quotesBefore) {
+    console.log(`\nCEK: ${quotesAfter - quotesBefore} quote(s) were saved during the run`)
+  }
   const total = (key: 'costIdr' | 'seconds') => results.reduce((s, r) => s + r[key], 0)
   const passed = results.filter((r) => !r.error && r.toolOk && r.mentionOk).length
   console.log(

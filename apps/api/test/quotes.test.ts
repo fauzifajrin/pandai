@@ -98,4 +98,51 @@ describe('quotes API', () => {
     expect(bad.status).toBe(400)
     expect((await call('/api/quotes/not-a-uuid', { cookie: owner })).status).toBe(400)
   })
+
+  it('finds earlier lines with their prices, leaving out cancelled quotes', async () => {
+    type Line = { description: string; unitPrice: string; quoteNumber: string; status: string }
+    const make = (description: string, unitPrice: string, details?: string) =>
+      json<Quote>(
+        call('/api/quotes', {
+          method: 'POST',
+          cookie: owner,
+          body: { ...body(), items: [{ description, details, qty: '12', unit: 'm', unitPrice }] },
+        }),
+        201,
+      )
+    const railing = await make(
+      'Railing tangga SUS 304',
+      '1.250.000',
+      'Pipa 1,5 inch, finishing hairline',
+    )
+    const cancelled = await make('Railing balkon SUS 304', '999.000')
+    await json(
+      call(`/api/quotes/${cancelled.id}/transition`, {
+        method: 'POST',
+        cookie: owner,
+        body: { action: 'cancel' },
+      }),
+    )
+    await make('Pagar 100% hollow', '450.000')
+
+    const lines = (q: string, cookie = owner) =>
+      json<Line[]>(call(`/api/quotes/items?q=${encodeURIComponent(q)}`, { cookie }))
+    // Every word must appear, in the description, the details or the customer's name.
+    expect(await lines('railing sus')).toEqual([
+      expect.objectContaining({
+        description: 'Railing tangga SUS 304',
+        unitPrice: '1250000.00',
+        quoteNumber: expect.stringMatching(/QOT/),
+        status: 'draft',
+      }),
+    ])
+    expect((await lines('hairline karawang'))[0]?.description).toBe('Railing tangga SUS 304')
+    expect(await lines('railing kaca')).toEqual([])
+    // % and _ are plain characters, not wildcards.
+    expect((await lines('100%')).map((l) => l.description)).toEqual(['Pagar 100% hollow'])
+    expect(await lines('_')).toEqual([])
+    expect(await lines('railing', stranger)).toEqual([])
+    expect((await call('/api/quotes/items', { cookie: owner })).status).toBe(400)
+    expect(railing.status).toBe('draft')
+  })
 })

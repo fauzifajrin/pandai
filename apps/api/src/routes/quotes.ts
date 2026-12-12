@@ -9,6 +9,8 @@ import {
   quoteEmailInput,
   quoteForEmail,
   quoteInput,
+  quoteItemHistory,
+  quoteItemHistoryQuery,
   quoteLinkInput,
   quoteListQuery,
   quoteTransitionInput,
@@ -35,6 +37,10 @@ export const quotes = new Hono<AppEnv>()
     c.json(await listQuotes(c.var.tx, c.req.valid('query'))),
   )
   .get('/defaults', edit, async (c) => c.json(await quoteDefaults(c.var.tx)))
+  // Earlier lines matching some words, with their prices.
+  .get('/items', view, zValidator('query', quoteItemHistoryQuery), async (c) =>
+    c.json(await quoteItemHistory(c.var.tx, c.req.valid('query').q)),
+  )
   .get('/:id/pdf', view, idParam, async (c) =>
     pdfResponse(await quoteFile(c.var.tx, c.req.valid('param').id)),
   )

@@ -45,8 +45,9 @@ function AssistantSettings() {
           </p>
           <ul className="grid list-disc gap-1 pl-5 text-muted-foreground">
             <li>
-              Asisten hanya membaca. Ia tidak bisa membuat, mengubah, mengirim atau menghapus apa
-              pun.
+              Asisten hanya membaca. Ia tidak bisa menyimpan, mengubah, mengirim atau menghapus apa
+              pun. Ia bisa menyiapkan draft penawaran, tapi yang menyimpannya tetap orangnya,
+              setelah dicek di form.
             </li>
             <li>
               Tiap orang hanya mendapat jawaban dari data yang boleh ia lihat sesuai perannya.

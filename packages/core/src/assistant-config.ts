@@ -2,6 +2,7 @@
 // the settings page, the platform admin and the API share it.
 import type { Permission } from './permissions'
 import type { PlanKey } from './plans'
+import type { QuoteInput } from './schemas'
 
 /** Questions a tenant may ask per calendar month (Jakarta time). A trial counts as Pro. */
 export const assistantMonthlyQuota: Record<PlanKey, number> = {
@@ -86,6 +87,41 @@ export function usageCostUsd(usage: TokenUsage, price: ModelPrice | undefined) {
   )
 }
 
+/** The assistant's tool that prepares a quote; its result is shown as a card in the chat. */
+export const QUOTE_DRAFT_TOOL = 'siapkan_penawaran'
+
+/**
+ * A quote the assistant prepared from the member's own words. It is never saved
+ * by the assistant: the member opens it in the quote form, checks it and saves it.
+ * Numbers are written the way the form shows them ("1.250.000", "2,5").
+ */
+export interface QuoteDraft {
+  /** '' when the customer is new or wasn't named. */
+  customerId: string
+  /** The matched customer's name, or the name as the member wrote it. */
+  customerName: string | null
+  /** Named by the member but not a customer yet: the form offers to add it. */
+  newCustomerName: string | null
+  attention: string
+  subject: string
+  /** Days the quote is valid; null keeps the business's default. */
+  validDays: number | null
+  paymentTerms: string
+  notes: string
+  taxMode: QuoteInput['taxMode']
+  /** '' as unitPrice: no price known yet, to be filled in the form. */
+  items: {
+    description: string
+    details: string
+    qty: string
+    unit: string
+    unitPrice: string
+    discount: string
+  }[]
+  /** Totals as prepared, for the card; the form recalculates them. */
+  totals: { subtotal: string; tax: string; total: string }
+}
+
 /** A chat's title: the first question, on one line. */
 export function conversationTitle(question: string) {
   const line = question.replace(/\s+/g, ' ').trim()
@@ -128,6 +164,7 @@ const suggestions: Suggestion[] = [
     text: 'Cara bikin proyek dari penawaran yang diterima?',
     needs: ['projects.edit'],
   },
+  { paths: ['/penawaran'], text: 'Bantu bikin draft penawaran dong', needs: ['quotes.edit'] },
   { paths: ['/penawaran'], text: 'Penawaran mana yang belum ada kabar?', needs: ['quotes.view'] },
   { paths: ['/penawaran'], text: 'Cara kirim penawaran ke pelanggan?', needs: ['quotes.edit'] },
   { paths: ['/leads'], text: 'Leads mana yang harus di-follow up?', needs: ['leads.view'] },

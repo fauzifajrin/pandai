@@ -30,17 +30,28 @@ export function useBottomBar() {
   return ref
 }
 
+/** A question handed over when the panel is opened, e.g. from the help page. */
+export type AssistantRequest = { question: string; at: number }
+
 /**
  * The "Tanya" button on every page. Shown when the assistant is switched on, and
- * to owners and admins so they can find where to switch it on.
+ * to owners and admins so they can find where to switch it on. Once opened, the
+ * panel stays mounted while closed, so reopening it continues the same chat (and
+ * an answer still being written carries on).
  */
 export function AssistantLauncher() {
   const { data } = useQuery(assistantQuery)
-  const [open, setOpen] = useState<{ question?: string } | null>(null)
+  const [mounted, setMounted] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const [request, setRequest] = useState<AssistantRequest | null>(null)
 
   useEffect(() => {
-    const onOpen = (e: Event) =>
-      setOpen({ question: (e as CustomEvent<{ question?: string }>).detail?.question })
+    const onOpen = (e: Event) => {
+      const question = (e as CustomEvent<{ question?: string }>).detail?.question
+      if (question) setRequest({ question, at: Date.now() })
+      setMounted(true)
+      setVisible(true)
+    }
     window.addEventListener('fabrikasi:assistant', onOpen)
     return () => window.removeEventListener('fabrikasi:assistant', onOpen)
   }, [])
@@ -48,14 +59,18 @@ export function AssistantLauncher() {
   if (!data?.available || !(data.enabled || data.canManage)) return null
   return (
     <>
-      {open ? (
+      {mounted ? (
         <Suspense fallback={null}>
-          <AssistantPanel question={open.question} onClose={() => setOpen(null)} />
+          <AssistantPanel hidden={!visible} request={request} onClose={() => setVisible(false)} />
         </Suspense>
-      ) : (
+      ) : null}
+      {visible ? null : (
         <button
           type="button"
-          onClick={() => setOpen({})}
+          onClick={() => {
+            setMounted(true)
+            setVisible(true)
+          }}
           className="fixed right-4 bottom-4 z-30 inline-flex [body[data-bottom-bar]_&]:bottom-[calc(var(--bottom-bar-height,0px)+1rem)] h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           <Sparkles className="size-5" aria-hidden="true" />

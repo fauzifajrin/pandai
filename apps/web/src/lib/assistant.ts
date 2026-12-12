@@ -1,3 +1,4 @@
+import type { QuoteDraft } from '@fabrikasi/core/assistant'
 import { queryOptions } from '@tanstack/react-query'
 import { client, ok } from './api'
 
@@ -43,6 +44,29 @@ export function openAssistant(question?: string) {
   window.dispatchEvent(new CustomEvent('fabrikasi:assistant', { detail: { question } }))
 }
 
+// A quote draft travels from the chat to the quote form through the tab's session
+// storage, so it survives a reload of the form; the URL carries only its id.
+const draftKey = (id: string) => `fabrikasi:quote-draft:${id}`
+/** Ids of drafts in the URL: the tool call's id. */
+export const draftIdPattern = /^[\w-]{1,100}$/
+
+export function keepQuoteDraft(id: string, draft: QuoteDraft) {
+  try {
+    sessionStorage.setItem(draftKey(id), JSON.stringify(draft))
+  } catch {
+    // Storage full or blocked: the form opens empty.
+  }
+}
+
+export function readQuoteDraft(id: string): QuoteDraft | null {
+  try {
+    const raw = sessionStorage.getItem(draftKey(id))
+    return raw ? (JSON.parse(raw) as QuoteDraft) : null
+  } catch {
+    return null
+  }
+}
+
 /** What each lookup is called while the assistant runs it. */
 export const toolLabel: Record<string, string> = {
   ringkasan_usaha: 'ringkasan usaha',
@@ -53,6 +77,7 @@ export const toolLabel: Record<string, string> = {
   daftar_proyek: 'proyek',
   detail_proyek: 'detail proyek',
   daftar_penawaran: 'penawaran',
+  riwayat_harga: 'harga sebelumnya',
   daftar_leads: 'leads',
   daftar_pembelian: 'pembelian',
   stok_material: 'stok',

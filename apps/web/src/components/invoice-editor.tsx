@@ -84,7 +84,7 @@ export function InvoiceEditor({
   const retention = retentionAmount(totals.subtotal, num(retentionPercent))
 
   return (
-    <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="grid gap-6">
+    <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 gap-6">
       {error ? (
         <p role="alert" className="rounded-lg border border-err/20 bg-err-bg px-4 py-3 text-err">
           {error}
