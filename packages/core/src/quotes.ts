@@ -84,6 +84,7 @@ export async function getQuote(tx: Tx, id: string) {
       id: quotes.id,
       revision: quotes.revision,
       status: quotes.status,
+      validUntil: quotes.validUntil,
       createdAt: quotes.createdAt,
     })
     .from(quotes)
@@ -162,6 +163,13 @@ export async function updateQuote(tx: Tx, id: string, data: QuoteData) {
     throw new DomainError(
       'invalid_state',
       'Hanya draft yang bisa diubah. Buat revisi untuk mengubah.',
+    )
+  }
+  // Every revision shares one customer link, so a revision can't go to another customer.
+  if (data.customerId !== quote.customerId && quote.revision > 0) {
+    throw new DomainError(
+      'invalid_input',
+      'Customer revisi penawaran tidak bisa diganti. Buat penawaran baru untuk customer lain.',
     )
   }
 

@@ -47,6 +47,8 @@ function PurchaseDetailPage() {
     queryClient.setQueryData(purchaseQuery(id).queryKey, next)
     await queryClient.invalidateQueries({ queryKey: ['purchases', 'list'] })
     await queryClient.invalidateQueries({ queryKey: ['vendors'] })
+    // Goods received (or a receipt undone) for the warehouse change stock levels.
+    await queryClient.invalidateQueries({ queryKey: ['stock'] })
   }
   const order = useMutation({
     mutationFn: async () =>

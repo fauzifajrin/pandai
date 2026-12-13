@@ -239,6 +239,13 @@
       "when": 1797063342772,
       "tag": "0033_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797131570774,
+      "tag": "0034_asset_move_previous_location",
+      "breakpoints": true
     }
   ]
 }

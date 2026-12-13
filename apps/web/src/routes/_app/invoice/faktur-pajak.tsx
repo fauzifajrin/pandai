@@ -51,6 +51,7 @@ const statusMeta = {
   incomplete: { label: 'Perlu dilengkapi', tone: 'warn' },
   exported: { label: 'Sudah diekspor', tone: 'neutral' },
   done: { label: 'Ada NSFP', tone: 'ok' },
+  cancelled: { label: 'Invoice batal: batalkan faktur di Coretax', tone: 'err' },
 } as const
 
 /** The twelve months up to this one, newest first. */
@@ -69,7 +70,7 @@ function TaxInvoicesPage() {
   const queryClient = useQueryClient()
   const can = useCan()
   const canEdit = can('invoices.edit')
-  const exportable = data.rows.filter((r) => r.issues.length === 0)
+  const exportable = data.rows.filter((r) => r.issues.length === 0 && r.status !== 'cancelled')
   const [picked, setPicked] = useState<Set<string>>(
     () => new Set(exportable.filter((r) => r.status === 'ready').map((r) => r.id)),
   )
@@ -152,7 +153,7 @@ function TaxInvoicesPage() {
         <Stat label="PPN keluaran" value={formatRupiah(data.totals.tax)} />
         <Stat
           label="Belum ada NSFP"
-          value={`${data.totals.withoutNumber} dari ${data.rows.length}`}
+          value={`${data.totals.withoutNumber} dari ${data.totals.live}`}
           tone={data.totals.withoutNumber > 0 ? 'warn' : undefined}
         />
         <Stat
@@ -336,7 +337,7 @@ function FakturRow({
             aria-label={`Pilih ${row.number}`}
             className="mt-0.5 size-4 accent-primary"
             checked={picked}
-            disabled={row.issues.length > 0}
+            disabled={row.issues.length > 0 || row.status === 'cancelled'}
             onChange={onPick}
           />
         </td>
@@ -365,7 +366,7 @@ function FakturRow({
         <td className={td}>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={meta.tone}>{meta.label}</Badge>
-            {canEdit && !editing ? (
+            {canEdit && !editing && row.status !== 'cancelled' ? (
               <button
                 type="button"
                 className="cursor-pointer text-[13px] font-medium text-primary hover:underline"
@@ -383,6 +384,11 @@ function FakturRow({
           ) : row.taxExportedAt ? (
             <div className="mt-1 text-[13px] text-faint">
               Diekspor {formatDate(row.taxExportedAt.slice(0, 10))}
+            </div>
+          ) : null}
+          {row.status === 'cancelled' ? (
+            <div className="mt-1 text-[13px] text-muted-foreground">
+              Setelah fakturnya dibatalkan di Coretax, kosongkan NSFP di halaman invoice.
             </div>
           ) : null}
           {row.issues.length > 0 ? (

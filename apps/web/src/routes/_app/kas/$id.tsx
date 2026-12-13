@@ -42,14 +42,16 @@ function TransactionPage() {
   const queryClient = useQueryClient()
   const can = useCan()
   const projectCostOnly = !can('cash.edit')
-  const backToBook = () => navigate({ to: '/kas', search: { periode: t.date.slice(0, 7) } })
+  /** Back to the book's month of `date`: the saved date, which an edit may have moved. */
+  const backToBook = (date: string) =>
+    navigate({ to: '/kas', search: { periode: date.slice(0, 7) } })
 
   const save = useMutation({
     mutationFn: async (json: CashTransactionData) =>
       (await ok(client.api.cash.transactions[':id'].$put({ param: { id }, json }))).json(),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: ['cash'] })
-      await backToBook()
+      await backToBook(saved.date)
     },
   })
   const remove = useMutation({
@@ -58,7 +60,7 @@ function TransactionPage() {
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: cashTransactionQuery(id).queryKey })
       await queryClient.invalidateQueries({ queryKey: ['cash'] })
-      await backToBook()
+      await backToBook(t.date)
     },
   })
   const confirmRemove = (message: string) => {

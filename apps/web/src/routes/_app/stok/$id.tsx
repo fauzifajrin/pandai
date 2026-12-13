@@ -61,6 +61,8 @@ function StockItemPage() {
     await queryClient.invalidateQueries({ queryKey: ['stock', 'list'] })
     await queryClient.invalidateQueries({ queryKey: ['stock', 'project'] })
     await queryClient.invalidateQueries({ queryKey: ['projects'] })
+    // A project's costs include the material it took from stock.
+    await queryClient.invalidateQueries({ queryKey: ['cash', 'project'] })
   }
   const save = useMutation({
     mutationFn: async (json: StockItemCreateData) => {
@@ -246,7 +248,7 @@ function StockItemPage() {
                                   {m.project.number} · {m.project.name}
                                 </Link>
                               ) : null}
-                              {m.purchase ? (
+                              {m.purchase && can('purchases.view') ? (
                                 <Link
                                   to="/pembelian/$id"
                                   params={{ id: m.purchase.id }}
@@ -254,6 +256,8 @@ function StockItemPage() {
                                 >
                                   {m.purchase.number}
                                 </Link>
+                              ) : m.purchase ? (
+                                <span className="tabular-nums">{m.purchase.number}</span>
                               ) : null}
                             </div>
                             <div className="mt-0.5 text-[13px] text-faint">

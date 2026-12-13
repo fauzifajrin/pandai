@@ -325,7 +325,7 @@ export async function setProjectStatus(
   return getProject(tx, id)
 }
 
-/** An accepted quote that has no project yet. */
+/** An accepted quote that has no project yet and wasn't billed directly. */
 async function convertibleQuote(tx: Tx, quoteId: string, { lock = false } = {}) {
   const query = tx.select().from(quotes).where(eq(quotes.id, quoteId))
   const [quote] = lock ? await query.for('update') : await query
@@ -342,6 +342,18 @@ async function convertibleQuote(tx: Tx, quoteId: string, { lock = false } = {}) 
     .where(eq(projects.quoteId, quoteId))
   if (existing) {
     throw new DomainError('invalid_state', `Penawaran ini sudah jadi proyek ${existing.number}`)
+  }
+  // Billed directly from the quote: a project would bill the same work again on its termin.
+  const [invoiced] = await tx
+    .select({ number: invoices.number })
+    .from(invoices)
+    .where(and(eq(invoices.quoteId, quoteId), ne(invoices.status, 'cancelled')))
+    .limit(1)
+  if (invoiced) {
+    throw new DomainError(
+      'invalid_state',
+      `Penawaran ini sudah ditagih langsung di invoice ${invoiced.number}. Batalkan invoice itu dulu kalau mau dijadikan proyek.`,
+    )
   }
   return quote
 }

@@ -88,6 +88,7 @@ function EditQuotePage() {
             discount: Number(item.discount) ? formatDecimalInput(item.discount) : '',
           })),
         }}
+        lockedCustomerName={quote.revision > 0 ? quote.customerSnapshot.name : undefined}
         taxRate={quote.taxRate}
         submitLabel="Simpan perubahan"
         pending={save.isPending}

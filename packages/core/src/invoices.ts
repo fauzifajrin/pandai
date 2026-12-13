@@ -184,11 +184,20 @@ async function attachableBast(tx: Tx, bastId: string | null, projectId: string |
   return bastId
 }
 
-export async function retentionSummary(tx: Tx, projectId: string, exceptInvoiceId?: string) {
+export async function retentionSummary(
+  tx: Tx,
+  projectId: string,
+  exceptInvoiceId?: string,
+  { withoutHeldBy }: { withoutHeldBy?: string } = {},
+) {
   const live = and(eq(invoices.projectId, projectId), ne(invoices.status, 'cancelled'))
+  // Only invoices that went out hold anything back: a draft can still change or be deleted.
+  const holds = sql`${invoices.kind} <> 'retention' and ${invoices.status} in ('sent', 'partial', 'paid')${
+    withoutHeldBy ? sql` and ${invoices.id} <> ${withoutHeldBy}` : sql``
+  }`
   const [row] = await tx
     .select({
-      held: sql<string>`coalesce(sum(${invoices.retention}) filter (where ${invoices.kind} <> 'retention'), 0)::numeric(15,2)::text`,
+      held: sql<string>`coalesce(sum(${invoices.retention}) filter (where ${holds}), 0)::numeric(15,2)::text`,
       billed: sql<string>`coalesce(sum(${invoices.subtotal}) filter (where ${invoices.kind} = 'retention'${
         exceptInvoiceId ? sql` and ${invoices.id} <> ${exceptInvoiceId}` : sql``
       }), 0)::numeric(15,2)::text`,
@@ -521,10 +530,47 @@ export async function updateInvoice(tx: Tx, id: string, data: InvoiceData) {
     )
   }
   const columns = await invoiceColumns(tx, data, current)
+  assertFakturUnchanged(current, columns)
   await tx.update(invoices).set(columns).where(eq(invoices.id, id))
+  if (current.kind !== 'retention' && current.projectId) {
+    const after = await retentionSummary(tx, current.projectId)
+    if (new D(after.outstanding).lt(0)) {
+      throw new DomainError(
+        'invalid_input',
+        `Retensi proyek ini sudah ditagih ${formatRupiah(after.billed)} di invoice retensi. Batalkan invoice retensinya dulu.`,
+      )
+    }
+  }
   await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, id))
   await insertItems(tx, id, data.items)
   return getInvoice(tx, id)
+}
+
+/**
+ * Once its faktur pajak went to Coretax (exported or given an NSFP), an invoice's buyer and
+ * amounts are on that faktur: changing them here would leave the two disagreeing.
+ */
+function assertFakturUnchanged(
+  current: InvoiceRow,
+  next: Pick<
+    InvoiceRow,
+    'customerId' | 'taxMode' | 'subtotal' | 'discount' | 'taxBase' | 'tax' | 'total'
+  >,
+) {
+  if (!current.taxInvoiceNumber && !current.taxExportedAt) return
+  const amounts = ['subtotal', 'discount', 'taxBase', 'tax', 'total'] as const
+  const changed =
+    current.customerId !== next.customerId ||
+    current.taxMode !== next.taxMode ||
+    amounts.some((key) => !new D(current[key]).eq(next[key]))
+  if (changed) {
+    throw new DomainError(
+      'invalid_state',
+      current.taxInvoiceNumber
+        ? `Faktur pajak ${current.taxInvoiceNumber} sudah terbit untuk invoice ini, jadi pelanggan dan nilainya tidak bisa diubah. Batalkan atau buat faktur pengganti di Coretax dulu, lalu kosongkan NSFP-nya di sini.`
+        : 'Invoice ini sudah diekspor ke Coretax, jadi pelanggan dan nilainya tidak bisa diubah. Kalau fakturnya sudah dibatalkan atau tidak jadi diunggah, simpan NSFP kosong di invoice ini untuk melepas tanda ekspornya.',
+    )
+  }
 }
 
 export async function setInvoiceStatus(tx: Tx, id: string, change: InvoiceStatusChange) {
@@ -544,12 +590,30 @@ export async function setInvoiceStatus(tx: Tx, id: string, change: InvoiceStatus
         'Invoice yang sudah dibayar tidak bisa dibatalkan. Hapus pembayarannya dulu.',
       )
     }
+    await assertRetentionStillHeld(tx, invoice)
     await tx
       .update(invoices)
       .set({ status: 'cancelled', cancelledAt: new Date(), cancelReason: change.reason ?? null })
       .where(eq(invoices.id, id))
   }
   return getInvoice(tx, id)
+}
+
+/**
+ * A termin invoice can't go away while a retention invoice bills what it held back:
+ * the project would then have billed more retention than it held.
+ */
+async function assertRetentionStillHeld(tx: Tx, invoice: InvoiceRow) {
+  if (invoice.kind === 'retention' || !invoice.projectId || !new D(invoice.retention).gt(0)) return
+  const after = await retentionSummary(tx, invoice.projectId, undefined, {
+    withoutHeldBy: invoice.id,
+  })
+  if (new D(after.outstanding).lt(0)) {
+    throw new DomainError(
+      'invalid_state',
+      `Retensi dari invoice ini sudah ditagih di invoice retensi (${formatRupiah(after.billed)}). Batalkan invoice retensinya dulu.`,
+    )
+  }
 }
 
 /** Only a draft is deleted outright; a sent invoice is cancelled so its number stays accounted for. */
@@ -574,6 +638,8 @@ export async function setTaxInvoice(tx: Tx, id: string, data: TaxInvoiceData) {
     .set({
       taxInvoiceNumber: data.taxInvoiceNumber ?? null,
       taxInvoiceDate: data.taxInvoiceNumber ? (data.taxInvoiceDate ?? invoice.issueDate) : null,
+      // No faktur any more (cancelled in Coretax, or never uploaded): export it afresh.
+      ...(data.taxInvoiceNumber ? {} : { taxExportedAt: null }),
     })
     .where(eq(invoices.id, id))
   return getInvoice(tx, id)
@@ -1055,7 +1121,8 @@ export async function projectBilling(tx: Tx, projectId: string) {
     retention: await retentionSummary(tx, projectId),
     /** Signed BASTs, so a termin that needs one shows whether it can be billed. */
     signedBasts: await signedBasts(tx, [projectId]),
-    billed: sum(live.map((r) => r.total)),
+    // A retention invoice bills part of a termin invoice's total again, so it isn't added.
+    billed: sum(live.filter((r) => r.kind !== 'retention').map((r) => r.total)),
     paid: sum(live.map((r) => r.paidAmount)),
     balance: sum(live.filter((r) => r.status !== 'draft').map((r) => r.balance)),
   }

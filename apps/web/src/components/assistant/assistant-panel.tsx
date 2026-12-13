@@ -640,6 +640,8 @@ type ToolPart = {
 
 /** A quote the assistant prepared: a glance at it, and the way into the quote form. */
 function QuoteDraftCard({ id, draft }: { id: string; draft: QuoteDraft }) {
+  // Kept as soon as it shows, so "open in new tab" (which fires no click) finds it too.
+  useEffect(() => keepQuoteDraft(id, draft), [id, draft])
   const shown = draft.items.slice(0, 4)
   const more = draft.items.length - shown.length
   const unpriced = draft.items.filter((item) => item.unitPrice === '').length

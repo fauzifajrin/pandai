@@ -21,6 +21,7 @@ export { emptyItem } from '@/components/line-items'
 export function QuoteEditor({
   defaultValues,
   newCustomerName,
+  lockedCustomerName,
   taxRate,
   submitLabel,
   pending,
@@ -31,6 +32,8 @@ export function QuoteEditor({
   defaultValues: QuoteInput
   /** A customer named elsewhere (by the assistant) who isn't in the list yet. */
   newCustomerName?: string
+  /** Set on a revision: it keeps the customer of the quote it revises. */
+  lockedCustomerName?: string
   taxRate: string
   submitLabel: string
   pending: boolean
@@ -75,33 +78,44 @@ export function QuoteEditor({
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <div className="grid content-start gap-1.5">
             <Label htmlFor="customerId">Pelanggan</Label>
-            <Select
-              id="customerId"
-              aria-invalid={!!errors.customerId}
-              {...form.register('customerId', {
-                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
-                  // Fill Up. with the customer's PIC unless one was typed by hand.
-                  const attention = form.getValues('attention') ?? ''
-                  const typed =
-                    attention !== '' && !customers.some((c) => c.contactName === attention)
-                  const next = customers.find((c) => c.id === e.target.value)
-                  if (!typed) form.setValue('attention', next?.contactName ?? '')
-                },
-              })}
-            >
-              <option value="">Pilih customer…</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-            <FieldError>{errors.customerId?.message}</FieldError>
-            <QuickCustomer
-              empty={customers.length === 0}
-              suggestedName={newCustomerName}
-              onAdded={setJustAdded}
-            />
+            {lockedCustomerName !== undefined ? (
+              <>
+                <Input id="customerId" value={lockedCustomerName} readOnly className="bg-subtle" />
+                <p className="text-muted-foreground text-sm">
+                  Revisi tetap untuk customer yang sama.
+                </p>
+              </>
+            ) : (
+              <>
+                <Select
+                  id="customerId"
+                  aria-invalid={!!errors.customerId}
+                  {...form.register('customerId', {
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                      // Fill Up. with the customer's PIC unless one was typed by hand.
+                      const attention = form.getValues('attention') ?? ''
+                      const typed =
+                        attention !== '' && !customers.some((c) => c.contactName === attention)
+                      const next = customers.find((c) => c.id === e.target.value)
+                      if (!typed) form.setValue('attention', next?.contactName ?? '')
+                    },
+                  })}
+                >
+                  <option value="">Pilih customer…</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+                <FieldError>{errors.customerId?.message}</FieldError>
+                <QuickCustomer
+                  empty={customers.length === 0}
+                  suggestedName={newCustomerName}
+                  onAdded={setJustAdded}
+                />
+              </>
+            )}
           </div>
           <div className="grid content-start gap-1.5">
             <Label htmlFor="attention">Up. / kontak</Label>
@@ -285,6 +299,14 @@ function QuickCustomer({
       </div>
     )
   }
+  const canSubmit = name.trim() !== '' && !add.isPending
+  // These fields sit inside the quote's form: Enter (or a phone's Go key) adds the
+  // customer instead of submitting, and so saving, the whole quote.
+  const onEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+    e.preventDefault()
+    if (canSubmit) add.mutate()
+  }
   return (
     <div className="grid gap-2 rounded-lg border border-divider bg-subtle/60 p-3">
       {suggestedName ? (
@@ -300,6 +322,7 @@ function QuickCustomer({
         autoFocus={!suggestedName}
         value={name}
         onChange={(e) => setName(e.target.value)}
+        onKeyDown={onEnter}
       />
       <Input
         aria-label="Telepon / WhatsApp pelanggan baru"
@@ -307,18 +330,14 @@ function QuickCustomer({
         inputMode="tel"
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
+        onKeyDown={onEnter}
       />
       {add.error ? <p className="text-[13px] text-err">{add.error.message}</p> : null}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
           Batal
         </Button>
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={name.trim() === '' || add.isPending}
-          onClick={() => add.mutate()}
-        >
+        <Button size="sm" variant="primary" disabled={!canSubmit} onClick={() => add.mutate()}>
           {add.isPending ? 'Menyimpan…' : 'Tambah'}
         </Button>
       </div>

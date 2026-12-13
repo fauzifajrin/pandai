@@ -5,6 +5,7 @@ import { Logo } from '@/components/logo'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { client, ok } from '@/lib/api'
+import { clearQuoteDrafts } from '@/lib/assistant'
 import { authCall, authClient } from '@/lib/auth'
 import { formatTimestampDate } from '@/lib/quotes'
 import { roleName } from '@/lib/team'
@@ -131,6 +132,7 @@ function InvitationPage() {
           onClick={async () => {
             await authClient.signOut()
             queryClient.clear()
+            clearQuoteDrafts()
             await navigate({ to: '/login', search: loginSearch })
           }}
         >

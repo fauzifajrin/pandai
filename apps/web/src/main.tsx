@@ -1,13 +1,21 @@
 import './styles.css'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouteError } from './components/route-error'
 import { routeTree } from './routeTree.gen'
 
-const queryClient = new QueryClient({
+// The dashboard and the setup checklist sum up data from every module, so any
+// saved change can move them: mark them stale after each successful mutation.
+const queryClient: QueryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
+  mutationCache: new MutationCache({
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void queryClient.invalidateQueries({ queryKey: ['onboarding'] })
+    },
+  }),
 })
 
 const router = createRouter({

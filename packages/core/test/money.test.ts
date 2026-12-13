@@ -62,6 +62,24 @@ describe('money', () => {
     expect(parseDecimalInput('dua')).toBeNull()
   })
 
+  it('reads "Rp 84.000,-" and unambiguous US-style numbers', () => {
+    expect(parseDecimalInput('Rp 84.000,-')).toBe('84000')
+    expect(parseDecimalInput('Rp84.000')).toBe('84000')
+    expect(parseDecimalInput('Rp. 1.250.000,-')).toBe('1250000')
+    expect(parseDecimalInput('1.250.000,')).toBe('1250000')
+    expect(parseDecimalInput('1,250,000')).toBe('1250000')
+    expect(parseDecimalInput('1,250,000.00')).toBe('1250000')
+    expect(parseDecimalInput('1,250.50')).toBe('1250.5')
+    expect(parseDecimalInput('-1,250,000.75')).toBe('-1250000.75')
+    // Still the Indonesian reading when it could be either.
+    expect(parseDecimalInput('1,25')).toBe('1.25')
+    expect(parseDecimalInput('1,250')).toBe('1.25')
+    expect(parseDecimalInput('1.250')).toBe('1250')
+    expect(parseDecimalInput('1.250.000,50')).toBe('1250000.5')
+    expect(parseDecimalInput('-5')).toBe('-5')
+    expect(parseDecimalInput('1,2,3')).toBeNull()
+  })
+
   it('formats rupiah and quantities', () => {
     expect(formatRupiah('185592000')).toBe('Rp 185.592.000')
     expect(formatRupiah('-61050000.4')).toBe('-Rp 61.050.000')

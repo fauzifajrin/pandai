@@ -73,6 +73,8 @@ function QuoteDetailPage() {
     onSuccess: async (updated) => {
       queryClient.setQueryData(quoteQuery(id).queryKey, updated)
       await queryClient.invalidateQueries({ queryKey: ['quotes', 'list'] })
+      // Accepting the quote of a lead marks that lead won.
+      await queryClient.invalidateQueries({ queryKey: ['leads'] })
     },
   })
 
@@ -135,7 +137,7 @@ function QuoteDetailPage() {
       </Button>,
     )
   }
-  if (quote.status === 'accepted' && (quote.project || can('projects.edit'))) {
+  if (quote.status === 'accepted' && (quote.project || (can('projects.edit') && !quote.invoice))) {
     actions.push(
       quote.project ? (
         <Link
@@ -161,7 +163,8 @@ function QuoteDetailPage() {
     )
   }
   if (quote.status === 'accepted' && !quote.project) {
-    if (quote.invoice) {
+    // The invoice page needs invoices.view, which an estimator doesn't have.
+    if (quote.invoice && can('invoices.view')) {
       actions.push(
         <Link
           key="invoice"
@@ -173,7 +176,7 @@ function QuoteDetailPage() {
           Lihat invoice
         </Link>,
       )
-    } else if (can('invoices.edit')) {
+    } else if (!quote.invoice && can('invoices.edit')) {
       actions.push(
         <Link
           key="invoice"
@@ -335,7 +338,7 @@ function QuoteDetailPage() {
               </CardHeader>
               <ol className="px-2 py-2">
                 {quote.revisions.map((r) => {
-                  const meta = quoteStatusMeta(r.status, quote.validUntil, todayIn())
+                  const meta = quoteStatusMeta(r.status, r.validUntil, todayIn())
                   const current = r.id === quote.id
                   return (
                     <li key={r.id}>
@@ -388,7 +391,8 @@ type LinkedQuote = {
   attention: string | null
   customerSnapshot: { name: string; phone: string | null; email: string | null }
   link: {
-    token: string
+    /** Null for members who can't change quotes: the token lets anyone answer as the customer. */
+    token: string | null
     viewCount: number
     lastViewedAt: string | null
     lastEmailedAt: string | null
@@ -429,29 +433,35 @@ function QuoteLinkCard({
     )
   }
 
-  const url = quoteLinkUrl(quote.link.token)
+  const { token, viewCount, lastViewedAt, lastEmailedAt, lastEmailedTo } = quote.link
+  const header = (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <Link2 className="size-4 text-faint" aria-hidden="true" />
+        Link pelanggan
+      </h2>
+      <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        <Eye className="size-3.5" aria-hidden="true" />
+        {viewCount > 0 && lastViewedAt
+          ? `Dibuka ${viewCount}× · terakhir ${formatTimestamp(lastViewedAt)}`
+          : 'Belum dibuka pelanggan'}
+      </p>
+    </div>
+  )
+  // Members who can't change quotes see whether the customer opened it, not the link.
+  if (!token) return <Card className="mb-5 grid gap-3 p-4">{header}</Card>
+
+  const url = quoteLinkUrl(token)
   const message = quoteWhatsappText({
     ...quote,
     customerName: quote.customerSnapshot.name,
     companyName: org?.name ?? '',
     url,
   })
-  const { viewCount, lastViewedAt, lastEmailedAt, lastEmailedTo } = quote.link
 
   return (
     <Card className="mb-5 grid gap-3 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <Link2 className="size-4 text-faint" aria-hidden="true" />
-          Link pelanggan
-        </h2>
-        <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-          <Eye className="size-3.5" aria-hidden="true" />
-          {viewCount > 0 && lastViewedAt
-            ? `Dibuka ${viewCount}× · terakhir ${formatTimestamp(lastViewedAt)}`
-            : 'Belum dibuka pelanggan'}
-        </p>
-      </div>
+      {header}
       <div className="flex flex-wrap items-center gap-2">
         <Input
           readOnly

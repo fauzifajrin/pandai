@@ -66,6 +66,10 @@ function InvoiceDetailPage() {
     mutationFn: async () => ok(client.api.invoices[':id'].$delete({ param: { id } })),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      // The quote it was made from can be invoiced again.
+      if (invoice.quote) {
+        await queryClient.invalidateQueries({ queryKey: ['quotes', 'detail', invoice.quote.id] })
+      }
       await navigate({ to: '/invoice' })
     },
   })
@@ -291,7 +295,9 @@ function InvoiceDetailPage() {
             </dl>
           </Card>
 
-          {invoice.taxMode !== 'none' && invoice.status !== 'cancelled' ? (
+          {invoice.taxMode !== 'none' &&
+          // A cancelled invoice keeps the card while its faktur still needs cancelling.
+          (invoice.status !== 'cancelled' || invoice.taxInvoiceNumber || invoice.taxExportedAt) ? (
             <TaxInvoiceCard invoice={invoice} canEdit={canEdit} onSaved={update} />
           ) : null}
 
