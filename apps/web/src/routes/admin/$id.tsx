@@ -1,6 +1,6 @@
 import { formatRupiah } from '@fabrikasi/core/money'
 import { addDays } from '@fabrikasi/core/numbering'
-import { phaseLabel, plans } from '@fabrikasi/core/plans'
+import { isCreditedPeriod, phaseLabel, plans } from '@fabrikasi/core/plans'
 import { formatBytes } from '@fabrikasi/core/uploads'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
@@ -166,7 +166,8 @@ function InvoiceRow({
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{i.number}</span>
         <span className="block text-[13px] text-muted-foreground">
-          {plans[i.plan].name} · {formatDate(i.periodStart)} – {formatDate(i.periodEnd)}
+          {plans[i.plan].name} · {formatDate(i.periodStart)}
+          {isCreditedPeriod(i) ? ', dipotongkan ke upgrade' : ` – ${formatDate(i.periodEnd)}`}
         </span>
       </span>
       <span className="tabular-nums">{formatRupiah(i.total)}</span>
