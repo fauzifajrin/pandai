@@ -21,6 +21,7 @@ export { emptyItem } from '@/components/line-items'
 export function QuoteEditor({
   defaultValues,
   newCustomerName,
+  lockedCustomerName,
   taxRate,
   submitLabel,
   pending,
@@ -31,6 +32,8 @@ export function QuoteEditor({
   defaultValues: QuoteInput
   /** A customer named elsewhere (by the assistant) who isn't in the list yet. */
   newCustomerName?: string
+  /** Set on a revision: it keeps the customer of the quote it revises. */
+  lockedCustomerName?: string
   taxRate: string
   submitLabel: string
   pending: boolean
@@ -75,33 +78,44 @@ export function QuoteEditor({
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <div className="grid content-start gap-1.5">
             <Label htmlFor="customerId">Pelanggan</Label>
-            <Select
-              id="customerId"
-              aria-invalid={!!errors.customerId}
-              {...form.register('customerId', {
-                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
-                  // Fill Up. with the customer's PIC unless one was typed by hand.
-                  const attention = form.getValues('attention') ?? ''
-                  const typed =
-                    attention !== '' && !customers.some((c) => c.contactName === attention)
-                  const next = customers.find((c) => c.id === e.target.value)
-                  if (!typed) form.setValue('attention', next?.contactName ?? '')
-                },
-              })}
-            >
-              <option value="">Pilih customer…</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-            <FieldError>{errors.customerId?.message}</FieldError>
-            <QuickCustomer
-              empty={customers.length === 0}
-              suggestedName={newCustomerName}
-              onAdded={setJustAdded}
-            />
+            {lockedCustomerName !== undefined ? (
+              <>
+                <Input id="customerId" value={lockedCustomerName} readOnly className="bg-subtle" />
+                <p className="text-muted-foreground text-sm">
+                  Revisi tetap untuk customer yang sama.
+                </p>
+              </>
+            ) : (
+              <>
+                <Select
+                  id="customerId"
+                  aria-invalid={!!errors.customerId}
+                  {...form.register('customerId', {
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                      // Fill Up. with the customer's PIC unless one was typed by hand.
+                      const attention = form.getValues('attention') ?? ''
+                      const typed =
+                        attention !== '' && !customers.some((c) => c.contactName === attention)
+                      const next = customers.find((c) => c.id === e.target.value)
+                      if (!typed) form.setValue('attention', next?.contactName ?? '')
+                    },
+                  })}
+                >
+                  <option value="">Pilih customer…</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+                <FieldError>{errors.customerId?.message}</FieldError>
+                <QuickCustomer
+                  empty={customers.length === 0}
+                  suggestedName={newCustomerName}
+                  onAdded={setJustAdded}
+                />
+              </>
+            )}
           </div>
           <div className="grid content-start gap-1.5">
             <Label htmlFor="attention">Up. / kontak</Label>

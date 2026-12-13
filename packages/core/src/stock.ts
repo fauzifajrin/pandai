@@ -363,6 +363,17 @@ export async function deleteStockMovement(tx: Tx, id: string, movementId: string
       `Stok jadi minus (${fmt(after)} ${item.unit}). Hapus dulu pemakaian setelahnya.`,
     )
   }
+  // A project can't end up having brought back more than it took.
+  if (movement.projectId && (movement.kind === 'use' || movement.kind === 'return')) {
+    const net = await projectNet(tx, id, movement.projectId)
+    const netAfter = new D(net.qty).plus(movement.qty)
+    if (netAfter.isNegative()) {
+      throw new DomainError(
+        'invalid_state',
+        `Proyek ini jadi mengembalikan lebih banyak dari yang diambil (${fmt(netAfter)} ${item.unit}). Hapus dulu pengembaliannya.`,
+      )
+    }
+  }
   await tx.delete(stockMovements).where(eq(stockMovements.id, movementId))
 }
 
@@ -445,7 +456,16 @@ export async function assertReceiptStockRemovable(tx: Tx, receiptId: string) {
     .from(stockMovements)
     .innerJoin(stockItems, eq(stockItems.id, stockMovements.stockItemId))
     .where(eq(stockMovements.purchaseReceiptId, receiptId))
+  // Several PO lines can land on one stock item: what goes is their sum.
+  const byItem = new Map<string, (typeof rows)[number]>()
   for (const row of rows) {
+    const seen = byItem.get(row.stockItemId)
+    byItem.set(
+      row.stockItemId,
+      seen ? { ...seen, qty: new D(seen.qty).plus(row.qty).toFixed() } : row,
+    )
+  }
+  for (const row of byItem.values()) {
     const { balance } = await itemTotals(tx, row.stockItemId)
     if (new D(balance).minus(row.qty).isNegative()) {
       throw new DomainError(

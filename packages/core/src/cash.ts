@@ -45,6 +45,7 @@ const {
   invoicePayments,
   invoices,
   projects,
+  purchaseOrders,
   user,
   vendors,
 } = schema
@@ -584,11 +585,65 @@ async function lockTransaction(tx: Tx, id: string) {
   return row
 }
 
+/**
+ * A PO payment edited in Kas stays a payment of that PO: money out, on the PO's
+ * project and vendor, and never more than what is left to pay on the PO.
+ * Deleting it stays allowed: the PO works out what was paid from Kas.
+ */
+async function assertPurchasePaymentEdit(
+  tx: Tx,
+  current: typeof cashTransactions.$inferSelect,
+  data: CashTransactionData,
+) {
+  const purchaseOrderId = current.purchaseOrderId as string
+  const [po] = await tx
+    .select({
+      number: purchaseOrders.number,
+      total: purchaseOrders.total,
+      projectId: purchaseOrders.projectId,
+      vendorId: purchaseOrders.vendorId,
+    })
+    .from(purchaseOrders)
+    .where(eq(purchaseOrders.id, purchaseOrderId))
+    .for('update')
+  if (!po) return
+  if (data.direction !== 'out') {
+    throw new DomainError(
+      'invalid_input',
+      `Transaksi ini pembayaran ${po.number}, jadi tetap uang keluar. Hapus saja kalau salah catat.`,
+    )
+  }
+  if ((data.projectId ?? null) !== po.projectId || (data.vendorId ?? null) !== po.vendorId) {
+    throw new DomainError(
+      'invalid_input',
+      `Proyek dan vendor pembayaran ${po.number} mengikuti PO-nya dan tidak bisa diganti`,
+    )
+  }
+  const [others] = await tx
+    .select({ paid: sql<string>`coalesce(sum(${cashTransactions.amount}), 0)::text` })
+    .from(cashTransactions)
+    .where(
+      and(
+        eq(cashTransactions.purchaseOrderId, purchaseOrderId),
+        eq(cashTransactions.direction, 'out'),
+        ne(cashTransactions.id, current.id),
+      ),
+    )
+  const left = Decimal.max(new Decimal(po.total).minus(others?.paid ?? '0'), 0)
+  if (new Decimal(data.amount).gt(left)) {
+    throw new DomainError(
+      'invalid_input',
+      `Melebihi sisa tagihan ${po.number} (Rp ${left.toNumber().toLocaleString('id-ID')})`,
+    )
+  }
+}
+
 export async function updateCashTransaction(tx: Tx, id: string, data: CashTransactionData) {
   const current = await lockTransaction(tx, id)
   if (current.transferId) {
     throw new DomainError('invalid_state', 'Transfer tidak bisa diubah. Hapus lalu catat ulang.')
   }
+  if (current.purchaseOrderId) await assertPurchasePaymentEdit(tx, current, data)
   await usableAccount(tx, data.accountId, current.accountId)
   await usableCategory(tx, data.categoryId, data.direction, current.categoryId)
   await assertProject(tx, data.projectId)

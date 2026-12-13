@@ -192,6 +192,8 @@ export const assetMoves = pgTable(
     date: date('date', { mode: 'string' }).notNull(),
     projectId: uuid('project_id'),
     location: text('location'),
+    /** The asset's own location before this move, so undoing the move can put it back. */
+    previousLocation: text('previous_location'),
     notes: text('notes'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
