@@ -332,6 +332,7 @@ export async function moveAsset(tx: Tx, id: string, data: AssetMoveData, actor: 
     date: data.date,
     projectId: data.projectId,
     location,
+    previousLocation: asset.location,
     notes: data.notes,
     createdBy: actor.userId,
   })
@@ -358,13 +359,16 @@ export async function undoAssetMove(tx: Tx, id: string, moveId: string) {
     throw new DomainError('invalid_state', 'Hanya perpindahan terakhir yang bisa dibatalkan')
   }
   await tx.delete(assetMoves).where(eq(assetMoves.id, moveId))
+  const undone = history[0]
   const before = history[1]
+  // The location it had before the move; older moves didn't record it.
+  const location =
+    undone?.previousLocation ??
+    (before?.projectId ? asset.location : (before?.location ?? asset.location))
   await tx
     .update(assets)
     .set(
-      before?.projectId
-        ? { projectId: before.projectId }
-        : { projectId: null, location: before?.location ?? asset.location },
+      before?.projectId ? { projectId: before.projectId, location } : { projectId: null, location },
     )
     .where(eq(assets.id, id))
 }

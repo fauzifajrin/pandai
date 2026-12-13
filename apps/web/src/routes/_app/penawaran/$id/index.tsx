@@ -135,7 +135,7 @@ function QuoteDetailPage() {
       </Button>,
     )
   }
-  if (quote.status === 'accepted' && (quote.project || can('projects.edit'))) {
+  if (quote.status === 'accepted' && (quote.project || (can('projects.edit') && !quote.invoice))) {
     actions.push(
       quote.project ? (
         <Link

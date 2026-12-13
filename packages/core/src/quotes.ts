@@ -164,6 +164,13 @@ export async function updateQuote(tx: Tx, id: string, data: QuoteData) {
       'Hanya draft yang bisa diubah. Buat revisi untuk mengubah.',
     )
   }
+  // Every revision shares one customer link, so a revision can't go to another customer.
+  if (data.customerId !== quote.customerId && quote.revision > 0) {
+    throw new DomainError(
+      'invalid_input',
+      'Customer revisi penawaran tidak bisa diganti. Buat penawaran baru untuk customer lain.',
+    )
+  }
 
   const customerSnapshot = await loadCustomerSnapshot(tx, data.customerId)
   const { items, ...fields } = data

@@ -1,0 +1,1 @@
+ALTER TABLE "asset_moves" ADD COLUMN "previous_location" text;

@@ -425,11 +425,16 @@ export async function receivePurchase(
     .from(purchaseOrderItems)
     .where(eq(purchaseOrderItems.purchaseOrderId, id))
   const lines = data.items.filter((l) => new D(l.qty).gt(0))
+  // The same PO line listed twice counts once, with both quantities.
+  const arriving = new Map<string, Decimal>()
   for (const line of lines) {
-    const item = items.find((i) => i.id === line.itemId)
+    arriving.set(line.itemId, (arriving.get(line.itemId) ?? new D(0)).plus(line.qty))
+  }
+  for (const [itemId, qty] of arriving) {
+    const item = items.find((i) => i.id === itemId)
     if (!item) throw new DomainError('invalid_input', 'Barang tidak ada di PO ini')
     const left = new D(item.qty).minus(item.receivedQty)
-    if (new D(line.qty).gt(left)) {
+    if (qty.gt(left)) {
       throw new DomainError(
         'invalid_input',
         `${item.description}: sisa yang belum diterima ${left.toString()} ${item.unit}`,

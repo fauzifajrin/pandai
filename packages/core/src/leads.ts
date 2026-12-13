@@ -314,7 +314,11 @@ export async function linkLeadToQuote(
 ) {
   const lead = await lockLead(tx, id)
   if (lead.quoteBaseNumber && lead.quoteBaseNumber !== quote.baseNumber) {
-    throw new DomainError('invalid_state', 'Lead ini sudah punya penawaran lain')
+    // A cancelled quote doesn't hold the lead: a new quote takes its place.
+    const linked = (await latestQuotes(tx, [lead.quoteBaseNumber])).get(lead.quoteBaseNumber)
+    if (linked && linked.status !== 'cancelled') {
+      throw new DomainError('invalid_state', 'Lead ini sudah punya penawaran lain')
+    }
   }
   if (lead.stage === 'won' || lead.stage === 'lost') {
     throw new DomainError('invalid_state', 'Lead ini sudah ditutup')

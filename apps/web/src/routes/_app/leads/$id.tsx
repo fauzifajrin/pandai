@@ -125,19 +125,22 @@ function LeadDetailPage() {
       </Button>,
     )
   }
+  // A cancelled quote can be replaced by a new one.
+  const quoteCancelled = lead.quote?.status === 'cancelled'
   if (lead.quote) {
     actions.push(
       <Link
         key="quote"
         to="/penawaran/$id"
         params={{ id: lead.quote.id }}
-        className={buttonVariants({ variant: 'primary' })}
+        className={buttonVariants({ variant: quoteCancelled ? 'default' : 'primary' })}
       >
         Lihat penawaran
         <ArrowRight aria-hidden="true" />
       </Link>,
     )
-  } else if (!closed && can('quotes.edit') && canEdit) {
+  }
+  if ((!lead.quote || quoteCancelled) && !closed && can('quotes.edit') && canEdit) {
     actions.push(
       <Button
         key="new-quote"
