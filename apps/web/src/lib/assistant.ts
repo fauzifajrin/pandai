@@ -44,26 +44,83 @@ export function openAssistant(question?: string) {
   window.dispatchEvent(new CustomEvent('fabrikasi:assistant', { detail: { question } }))
 }
 
-// A quote draft travels from the chat to the quote form through the tab's session
-// storage, so it survives a reload of the form; the URL carries only its id.
-const draftKey = (id: string) => `fabrikasi:quote-draft:${id}`
+// A quote draft travels from the chat to the quote form through local storage, so
+// it survives a reload and also opens in a new tab; the URL carries only its id.
+// Drafts hold prices, so only the newest few are kept, for a day, and signing out
+// clears them.
+const draftPrefix = 'fabrikasi:quote-draft:'
+const draftKey = (id: string) => `${draftPrefix}${id}`
 /** Ids of drafts in the URL: the tool call's id. */
 export const draftIdPattern = /^[\w-]{1,100}$/
+export const draftMaxAgeMs = 24 * 60 * 60 * 1000
+export const draftMaxCount = 10
 
-export function keepQuoteDraft(id: string, draft: QuoteDraft) {
+type StoredDraft = { savedAt: number; draft: QuoteDraft }
+
+function parseStored(raw: string | null): StoredDraft | null {
+  if (!raw) return null
   try {
-    sessionStorage.setItem(draftKey(id), JSON.stringify(draft))
+    const value = JSON.parse(raw) as Partial<StoredDraft>
+    return typeof value.savedAt === 'number' && value.draft ? (value as StoredDraft) : null
   } catch {
-    // Storage full or blocked: the form opens empty.
+    return null
   }
 }
 
-export function readQuoteDraft(id: string): QuoteDraft | null {
+/** Drops drafts older than a day and all but the newest `draftMaxCount`. */
+export function pruneQuoteDrafts(storage: Storage = localStorage, now = Date.now()) {
+  const kept: { key: string; savedAt: number }[] = []
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i)
+    if (!key?.startsWith(draftPrefix)) continue
+    const stored = parseStored(storage.getItem(key))
+    if (stored && now - stored.savedAt <= draftMaxAgeMs) kept.push({ key, savedAt: stored.savedAt })
+    else kept.push({ key, savedAt: -1 })
+  }
+  kept.sort((a, b) => b.savedAt - a.savedAt)
+  kept.forEach(({ key, savedAt }, rank) => {
+    if (savedAt < 0 || rank >= draftMaxCount) storage.removeItem(key)
+  })
+}
+
+export function keepQuoteDraft(
+  id: string,
+  draft: QuoteDraft,
+  storage: Storage = localStorage,
+  now = Date.now(),
+) {
   try {
-    const raw = sessionStorage.getItem(draftKey(id))
-    return raw ? (JSON.parse(raw) as QuoteDraft) : null
+    storage.setItem(draftKey(id), JSON.stringify({ savedAt: now, draft } satisfies StoredDraft))
+    pruneQuoteDrafts(storage, now)
+  } catch {
+    // Storage full or blocked: the form opens empty and says the draft wasn't found.
+  }
+}
+
+export function readQuoteDraft(
+  id: string,
+  storage: Storage = localStorage,
+  now = Date.now(),
+): QuoteDraft | null {
+  try {
+    const stored = parseStored(storage.getItem(draftKey(id)))
+    return stored && now - stored.savedAt <= draftMaxAgeMs ? stored.draft : null
   } catch {
     return null
+  }
+}
+
+/** Removes every kept draft, e.g. when signing out on a shared computer. */
+export function clearQuoteDrafts(storage: Storage = localStorage) {
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i)
+      if (key?.startsWith(draftPrefix)) keys.push(key)
+    }
+    for (const key of keys) storage.removeItem(key)
+  } catch {
+    // Storage blocked: nothing was kept.
   }
 }
 

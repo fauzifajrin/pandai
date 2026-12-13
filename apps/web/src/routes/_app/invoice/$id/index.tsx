@@ -66,6 +66,10 @@ function InvoiceDetailPage() {
     mutationFn: async () => ok(client.api.invoices[':id'].$delete({ param: { id } })),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      // The quote it was made from can be invoiced again.
+      if (invoice.quote) {
+        await queryClient.invalidateQueries({ queryKey: ['quotes', 'detail', invoice.quote.id] })
+      }
       await navigate({ to: '/invoice' })
     },
   })

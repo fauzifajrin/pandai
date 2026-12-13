@@ -88,6 +88,16 @@ function NewQuotePage() {
           </span>
         </p>
       ) : null}
+      {draftId && !draft ? (
+        <p
+          role="status"
+          className="mb-5 rounded-lg border border-warn/20 bg-warn-bg px-4 py-3 text-sm text-warn"
+        >
+          Draft dari Asisten tidak ditemukan lagi (draft disimpan sehari di browser ini). Isi form
+          di bawah, atau buka lagi lewat tombol{' '}
+          <strong className="font-semibold">Buka di form</strong> di chat Asisten.
+        </p>
+      ) : null}
       {sample ? (
         <p className="mb-5 rounded-lg border border-info/20 bg-info-bg px-4 py-3 text-sm text-info">
           Ini contoh isian dengan harga pasaran. Pilih pelanggan, sesuaikan uraian dan harga, lalu

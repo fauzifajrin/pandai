@@ -84,6 +84,7 @@ export async function getQuote(tx: Tx, id: string) {
       id: quotes.id,
       revision: quotes.revision,
       status: quotes.status,
+      validUntil: quotes.validUntil,
       createdAt: quotes.createdAt,
     })
     .from(quotes)

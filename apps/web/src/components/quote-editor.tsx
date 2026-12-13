@@ -299,6 +299,14 @@ function QuickCustomer({
       </div>
     )
   }
+  const canSubmit = name.trim() !== '' && !add.isPending
+  // These fields sit inside the quote's form: Enter (or a phone's Go key) adds the
+  // customer instead of submitting, and so saving, the whole quote.
+  const onEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+    e.preventDefault()
+    if (canSubmit) add.mutate()
+  }
   return (
     <div className="grid gap-2 rounded-lg border border-divider bg-subtle/60 p-3">
       {suggestedName ? (
@@ -314,6 +322,7 @@ function QuickCustomer({
         autoFocus={!suggestedName}
         value={name}
         onChange={(e) => setName(e.target.value)}
+        onKeyDown={onEnter}
       />
       <Input
         aria-label="Telepon / WhatsApp pelanggan baru"
@@ -321,18 +330,14 @@ function QuickCustomer({
         inputMode="tel"
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
+        onKeyDown={onEnter}
       />
       {add.error ? <p className="text-[13px] text-err">{add.error.message}</p> : null}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
           Batal
         </Button>
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={name.trim() === '' || add.isPending}
-          onClick={() => add.mutate()}
-        >
+        <Button size="sm" variant="primary" disabled={!canSubmit} onClick={() => add.mutate()}>
           {add.isPending ? 'Menyimpan…' : 'Tambah'}
         </Button>
       </div>
