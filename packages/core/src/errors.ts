@@ -6,6 +6,8 @@ export type DomainErrorCode =
   | 'forbidden'
   /** The subscription plan's limit is reached; upgrading lifts it. */
   | 'plan_limit'
+  /** Too many of something in a short time; it can be tried again later. */
+  | 'rate_limited'
 
 export class DomainError extends Error {
   constructor(

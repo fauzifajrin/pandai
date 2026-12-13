@@ -1,6 +1,6 @@
 import { addDays, todayIn } from '@fabrikasi/core'
-import { createDb, schema } from '@fabrikasi/db'
-import { and, eq } from 'drizzle-orm'
+import { createDb, schema, withTenant } from '@fabrikasi/db'
+import { and, asc, eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { type EmailMessage, senderAddress, setEmailSender } from '../src/email'
 import { addMember, call, cleanup, json, signUpWithTenantInfo } from './helpers'
@@ -171,6 +171,109 @@ describe('emailing a quote', () => {
     expect(res.status).toBe(502)
     const after = await json<Quote>(call(`/api/quotes/${sent.id}`, { cookie: owner }))
     expect(after.link?.lastEmailedTo).toBe(before.link?.lastEmailedTo)
+    // Nor counted against the sending limits.
+    expect(await sends()).toEqual([2, 1])
+  })
+})
+
+/** Addresses per counted send of the tenant, oldest first. */
+async function sends() {
+  const rows = await adminDb
+    .select({ recipients: schema.emailSends.recipients })
+    .from(schema.emailSends)
+    .where(eq(schema.emailSends.tenantId, tenantId))
+    .orderBy(asc(schema.emailSends.createdAt))
+  return rows.map((r) => r.recipients)
+}
+
+describe('sending limits', () => {
+  it('stops one member after 10 emails in 10 minutes, and says when to try again', async () => {
+    setEmailSender(async (m) => {
+      outbox.push(m)
+    })
+    // Two went out above; eight more fit.
+    for (let i = 0; i < 8; i++) {
+      await json(send(sent.id, owner, { ...message, cc: [] }))
+    }
+    const res = await send(sent.id, owner, { ...message, cc: [] })
+    expect(res.status).toBe(429)
+    const body = (await res.json()) as { error: string; message: string }
+    expect(body.error).toBe('rate_limited')
+    expect(body.message).toContain('10 email dalam 10 menit')
+    expect(body.message).toMatch(/Coba kirim lagi (besok )?pukul \d{2}\.\d{2}/)
+    expect(outbox).toHaveLength(8)
+  })
+
+  it('caps the addresses a business sends per hour and per day', async () => {
+    setEmailSender(async (m) => {
+      outbox.push(m)
+    })
+    const editor = await addMember(owner, 'email-estimator', 'estimator')
+    // Earlier sends this hour (11 addresses so far) plus these make 29.
+    await withTenant(adminDb, tenantId, (tx) =>
+      tx.insert(schema.emailSends).values({ userId: null, recipients: 18 }),
+    )
+    const hourly = await send(sent.id, editor)
+    expect(hourly.status).toBe(429)
+    expect(((await hourly.json()) as { message: string }).message).toContain(
+      '30 alamat email per jam',
+    )
+    await json(send(sent.id, editor, { ...message, cc: [] }))
+
+    // Sends from earlier today fill the day.
+    await withTenant(adminDb, tenantId, (tx) =>
+      tx.insert(schema.emailSends).values({
+        userId: null,
+        recipients: 170,
+        createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+      }),
+    )
+    const daily = await send(sent.id, editor, { ...message, cc: [] })
+    expect(daily.status).toBe(429)
+    expect(((await daily.json()) as { message: string }).message).toContain(
+      '200 alamat email per 24 jam',
+    )
+  })
+
+  it('counts emails sent at the same moment one at a time', async () => {
+    setEmailSender(async (m) => {
+      outbox.push(m)
+    })
+    const other = await signUpWithTenantInfo('email-burst')
+    const customer = await json<{ id: string }>(
+      call('/api/customers', { method: 'POST', cookie: other.cookie, body: { name: 'PT B' } }),
+      201,
+    )
+    const today = todayIn()
+    const draft = await json<Quote>(
+      call('/api/quotes', {
+        method: 'POST',
+        cookie: other.cookie,
+        body: {
+          customerId: customer.id,
+          subject: 'Pagar',
+          issueDate: today,
+          validUntil: addDays(today, 14),
+          taxMode: 'none',
+          items: [{ description: 'Pagar', qty: '1', unit: 'ls', unitPrice: '1.000.000' }],
+        },
+      }),
+      201,
+    )
+    await json(
+      call(`/api/quotes/${draft.id}/transition`, {
+        method: 'POST',
+        cookie: other.cookie,
+        body: { action: 'send' },
+      }),
+    )
+    const statuses = await Promise.all(
+      Array.from({ length: 13 }, () =>
+        send(draft.id, other.cookie, { ...message, cc: [] }).then((r) => r.status),
+      ),
+    )
+    expect(statuses.filter((s) => s === 200)).toHaveLength(10)
+    expect(statuses.filter((s) => s === 429)).toHaveLength(3)
   })
 })
 
