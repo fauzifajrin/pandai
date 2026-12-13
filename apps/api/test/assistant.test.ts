@@ -60,7 +60,6 @@ function script(...responses: ReturnType<typeof say>[]) {
 }
 
 let owner = ''
-let ownerId = ''
 let tenantId = ''
 let field = ''
 let other = ''
@@ -71,7 +70,6 @@ beforeAll(async () => {
   useTestModel(() => model)
   const info = await signUpWithTenantInfo('ai-owner')
   owner = info.cookie
-  ownerId = info.userId
   tenantId = info.orgId
   field = await addMember(owner, 'ai-field', 'field')
   other = (await signUpWithTenantInfo('ai-other')).cookie
@@ -473,6 +471,15 @@ describe('chats', () => {
     )
     expect(rated.messages[1]?.feedback).toBe('down')
 
+    // Nor to the owner through the data export.
+    const exported = await json<{ tables: { table: string }[] }>(
+      call('/api/billing/export', { cookie: owner }),
+    )
+    const tables = exported.tables.map((t) => t.table)
+    expect(tables).toContain('customers')
+    expect(tables).not.toContain('assistant_conversations')
+    expect(tables).not.toContain('assistant_messages')
+
     await json(call(`/api/assistant/conversations/${chat.id}`, { method: 'DELETE', cookie: owner }))
     expect((await call(`/api/assistant/conversations/${chat.id}`, { cookie: owner })).status).toBe(
       404,
@@ -481,12 +488,23 @@ describe('chats', () => {
 })
 
 describe('limits', () => {
+  it('holds the hourly limit when many questions arrive at once', async () => {
+    const burst = await addMember(owner, 'ai-burst', 'viewer')
+    model = new MockLanguageModelV4({ doStream: async () => say('-') })
+    const answers = await Promise.all(
+      Array.from({ length: 36 }, (_, i) => ask(burst, `cepat ${i}`)),
+    )
+    const statuses = answers.map((a) => a.status)
+    expect(statuses.filter((s) => s === 200)).toHaveLength(30)
+    expect(statuses.filter((s) => s === 409)).toHaveLength(6)
+  })
+
   it('stops a member after the hourly limit, and the tenant at the monthly quota', async () => {
     const fieldUser = await admin
-      .select({ id: schema.member.userId })
+      .select({ id: schema.member.userId, role: schema.member.role })
       .from(schema.member)
       .where(eq(schema.member.organizationId, tenantId))
-    const fieldId = fieldUser.find((m) => m.id !== ownerId)?.id ?? ''
+    const fieldId = fieldUser.find((m) => m.role === 'field')?.id ?? ''
     await withTenant(admin, tenantId, (tx) =>
       tx.insert(schema.aiUsage).values(
         Array.from({ length: 30 }, () => ({

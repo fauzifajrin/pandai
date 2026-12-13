@@ -1,6 +1,6 @@
 import { addDays, todayIn } from '@fabrikasi/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { call, cleanup, json, pdf, signUpWithTenant } from './helpers'
+import { addMember, call, cleanup, json, pdf, signUpWithTenant } from './helpers'
 
 type Quote = {
   id: string
@@ -51,6 +51,19 @@ beforeAll(async () => {
 afterAll(cleanup)
 
 describe('public quote link API', () => {
+  it('hands the link only to members who may change quotes', async () => {
+    // Whoever holds the token can accept or reject as the customer.
+    const viewer = await addMember(owner, 'link-viewer', 'viewer')
+    const finance = await addMember(owner, 'link-finance', 'finance')
+    for (const cookie of [viewer, finance]) {
+      const seen = await json<Quote>(call(`/api/quotes/${quote.id}`, { cookie }))
+      expect(seen.link).toMatchObject({ token: null, viewCount: expect.any(Number) })
+      expect(JSON.stringify(seen)).not.toContain(quote.link?.token ?? '-')
+    }
+    const edited = await json<Quote>(call(`/api/quotes/${quote.id}`, { cookie: owner }))
+    expect(edited.link?.token).toBe(quote.link?.token)
+  })
+
   it('gives a sent quote a link that works without signing in', async () => {
     expect(quote.link?.token).toBeTruthy()
     const view = await json<{ state: string; quote: { number: string } }>(

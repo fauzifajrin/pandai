@@ -1,3 +1,4 @@
+import { isAppPath } from '@fabrikasi/core/assistant'
 import { useRouter } from '@tanstack/react-router'
 import { Fragment, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
@@ -103,9 +104,6 @@ function parse(text: string): Block[] {
 
 const inline = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g
 
-/** A path inside this app: "/invoice/…", never "//other.site" or "https://…". */
-const appPath = (href: string) => href.startsWith('/') && !href.startsWith('//')
-
 function Inline({ text }: { text: string }) {
   const router = useRouter()
   const out: ReactNode[] = []
@@ -115,7 +113,7 @@ function Inline({ text }: { text: string }) {
     const [whole, bold, label, href] = m
     if (bold !== undefined) {
       out.push(<strong key={m.index}>{bold}</strong>)
-    } else if (label !== undefined && href !== undefined && appPath(href)) {
+    } else if (label !== undefined && href !== undefined && isAppPath(href)) {
       out.push(
         <a
           key={m.index}
