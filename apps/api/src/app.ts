@@ -7,6 +7,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth'
 import { env, googleEnabled } from './env'
 import { authRequest } from './request-context'
+import { account } from './routes/account'
 import { accounting } from './routes/accounting'
 import { assets } from './routes/assets'
 import { assistant } from './routes/assistant'
@@ -52,6 +53,7 @@ const routes = app
   // Which sign-in methods the login page offers.
   .get('/api/auth-options', (c) => c.json({ google: googleEnabled }))
   .route('/api/me', me)
+  .route('/api/account', account)
   .route('/api/dashboard', dashboard)
   .route('/api/customers', customers)
   .route('/api/vendors', vendors)
@@ -98,6 +100,7 @@ const domainStatus = {
   invalid_input: 422,
   forbidden: 403,
   plan_limit: 402,
+  rate_limited: 429,
 } as const satisfies Record<DomainErrorCode, number>
 
 app.onError((err, c) => {

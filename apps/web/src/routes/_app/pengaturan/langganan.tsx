@@ -7,6 +7,7 @@ import {
   type BillingCycle,
   cycleLabel,
   daysBetween,
+  isCreditedPeriod,
   normalizeAddons,
   type PlanKey,
   periodPrice,
@@ -181,7 +182,11 @@ const periodText = (i: {
 }) =>
   `Paket ${plans[i.plan].name} ${cycleLabel[i.cycle].toLowerCase()}${normalizeAddons(i.addons)
     .map((k) => ` + ${addons[k].name}`)
-    .join('')} · ${formatDate(i.periodStart)} – ${formatDate(i.periodEnd)}`
+    .join('')} · ${
+    isCreditedPeriod(i)
+      ? `${formatDate(i.periodStart)}, dipotongkan ke upgrade`
+      : `${formatDate(i.periodStart)} – ${formatDate(i.periodEnd)}`
+  }`
 
 function OpenInvoice({
   invoice,
@@ -218,7 +223,10 @@ function OpenInvoice({
             value={formatRupiah(invoice.subtotal)}
           />
           {credit > 0 ? (
-            <Row label="Potongan sisa paket lama" value={`− ${formatRupiah(invoice.credit)}`} />
+            <Row
+              label="Potongan sisa langganan yang sudah dibayar"
+              value={`− ${formatRupiah(invoice.credit)}`}
+            />
           ) : null}
           <Row label={`PPN ${SUBSCRIPTION_PPN_PERCENT}%`} value={formatRupiah(invoice.ppn)} />
           <Row label="Total" value={formatRupiah(invoice.total)} strong />

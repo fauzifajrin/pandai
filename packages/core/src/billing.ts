@@ -1,6 +1,6 @@
 // The tenant's subscription: state, usage against the plan's limits, choosing
 // a plan, paying an invoice, and the data export a lapsed tenant keeps.
-import { schema, type Tx } from '@fabrikasi/db'
+import { type Db, schema, type Tx } from '@fabrikasi/db'
 import {
   and,
   asc,
@@ -24,6 +24,7 @@ import {
   type BillingCycle,
   checkoutTerms,
   featurePlans,
+  GRACE_DAYS,
   normalizeAddons,
   type PlanFeature,
   type PlanKey,
@@ -35,21 +36,74 @@ import {
 } from './plans'
 import { formatBytes } from './uploads'
 
-const { subscriptions, subscriptionInvoices, member, invitation, projects, files, user } = schema
+const {
+  subscriptions,
+  subscriptionInvoices,
+  member,
+  invitation,
+  projects,
+  files,
+  user,
+  trialClaims,
+  platformAdmins,
+} = schema
 
 type SubscriptionInvoiceRow = typeof subscriptionInvoices.$inferSelect
 
 const activeProjectStatuses = ['preparation', 'fabrication', 'delivery'] as const
 
 /**
- * A new tenant starts a Pro trial today. Does nothing when it already has a
+ * A new tenant starts a Pro trial today. Without `trial` it must pay before it
+ * can work: its trial ended before the grace period, so it starts read-only and
+ * can still choose a plan and pay. Does nothing when it already has a
  * subscription. `tx` must be scoped to `tenantId`.
  */
-export async function ensureSubscription(tx: Tx, tenantId: string, today = todayIn()) {
-  await tx
-    .insert(subscriptions)
-    .values({ tenantId, trialEndsOn: addDays(today, TRIAL_DAYS) })
-    .onConflictDoNothing()
+export async function ensureSubscription(
+  tx: Tx,
+  tenantId: string,
+  today = todayIn(),
+  { trial = true }: { trial?: boolean } = {},
+) {
+  const trialEndsOn = trial ? addDays(today, TRIAL_DAYS) : addDays(today, -(GRACE_DAYS + 1))
+  await tx.insert(subscriptions).values({ tenantId, trialEndsOn }).onConflictDoNothing()
+}
+
+/**
+ * The subscription of a business a user just created. Each account gets one free
+ * trial, on its first business, and keeps that claim when the business is deleted;
+ * platform admins are exempt. Returns whether this business got the trial.
+ */
+export async function startSubscription(
+  tx: Tx,
+  tenantId: string,
+  { userId, exempt = false }: { userId: string; exempt?: boolean },
+  today = todayIn(),
+) {
+  let trial = true
+  if (!exempt) {
+    const claimed = await tx
+      .insert(trialClaims)
+      .values({ userId, organizationId: tenantId })
+      .onConflictDoNothing()
+      .returning({ userId: trialClaims.userId })
+    trial = claimed.length > 0
+  }
+  await ensureSubscription(tx, tenantId, today, { trial })
+  return trial
+}
+
+/** Whether the next business this user creates gets the free trial. */
+export async function trialAvailable(db: Db | Tx, userId: string) {
+  const [admin] = await db
+    .select({ id: platformAdmins.userId })
+    .from(platformAdmins)
+    .where(eq(platformAdmins.userId, userId))
+  if (admin) return true
+  const [claim] = await db
+    .select({ id: trialClaims.userId })
+    .from(trialClaims)
+    .where(eq(trialClaims.userId, userId))
+  return !claim
 }
 
 /** The tenant id of the current tenant transaction. */
@@ -66,7 +120,10 @@ async function tenantOf(tx: Tx) {
  * requests at once can't both pass a check-then-insert limit. Take it right before
  * the check, and only in a transaction that does nothing slow after it.
  */
-export async function lockTenantLimit(tx: Tx, limit: 'storage' | 'active_projects' | 'assistant') {
+export async function lockTenantLimit(
+  tx: Tx,
+  limit: 'storage' | 'active_projects' | 'assistant' | 'email',
+) {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${limit} || ':' || current_setting('app.tenant_id', true), 0))`,
   )
@@ -321,7 +378,13 @@ export async function chooseSubscriptionPlan(
     .update(subscriptions)
     .set({ plan: terms.plan, cycle: terms.cycle, addons: terms.addons, cancelAtPeriodEnd: false })
     .where(eq(subscriptions.tenantId, tenantId))
-  return { invoice: await insertInvoice(tx, terms), voided }
+  const invoice = await insertInvoice(tx, terms)
+  if (terms.total === 0) {
+    // The old plan's credit pays for all of it: nothing to send to the gateway.
+    await markSubscriptionInvoicePaid(tx, tenantId, invoice.id, { paidVia: 'kredit' }, today)
+    return { invoice: await getSubscriptionInvoice(tx, invoice.id), voided }
+  }
+  return { invoice, voided }
 }
 
 /**
@@ -423,6 +486,30 @@ export async function markSubscriptionInvoicePaid(
           sql`${subscriptionInvoices.periodEnd} >= ${start}`,
         ),
       )
+    // Periods paid ahead were credited into this upgrade (their full price), so they no
+    // longer cover any day: kept as paid, with the end before the start. One paid after
+    // this invoice was made wasn't in its credit, so it follows on after the upgrade.
+    const ahead = await tx
+      .select()
+      .from(subscriptionInvoices)
+      .where(
+        and(
+          eq(subscriptionInvoices.status, 'paid'),
+          sql`${subscriptionInvoices.id} <> ${id}`,
+          sql`${subscriptionInvoices.periodStart} >= ${start}`,
+          sql`${subscriptionInvoices.periodEnd} >= ${subscriptionInvoices.periodStart}`,
+        ),
+      )
+      .orderBy(asc(subscriptionInvoices.periodStart))
+    let next = addDays(end, 1)
+    for (const period of ahead) {
+      const credited = period.paidAt !== null && period.paidAt <= invoice.createdAt
+      const moved = credited
+        ? { periodEnd: addDays(period.periodStart, -1) }
+        : { periodStart: next, periodEnd: periodEnd(next, period.cycle) }
+      if (!credited) next = addDays(moved.periodEnd, 1)
+      await tx.update(subscriptionInvoices).set(moved).where(eq(subscriptionInvoices.id, period.id))
+    }
   }
   const [paid] = await tx
     .update(subscriptionInvoices)
@@ -451,6 +538,7 @@ const notExported = new Set([
   'quote_links',
   'assistant_conversations',
   'assistant_messages',
+  'email_sends',
 ])
 
 /**

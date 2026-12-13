@@ -1,4 +1,5 @@
 import { addDays, todayIn } from '@fabrikasi/core'
+import { type AddonKey, subscriptionState } from '@fabrikasi/core/plans'
 import { createDb, schema } from '@fabrikasi/db'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -397,5 +398,115 @@ describe('billing job', () => {
     expect(after.items[0]?.kind).toBe('billing_read_only')
     await json(call('/api/billing/resume', { method: 'POST', cookie: owner.cookie }))
     expect((await overview()).subscription.cancelAtPeriodEnd).toBe(false)
+  })
+})
+
+describe('upgrading with a renewal already paid ahead', () => {
+  it('credits the prepaid period and stays on the new plan through it', async () => {
+    setPaymentGateway(fakeGateway)
+    await admin
+      .delete(schema.subscriptionInvoices)
+      .where(eq(schema.subscriptionInvoices.tenantId, owner.orgId))
+    await setSubscription({
+      trialEndsOn: addDays(today, -60),
+      plan: 'starter',
+      cycle: 'monthly',
+      cancelAtPeriodEnd: false,
+      suspendedAt: null,
+    })
+    // Starter for a 31-day period with 5 days left, and the next one paid ahead.
+    const current = { start: addDays(today, -26), end: addDays(today, 4) }
+    const ahead = { start: addDays(today, 5), end: addDays(today, 35) }
+    const row = (p: { start: string; end: string }, subtotal: string) => ({
+      tenantId: owner.orgId,
+      plan: 'starter' as const,
+      cycle: 'monthly' as const,
+      addons: [],
+      periodStart: p.start,
+      periodEnd: p.end,
+      subtotal,
+      ppn: '0',
+      total: subtotal,
+      dueDate: p.start,
+      status: 'paid' as const,
+      paidAt: new Date(Date.now() - 86_400_000),
+      paidVia: 'manual',
+    })
+    await admin
+      .insert(schema.subscriptionInvoices)
+      .values([row(current, '310000'), row(ahead, '299000')])
+    await setSubscription({ paidThrough: ahead.end })
+
+    const up = await json<Invoice>(
+      call('/api/billing/checkout', {
+        method: 'POST',
+        cookie: owner.cookie,
+        body: { plan: 'bisnis', cycle: 'monthly' },
+      }),
+      201,
+    )
+    // 5 of 31 days (Rp 50.000) plus the whole period paid ahead (Rp 299.000).
+    expect(up).toMatchObject({ periodStart: today, credit: '349000.00' })
+    expect(Number(up.total)).toBe(Math.round((1_490_000 - 349_000) * 1.11))
+    await pay(up.id)
+
+    const o = await overview()
+    expect(o.state).toMatchObject({ phase: 'active', plan: 'bisnis', accessEnd: up.periodEnd })
+    const starter = o.invoices.filter((i) => i.plan === 'starter')
+    expect(starter.map((i) => [i.periodStart, i.periodEnd])).toEqual(
+      expect.arrayContaining([
+        [current.start, addDays(today, -1)],
+        // Credited: kept as paid, covering no day any more.
+        [ahead.start, addDays(ahead.start, -1)],
+      ]),
+    )
+    // Still Bisnis on the days the prepaid Starter period would have covered.
+    const stored = await admin
+      .select()
+      .from(schema.subscriptionInvoices)
+      .where(eq(schema.subscriptionInvoices.tenantId, owner.orgId))
+    const facts = {
+      trialEndsOn: addDays(today, -60),
+      suspended: false,
+      paid: stored
+        .filter((i) => i.status === 'paid')
+        .map((i) => ({ ...i, addons: [] as AddonKey[] })),
+    }
+    for (const day of [ahead.start, addDays(ahead.start, 15), up.periodEnd]) {
+      expect(subscriptionState(facts, day).plan).toBe('bisnis')
+    }
+  })
+
+  it('pays an upgrade fully covered by credit right away, with the rest as extra days', async () => {
+    await admin
+      .delete(schema.subscriptionInvoices)
+      .where(eq(schema.subscriptionInvoices.tenantId, owner.orgId))
+    const end = addDays(today, 365)
+    await admin.insert(schema.subscriptionInvoices).values({
+      tenantId: owner.orgId,
+      plan: 'starter',
+      cycle: 'yearly',
+      addons: [],
+      periodStart: today,
+      periodEnd: end,
+      subtotal: '2990000',
+      ppn: '0',
+      total: '2990000',
+      dueDate: today,
+      status: 'paid',
+      paidAt: new Date(Date.now() - 1000),
+      paidVia: 'manual',
+    })
+    const up = await json<Invoice>(
+      call('/api/billing/checkout', {
+        method: 'POST',
+        cookie: owner.cookie,
+        body: { plan: 'bisnis', cycle: 'monthly' },
+      }),
+      201,
+    )
+    expect(up).toMatchObject({ status: 'paid', paidVia: 'kredit', total: '0.00' })
+    expect(up.periodEnd > addDays(today, 40)).toBe(true)
+    expect((await overview()).state).toMatchObject({ plan: 'bisnis', accessEnd: up.periodEnd })
   })
 })

@@ -2,9 +2,10 @@ import {
   type AuditEntry,
   assertCanAddUser,
   DomainError,
-  ensureSubscription,
+  isPlatformAdmin,
   loadSubscription,
   recordAudit,
+  startSubscription,
 } from '@fabrikasi/core'
 import { ac, authRoles } from '@fabrikasi/core/auth-access'
 import { schema, type Tx, withTenant } from '@fabrikasi/db'
@@ -52,9 +53,12 @@ export const auth = betterAuth({
       cancelPendingInvitationsOnReInvite: true,
       // Team changes go through Better Auth, outside the audit trigger's reach.
       organizationHooks: {
-        // Every new tenant starts a 14-day Pro trial.
-        afterCreateOrganization: async ({ organization }) => {
-          await withTenant(db, organization.id, (tx) => ensureSubscription(tx, organization.id))
+        // An account's first business starts a 14-day Pro trial; later ones must subscribe.
+        afterCreateOrganization: async ({ organization, user }) => {
+          const exempt = await isPlatformAdmin(db, user.id)
+          await withTenant(db, organization.id, (tx) =>
+            startSubscription(tx, organization.id, { userId: user.id, exempt }),
+          )
         },
         // The plan's user limit counts members and open invitations (PRD: checked on the server).
         beforeCreateInvitation: async ({ organization }) =>

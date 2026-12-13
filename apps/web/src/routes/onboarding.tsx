@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useState } from 'react'
 import { Logo } from '@/components/logo'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { client, ok } from '@/lib/api'
 import { authClient, authErrorMessage } from '@/lib/auth'
 
 export const Route = createFileRoute('/onboarding')({
@@ -32,6 +33,12 @@ function OnboardingPage() {
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  // Each account gets one free trial, on its first business.
+  const { data: trial } = useQuery({
+    queryKey: ['account', 'trial'],
+    queryFn: async () => (await ok(client.api.account.trial.$get())).json(),
+  })
+  const noTrial = trial?.trialAvailable === false
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -44,7 +51,8 @@ function OnboardingPage() {
     if (error) return setError(authErrorMessage(error))
     // The new business becomes the active tenant; drop data cached from another one.
     queryClient.clear()
-    await navigate({ to: '/mulai' })
+    // Without a trial the business can't be used until a plan is paid.
+    await navigate({ to: noTrial ? '/pengaturan/langganan' : '/mulai' })
   }
 
   return (
@@ -63,6 +71,13 @@ function OnboardingPage() {
               <Label htmlFor="name">Nama usaha</Label>
               <Input id="name" name="name" placeholder="CV Logam Prima" autoFocus required />
             </div>
+            {noTrial ? (
+              <p role="note" className="rounded-md bg-warn-bg px-3 py-2 text-[13px] text-warn">
+                Akun ini sudah pernah memakai masa coba gratis, jadi usaha baru ini tidak mendapat
+                masa coba. Setelah dibuat, pilih paket dan bayar di Pengaturan → Langganan supaya
+                usaha ini bisa dipakai.
+              </p>
+            ) : null}
             {error ? (
               <p role="alert" className="text-[13px] text-err">
                 {error}
