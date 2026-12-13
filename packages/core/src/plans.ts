@@ -180,6 +180,8 @@ export interface SubscriptionState {
   plan: PlanKey
   /** The paid period covering today. */
   current: PaidPeriod | null
+  /** Paid periods that haven't started yet (a renewal paid ahead), oldest first. */
+  prepaid: PaidPeriod[]
   /** Last day with full access: the end of the trial or of the last paid period. */
   accessEnd: string
   /** Last day of the grace period; read-only starts the day after. */
@@ -192,13 +194,24 @@ export interface SubscriptionState {
   addons: AddonKey[]
 }
 
+/**
+ * A period moved into an upgrade as credit is kept with its end before its start: it
+ * was paid, but covers no day any more.
+ */
+export const isCreditedPeriod = (p: { periodStart: string; periodEnd: string }) =>
+  p.periodEnd < p.periodStart
+
 export function subscriptionState(facts: SubscriptionFacts, today: string): SubscriptionState {
-  const lastPaid = [...facts.paid].sort((a, b) => b.periodEnd.localeCompare(a.periodEnd))[0] ?? null
+  const live = facts.paid.filter((p) => !isCreditedPeriod(p))
+  const lastPaid = [...live].sort((a, b) => b.periodEnd.localeCompare(a.periodEnd))[0] ?? null
   // An upgrade starts today on top of the period it replaced: the newest start wins.
   const current =
-    [...facts.paid]
+    [...live]
       .filter((p) => p.periodStart <= today && today <= p.periodEnd)
       .sort((a, b) => b.periodStart.localeCompare(a.periodStart))[0] ?? null
+  const prepaid = live
+    .filter((p) => p.periodStart > today)
+    .sort((a, b) => a.periodStart.localeCompare(b.periodStart))
   const accessEnd =
     lastPaid && lastPaid.periodEnd > facts.trialEndsOn ? lastPaid.periodEnd : facts.trialEndsOn
   const graceEnd = addDays(accessEnd, GRACE_DAYS)
@@ -225,6 +238,7 @@ export function subscriptionState(facts: SubscriptionFacts, today: string): Subs
     phase,
     plan,
     current,
+    prepaid,
     accessEnd,
     graceEnd,
     deleteOn,
@@ -242,8 +256,13 @@ export interface CheckoutTerms {
   /** Pay by this day. */
   dueDate: string
   subtotal: number
-  /** Unused days of the current period, taken off an upgrade. */
+  /**
+   * What is left of the old plan, taken off an upgrade: the unused days of the current
+   * period and every period already paid ahead. At most the price; see `extraDays`.
+   */
   credit: number
+  /** Days added to the new period for credit beyond its price (paid ahead for longer). */
+  extraDays: number
   ppn: number
   total: number
   /** The new plan starts today (an upgrade or a lapsed subscription). */
@@ -274,11 +293,24 @@ export function checkoutTerms(
   const startsNow = upgrade || state.phase === 'read_only' || state.phase === 'suspended'
   const periodStart = startsNow ? today : addDays(state.accessEnd, 1)
   const subtotal = periodPrice(choice.plan, choice.cycle, extras)
+  let end = periodEnd(periodStart, choice.cycle)
   let credit = 0
+  let extraDays = 0
   if (upgrade && current) {
     const length = daysBetween(current.periodStart, current.periodEnd) + 1
     const unused = daysBetween(today, current.periodEnd) + 1
-    credit = Math.min(subtotal, Math.round((Number(current.subtotal) * unused) / length))
+    // The unused days of today's period, and every period paid ahead in full: the
+    // upgrade replaces them all, so none of that money is lost.
+    const left =
+      Math.round((Number(current.subtotal) * unused) / length) +
+      state.prepaid.reduce((sum, p) => sum + Math.round(Number(p.subtotal)), 0)
+    credit = Math.min(subtotal, left)
+    if (left > subtotal && subtotal > 0) {
+      // More left than the new period costs: the rest buys more days of the new plan.
+      const days = daysBetween(periodStart, end) + 1
+      extraDays = Math.round(((left - subtotal) * days) / subtotal)
+      end = addDays(end, extraDays)
+    }
   }
   const taxable = subtotal - credit
   const ppn = Math.round((taxable * SUBSCRIPTION_PPN_PERCENT) / 100)
@@ -287,10 +319,11 @@ export function checkoutTerms(
     cycle: choice.cycle,
     addons: extras,
     periodStart,
-    periodEnd: periodEnd(periodStart, choice.cycle),
+    periodEnd: end,
     dueDate: periodStart > today ? addDays(periodStart, -1) : today,
     subtotal,
     credit,
+    extraDays,
     ppn,
     total: taxable + ppn,
     startsNow,

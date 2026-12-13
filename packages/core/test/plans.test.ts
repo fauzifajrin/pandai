@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addMonths,
   checkoutTerms,
+  isCreditedPeriod,
   type PaidPeriod,
   periodEnd,
   periodPrice,
@@ -111,6 +112,84 @@ describe('checkout', () => {
       renewal: true,
     })
     expect(renewal).toMatchObject({ periodStart: '2027-01-31', credit: 0, startsNow: false })
+  })
+
+  it('credits a renewal paid ahead into an upgrade and never falls back to the old plan', () => {
+    // Starter paid for December and, ahead, for January; Bisnis chosen on 27 December.
+    const dec = paid({ periodStart: '2026-12-01', periodEnd: '2026-12-31', subtotal: '310000' })
+    const jan = paid({ periodStart: '2027-01-01', periodEnd: '2027-01-31', subtotal: '299000' })
+    const state = subscriptionState(
+      { trialEndsOn: '2026-11-15', suspended: false, paid: [dec, jan] },
+      '2026-12-27',
+    )
+    expect(state.prepaid).toEqual([jan])
+    const t = checkoutTerms(state, { plan: 'bisnis', cycle: 'monthly' }, '2026-12-27')
+    // 5 of December's 31 days (Rp 50.000) plus all of January (Rp 299.000).
+    expect(t).toMatchObject({
+      periodStart: '2026-12-27',
+      periodEnd: '2027-01-26',
+      subtotal: 1_490_000,
+      credit: 349_000,
+      extraDays: 0,
+      total: Math.round((1_490_000 - 349_000) * 1.11),
+    })
+
+    // Once paid, December stops the day before and January is credited (end before start).
+    const after = [
+      { ...dec, periodEnd: '2026-12-26' },
+      { ...jan, periodEnd: '2026-12-31' },
+      paid({ plan: 'bisnis', periodStart: t.periodStart, periodEnd: t.periodEnd }),
+    ]
+    expect(isCreditedPeriod(after[1] as PaidPeriod)).toBe(true)
+    for (const day of ['2026-12-28', '2027-01-01', '2027-01-20', '2027-01-26']) {
+      expect(
+        subscriptionState({ trialEndsOn: '2026-11-15', suspended: false, paid: after }, day),
+      ).toMatchObject({ plan: 'bisnis', phase: 'active', prepaid: [] })
+    }
+    const s = subscriptionState(
+      { trialEndsOn: '2026-11-15', suspended: false, paid: after },
+      '2027-01-20',
+    )
+    expect(s.accessEnd).toBe('2027-01-26')
+    // The renewal after it follows on from the upgrade, not from January.
+    expect(
+      checkoutTerms(s, { plan: 'bisnis', cycle: 'monthly' }, '2027-01-20', { renewal: true }),
+    ).toMatchObject({ periodStart: '2027-01-27', credit: 0 })
+  })
+
+  it('turns credit beyond the new price into extra days of the new plan', () => {
+    // A year of Starter paid, upgraded to monthly Bisnis right at the start.
+    const year = paid({
+      cycle: 'yearly',
+      periodStart: '2027-01-01',
+      periodEnd: '2027-12-31',
+      subtotal: '2990000',
+    })
+    const state = subscriptionState(
+      { trialEndsOn: '2026-11-15', suspended: false, paid: [year] },
+      '2027-01-01',
+    )
+    const t = checkoutTerms(state, { plan: 'bisnis', cycle: 'monthly' }, '2027-01-01')
+    // Rp 2.990.000 left: Rp 1.490.000 pays January, Rp 1.500.000 buys 31 more days.
+    expect(t).toMatchObject({ credit: 1_490_000, ppn: 0, total: 0, extraDays: 31 })
+    expect(t.periodEnd).toBe('2027-03-03')
+  })
+
+  it('keeps a downgrade or a same-plan renewal after the periods already paid', () => {
+    const dec = paid({ plan: 'pro', periodStart: '2026-12-01', periodEnd: '2026-12-31' })
+    const jan = paid({ plan: 'pro', periodStart: '2027-01-01', periodEnd: '2027-01-31' })
+    const state = subscriptionState(
+      { trialEndsOn: '2026-11-15', suspended: false, paid: [dec, jan] },
+      '2026-12-27',
+    )
+    for (const plan of ['starter', 'pro'] as const) {
+      expect(checkoutTerms(state, { plan, cycle: 'monthly' }, '2026-12-27')).toMatchObject({
+        periodStart: '2027-02-01',
+        credit: 0,
+        extraDays: 0,
+        startsNow: false,
+      })
+    }
   })
 
   it('bills the website add-on on top of the plan and starts it today', () => {

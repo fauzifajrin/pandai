@@ -321,7 +321,13 @@ export async function chooseSubscriptionPlan(
     .update(subscriptions)
     .set({ plan: terms.plan, cycle: terms.cycle, addons: terms.addons, cancelAtPeriodEnd: false })
     .where(eq(subscriptions.tenantId, tenantId))
-  return { invoice: await insertInvoice(tx, terms), voided }
+  const invoice = await insertInvoice(tx, terms)
+  if (terms.total === 0) {
+    // The old plan's credit pays for all of it: nothing to send to the gateway.
+    await markSubscriptionInvoicePaid(tx, tenantId, invoice.id, { paidVia: 'kredit' }, today)
+    return { invoice: await getSubscriptionInvoice(tx, invoice.id), voided }
+  }
+  return { invoice, voided }
 }
 
 /**
@@ -423,6 +429,30 @@ export async function markSubscriptionInvoicePaid(
           sql`${subscriptionInvoices.periodEnd} >= ${start}`,
         ),
       )
+    // Periods paid ahead were credited into this upgrade (their full price), so they no
+    // longer cover any day: kept as paid, with the end before the start. One paid after
+    // this invoice was made wasn't in its credit, so it follows on after the upgrade.
+    const ahead = await tx
+      .select()
+      .from(subscriptionInvoices)
+      .where(
+        and(
+          eq(subscriptionInvoices.status, 'paid'),
+          sql`${subscriptionInvoices.id} <> ${id}`,
+          sql`${subscriptionInvoices.periodStart} >= ${start}`,
+          sql`${subscriptionInvoices.periodEnd} >= ${subscriptionInvoices.periodStart}`,
+        ),
+      )
+      .orderBy(asc(subscriptionInvoices.periodStart))
+    let next = addDays(end, 1)
+    for (const period of ahead) {
+      const credited = period.paidAt !== null && period.paidAt <= invoice.createdAt
+      const moved = credited
+        ? { periodEnd: addDays(period.periodStart, -1) }
+        : { periodStart: next, periodEnd: periodEnd(next, period.cycle) }
+      if (!credited) next = addDays(moved.periodEnd, 1)
+      await tx.update(subscriptionInvoices).set(moved).where(eq(subscriptionInvoices.id, period.id))
+    }
   }
   const [paid] = await tx
     .update(subscriptionInvoices)
