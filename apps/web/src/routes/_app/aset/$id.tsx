@@ -466,7 +466,8 @@ function AssetPage() {
                             {s.cost ? formatRupiah(s.cost) : <span className="text-faint">—</span>}
                             {s.paidFromCash ? (
                               <div className="mt-0.5">
-                                {s.cashTransactionId ? (
+                                {/* The cash entry page needs cash.edit or cash.record, not just cash.view. */}
+                                {s.cashTransactionId && (can('cash.edit') || can('cash.record')) ? (
                                   <Link
                                     to="/kas/$id"
                                     params={{ id: s.cashTransactionId }}

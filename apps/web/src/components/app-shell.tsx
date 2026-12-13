@@ -34,6 +34,7 @@ import { fileUrl } from '@/components/file-upload'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { client, ok } from '@/lib/api'
+import { clearQuoteDrafts } from '@/lib/assistant'
 import { authClient } from '@/lib/auth'
 import { useCan, useSubscription, useSupportVisit, useTenant } from '@/lib/me'
 import { notificationsQuery } from '@/lib/notifications'
@@ -243,12 +244,13 @@ function NotificationBell() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationsQuery.queryKey }),
   })
 
-  // A customer answer changes quote statuses: refresh them when something new arrives.
+  // A customer answer changes quote statuses (and wins their leads): refresh them when something new arrives.
   const newest = data?.items[0]?.id
   const lastNewest = useRef(newest)
   useEffect(() => {
     if (lastNewest.current !== undefined && newest !== lastNewest.current) {
       void queryClient.invalidateQueries({ queryKey: ['quotes'] })
+      void queryClient.invalidateQueries({ queryKey: ['leads'] })
     }
     lastNewest.current = newest
   }, [newest, queryClient])
@@ -363,6 +365,7 @@ function UserMenu() {
   async function signOut() {
     await authClient.signOut()
     queryClient.clear()
+    clearQuoteDrafts()
     await navigate({ to: '/login' })
   }
 

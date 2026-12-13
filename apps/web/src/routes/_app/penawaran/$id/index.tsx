@@ -73,6 +73,8 @@ function QuoteDetailPage() {
     onSuccess: async (updated) => {
       queryClient.setQueryData(quoteQuery(id).queryKey, updated)
       await queryClient.invalidateQueries({ queryKey: ['quotes', 'list'] })
+      // Accepting the quote of a lead marks that lead won.
+      await queryClient.invalidateQueries({ queryKey: ['leads'] })
     },
   })
 
@@ -161,7 +163,8 @@ function QuoteDetailPage() {
     )
   }
   if (quote.status === 'accepted' && !quote.project) {
-    if (quote.invoice) {
+    // The invoice page needs invoices.view, which an estimator doesn't have.
+    if (quote.invoice && can('invoices.view')) {
       actions.push(
         <Link
           key="invoice"
@@ -173,7 +176,7 @@ function QuoteDetailPage() {
           Lihat invoice
         </Link>,
       )
-    } else if (can('invoices.edit')) {
+    } else if (!quote.invoice && can('invoices.edit')) {
       actions.push(
         <Link
           key="invoice"
@@ -335,7 +338,7 @@ function QuoteDetailPage() {
               </CardHeader>
               <ol className="px-2 py-2">
                 {quote.revisions.map((r) => {
-                  const meta = quoteStatusMeta(r.status, quote.validUntil, todayIn())
+                  const meta = quoteStatusMeta(r.status, r.validUntil, todayIn())
                   const current = r.id === quote.id
                   return (
                     <li key={r.id}>

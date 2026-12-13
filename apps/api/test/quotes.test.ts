@@ -72,6 +72,24 @@ describe('quotes API', () => {
     )
     expect(rev).toMatchObject({ number: `${quote.number} Rev.1`, status: 'draft', revision: 1 })
 
+    // Each revision in the history carries its own validity date (for its badge).
+    await json(
+      call(`/api/quotes/${rev.id}`, {
+        method: 'PUT',
+        cookie: owner,
+        body: { ...body(), validUntil: '2027-01-31' },
+      }),
+    )
+    const history = await json<{ revisions: { id: string; validUntil: string }[] }>(
+      call(`/api/quotes/${quote.id}`, { cookie: owner }),
+    )
+    expect(history.revisions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: rev.id, validUntil: '2027-01-31' }),
+        expect.objectContaining({ id: quote.id, validUntil: '2026-12-21' }),
+      ]),
+    )
+
     const list = await json<Quote[]>(call('/api/quotes', { cookie: owner }))
     expect(list.map((q) => q.id)).toEqual([rev.id])
     const drafts = await json<Quote[]>(call('/api/quotes?status=superseded', { cookie: owner }))

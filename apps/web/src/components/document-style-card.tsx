@@ -7,7 +7,7 @@ import {
   type PreviewDocument,
 } from '@fabrikasi/core/schemas'
 import { Eye } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { type UseFormRegisterReturn, type UseFormReturn, useWatch } from 'react-hook-form'
 import { Field } from '@/components/form-field'
 import { buttonVariants } from '@/components/ui/button'
@@ -65,7 +65,10 @@ function previewUrl(
   return `/api/settings/document-preview?${query}`
 }
 
-/** The value once it has stopped changing for a moment, so dragging a colour doesn't fetch every step. */
+/**
+ * The value once it has stopped changing for a moment, so dragging a colour doesn't
+ * fetch every step. Pass a stable value (a primitive or a memoized object).
+ */
 function useSettled<T>(value: T, ms = 400) {
   const [settled, setSettled] = useState(value)
   useEffect(() => {
@@ -89,7 +92,13 @@ export function DocumentStyleCard({ form }: { form: Form }) {
   useEffect(() => {
     if (hex.test(color)) setValidColor(color.toLowerCase())
   }, [color])
-  const style = useSettled({ template, color: validColor, language })
+  // One object per change: a fresh object every render would restart the timer and
+  // re-render the card every 400 ms for as long as the page is open.
+  const current = useMemo(
+    () => ({ template, color: validColor, language }),
+    [template, validColor, language],
+  )
+  const style = useSettled(current)
 
   const setColor = (value: string) =>
     form.setValue('documentColor', value, { shouldDirty: true, shouldValidate: true })
