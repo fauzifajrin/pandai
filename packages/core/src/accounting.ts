@@ -369,10 +369,13 @@ export async function accountingJournal(tx: Tx, { from, to }: { from: string; to
       .sort((a, b) => a.code.localeCompare(b.code, 'id', { numeric: true }))
       .map((a) => ({ ...a, debit: money(a.debit), credit: money(a.credit) })),
     totals: { debit: money(debit), credit: money(credit) },
-    sales: sales.map(({ id: _id, kind: _kind, ...s }) => ({
+    sales: sales.map(({ id: _id, kind, ...s }) => ({
       ...s,
-      /** Harga jual: before PPN, after discount. */
-      sellingPrice: money(new D(s.subtotal).minus(s.discount)),
+      /**
+       * Harga jual: before PPN, after discount (the subtotal already is). A retention
+       * invoice sells nothing new: its revenue was the termin invoice's.
+       */
+      sellingPrice: kind === 'retention' ? '0.00' : money(s.subtotal),
     })),
     receipts: receipts.map(({ id: _id, accountId: _a, ...r }) => r),
     openingBalances: setup.cashAccounts
