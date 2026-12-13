@@ -9,6 +9,7 @@ import {
   getAssistantSettings,
   getConversation,
   listConversations,
+  lockTenantLimit,
   saveMessages,
   setAssistantEnabled,
   setMessageFeedback,
@@ -190,6 +191,10 @@ export const assistant = new Hono<AppEnv>()
     }
     const model = await chatModel()
     if (isUnavailable(model)) throw new DomainError('invalid_state', model.message)
+    // Questions sent at once wait here in turn, so none slips past the quota. The lock
+    // lasts until this handler's transaction commits, which is right after the usage
+    // row below is written; nothing after it waits on another connection.
+    await lockTenantLimit(tx, 'assistant')
     assertQuestionAllowed(await assistantQuota(tx, subscription.plan, user.id))
 
     const userMessage = {

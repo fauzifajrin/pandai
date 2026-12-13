@@ -61,6 +61,17 @@ async function tenantOf(tx: Tx) {
   return row.id
 }
 
+/**
+ * Holds a per-tenant lock on one plan limit until the transaction ends, so two
+ * requests at once can't both pass a check-then-insert limit. Take it right before
+ * the check, and only in a transaction that does nothing slow after it.
+ */
+export async function lockTenantLimit(tx: Tx, limit: 'storage' | 'active_projects' | 'assistant') {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${limit} || ':' || current_setting('app.tenant_id', true), 0))`,
+  )
+}
+
 /** The subscription row and what it means today. `tx` must be scoped to `tenantId`. */
 export async function loadSubscription(tx: Tx, tenantId: string, today = todayIn()) {
   let [row] = await tx.select().from(subscriptions).where(eq(subscriptions.tenantId, tenantId))
@@ -149,6 +160,7 @@ export async function assertCanAddUser(
 /** Refuses another project in persiapan, fabrikasi or kirim/pasang past the plan's limit. */
 export async function assertCanActivateProject(tx: Tx) {
   const tenantId = await tenantOf(tx)
+  await lockTenantLimit(tx, 'active_projects')
   const { state } = await loadSubscription(tx, tenantId)
   const limit = plans[state.plan].limits.activeProjects
   if (limit === null) return
@@ -167,6 +179,7 @@ export const isActiveProjectStatus = (status: string) =>
 /** Refuses an upload that would take the tenant past its storage. */
 export async function assertStorageFor(tx: Tx, bytes: number) {
   const tenantId = await tenantOf(tx)
+  await lockTenantLimit(tx, 'storage')
   const { state } = await loadSubscription(tx, tenantId)
   const limit = plans[state.plan].limits.storageBytes
   const { storageBytes } = await subscriptionUsage(tx, tenantId)
@@ -428,8 +441,17 @@ export async function markSubscriptionInvoicePaid(
   return paid
 }
 
-/** Internal bookkeeping, not the tenant's data. */
-const notExported = new Set(['notification_cursors', 'document_counters', 'quote_links'])
+/**
+ * Internal bookkeeping, not the tenant's data, and each member's private chats with
+ * the assistant, which only that member may read.
+ */
+const notExported = new Set([
+  'notification_cursors',
+  'document_counters',
+  'quote_links',
+  'assistant_conversations',
+  'assistant_messages',
+])
 
 /**
  * Every table of the tenant's data, row by row, for the export a tenant keeps

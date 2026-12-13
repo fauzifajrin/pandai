@@ -193,3 +193,13 @@ export function suggestedQuestions(path: string, can: (p: Permission) => boolean
   const general = suggestions.filter((s) => s.paths.includes('/') && allowed(s))
   return [...new Set([...here, ...general].map((s) => s.text))].slice(0, 4)
 }
+
+/**
+ * Whether a link the assistant wrote is a page inside this app: "/invoice/…". Never
+ * "//other.site", "https://…", or "/\other.site", which browsers also read as another
+ * site; backslashes, whitespace and control characters are refused outright.
+ */
+export function isAppPath(href: string) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
+  return /^\/(?!\/)[^\\\s\u0000-\u001f\u007f]*$/.test(href)
+}

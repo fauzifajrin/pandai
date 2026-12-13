@@ -59,12 +59,18 @@ export const team = new Hono<AppEnv>()
       .from(subscriptions)
       .where(eq(subscriptions.tenantId, tenantId))
     const supportUntil = sub?.until && sub.until > new Date() ? sub.until.toISOString() : null
+    const canManage = allowed(c, 'team.manage')
     return c.json({
       organizationName: org?.name ?? '',
       members,
-      invitations,
+      // An invitation's id is the secret in its link: whoever holds it can join with
+      // the invited role. Only those who manage the team share links, so only they get it.
+      invitations: invitations.map(({ id, ...rest }) => ({
+        ...rest,
+        id: canManage ? id : null,
+      })),
       me: c.var.user.id,
-      canManage: allowed(c, 'team.manage'),
+      canManage,
       supportAccessUntil: supportUntil,
       /** Who is looking: a support visit can't extend its own access. */
       isSupport: c.var.support !== null,

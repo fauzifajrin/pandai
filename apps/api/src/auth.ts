@@ -69,9 +69,24 @@ export const auth = betterAuth({
             await assertCanAddUser(tx, organization.id)
           }),
         beforeAcceptInvitation: async ({ organization }) =>
-          planCheck(organization.id, (tx) =>
-            assertCanAddUser(tx, organization.id, { accepting: true }),
-          ),
+          planCheck(organization.id, async (tx) => {
+            const { state } = await loadSubscription(tx, organization.id)
+            if (state.phase === 'suspended') throw new DomainError('forbidden', suspendedMessage)
+            if (state.readOnly) {
+              throw new DomainError(
+                'forbidden',
+                'Langganan tenant ini tidak aktif, jadi undangan belum bisa diterima. Minta pemilik membayar tagihan dulu.',
+              )
+            }
+            await assertCanAddUser(tx, organization.id, { accepting: true })
+          }),
+        // Better Auth's team and organization endpoints skip the API's tenant middleware,
+        // so a suspended tenant is shut here too.
+        beforeUpdateMemberRole: async ({ organization }) => notSuspended(organization.id),
+        beforeRemoveMember: async ({ organization }) => notSuspended(organization.id),
+        beforeCancelInvitation: async ({ organization }) => notSuspended(organization.id),
+        beforeUpdateOrganization: async ({ member }) => notSuspended(member.organizationId),
+        beforeDeleteOrganization: async ({ organization }) => notSuspended(organization.id),
         afterUpdateMemberRole: async ({ member, previousRole, user, organization }) =>
           logTeamChange(organization.id, {
             action: 'update',
@@ -131,6 +146,16 @@ export const auth = betterAuth({
 })
 
 export type Session = typeof auth.$Infer.Session
+
+const suspendedMessage = 'Akun ini ditangguhkan. Hubungi support Fabrikasi.'
+
+/** Refuses a team or organization change while the platform has suspended the tenant. */
+async function notSuspended(tenantId: string) {
+  await planCheck(tenantId, async (tx) => {
+    const { state } = await loadSubscription(tx, tenantId)
+    if (state.phase === 'suspended') throw new DomainError('forbidden', suspendedMessage)
+  })
+}
 
 /** Runs a plan check in the tenant and turns its refusal into a Better Auth error the client shows. */
 async function planCheck(tenantId: string, check: (tx: Tx) => Promise<void>) {

@@ -261,8 +261,9 @@ function TeamPage() {
             </span>
           </CardHeader>
           <ul className="divide-y divide-divider">
-            {team.invitations.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+            {team.invitations.map(({ id, ...i }) => (
+              // Without team.manage the server leaves out the id: it is the link's secret.
+              <li key={id ?? i.email} className="flex flex-wrap items-center gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <span className="truncate">{i.email}</span>
@@ -272,11 +273,11 @@ function TeamPage() {
                     Berlaku s.d. {formatTimestampDate(i.expiresAt)} · diundang oleh {i.invitedBy}
                   </div>
                 </div>
-                {team.canManage ? (
+                {team.canManage && id ? (
                   <div className="flex flex-wrap gap-2">
-                    <CopyButton text={invitationLink(i.id)} />
+                    <CopyButton text={invitationLink(id)} />
                     <a
-                      href={whatsappShareUrl(share(i))}
+                      href={whatsappShareUrl(share({ ...i, id }))}
                       target="_blank"
                       rel="noreferrer"
                       className={buttonVariants({ size: 'sm' })}
@@ -288,7 +289,7 @@ function TeamPage() {
                       size="sm"
                       variant="ghost"
                       disabled={cancel.isPending}
-                      onClick={() => cancel.mutate(i.id)}
+                      onClick={() => cancel.mutate(id)}
                     >
                       <X aria-hidden="true" />
                       Batalkan

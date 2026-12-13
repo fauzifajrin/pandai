@@ -23,7 +23,7 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { emailEnabled, sendEmail } from '../email'
-import { requirePermission, requireTenant } from '../middleware/tenant'
+import { allowed, requirePermission, requireTenant } from '../middleware/tenant'
 import { pdfFilename, pdfResponse, quoteFile } from '../pdf'
 import type { AppEnv } from '../types'
 
@@ -44,9 +44,19 @@ export const quotes = new Hono<AppEnv>()
   .get('/:id/pdf', view, idParam, async (c) =>
     pdfResponse(await quoteFile(c.var.tx, c.req.valid('param').id)),
   )
-  .get('/:id', view, idParam, async (c) =>
-    c.json(await getQuote(c.var.tx, c.req.valid('param').id)),
-  )
+  .get('/:id', view, idParam, async (c) => {
+    const quote = await getQuote(c.var.tx, c.req.valid('param').id)
+    // The link's token lets anyone accept or reject as the customer, so only those who
+    // may change quotes get it. Others still see whether the customer opened it.
+    const canShare = allowed(c, 'quotes.edit')
+    return c.json({
+      ...quote,
+      link: quote.link && {
+        ...quote.link,
+        token: canShare ? quote.link.token : (null as string | null),
+      },
+    })
+  })
   .post(
     '/',
     edit,
