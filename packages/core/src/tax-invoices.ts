@@ -4,7 +4,7 @@
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
 import Decimal from 'decimal.js'
-import { and, asc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import {
   buyerIssues,
   type CoretaxBuyer,
@@ -31,6 +31,13 @@ const needsFaktur = and(
   inArray(invoices.status, ['sent', 'partial', 'paid']),
   ne(invoices.taxMode, 'none'),
   sql`${invoices.tax} > 0`,
+)
+/** Cancelled after its faktur went to Coretax: that faktur must be cancelled there too. */
+const fakturToCancel = and(
+  eq(invoices.status, 'cancelled'),
+  ne(invoices.taxMode, 'none'),
+  sql`${invoices.tax} > 0`,
+  or(isNotNull(invoices.taxInvoiceNumber), isNotNull(invoices.taxExportedAt)),
 )
 const fakturDate = sql<string>`coalesce(${invoices.taxInvoiceDate}, ${invoices.issueDate})`
 const inMonth = (month: string) => sql`to_char(${fakturDate}, 'YYYY-MM') = ${month}`
@@ -85,7 +92,7 @@ async function seller(tx: Tx) {
   return { ...value, issues: sellerIssues(value) }
 }
 
-export const fakturStatuses = ['ready', 'incomplete', 'exported', 'done'] as const
+export const fakturStatuses = ['ready', 'incomplete', 'exported', 'done', 'cancelled'] as const
 export type FakturStatus = (typeof fakturStatuses)[number]
 
 /** The masa pajak: every invoice with PPN dated in it, and how far each is with Coretax. */
@@ -95,7 +102,7 @@ export async function listTaxInvoices(tx: Tx, month: string) {
     .select(rowColumns)
     .from(invoices)
     .innerJoin(customers, eq(customers.id, invoices.customerId))
-    .where(and(needsFaktur, inMonth(month)))
+    .where(and(or(needsFaktur, fakturToCancel), inMonth(month)))
     .orderBy(asc(fakturDate), asc(invoices.number))
   const [drafts] = await tx
     .select({ count: sql<number>`count(*)::int` })
@@ -103,14 +110,17 @@ export async function listTaxInvoices(tx: Tx, month: string) {
     .where(and(eq(invoices.status, 'draft'), ne(invoices.taxMode, 'none'), inMonth(month)))
 
   const rows = found.map((r) => {
-    const issues = buyerIssues(buyerOf(r))
-    const status: FakturStatus = r.taxInvoiceNumber
-      ? 'done'
-      : issues.length > 0
-        ? 'incomplete'
-        : r.taxExportedAt
-          ? 'exported'
-          : 'ready'
+    const cancelled = r.status === 'cancelled'
+    const issues = cancelled ? [] : buyerIssues(buyerOf(r))
+    const status: FakturStatus = cancelled
+      ? 'cancelled'
+      : r.taxInvoiceNumber
+        ? 'done'
+        : issues.length > 0
+          ? 'incomplete'
+          : r.taxExportedAt
+            ? 'exported'
+            : 'ready'
     return {
       id: r.id,
       number: r.number,
@@ -128,8 +138,10 @@ export async function listTaxInvoices(tx: Tx, month: string) {
       status,
     }
   })
+  // A cancelled invoice is listed so its faktur gets cancelled, but owes no PPN.
+  const live = rows.filter((r) => r.status !== 'cancelled')
   const sum = (key: 'taxBase' | 'tax') =>
-    rows.reduce((total, r) => total.plus(r[key]), new Decimal(0)).toFixed(2)
+    live.reduce((total, r) => total.plus(r[key]), new Decimal(0)).toFixed(2)
   return {
     month,
     deadline: uploadDeadline(month),
@@ -144,7 +156,9 @@ export async function listTaxInvoices(tx: Tx, month: string) {
     totals: {
       taxBase: sum('taxBase'),
       tax: sum('tax'),
-      withoutNumber: rows.filter((r) => !r.taxInvoiceNumber).length,
+      withoutNumber: live.filter((r) => !r.taxInvoiceNumber).length,
+      live: live.length,
+      toCancel: rows.length - live.length,
     },
   }
 }
@@ -193,6 +207,8 @@ export async function exportCoretax(tx: Tx, ids: string[], now = new Date()) {
     date: r.date,
     taxMode: r.taxMode,
     taxRate: r.taxRate,
+    taxBase: r.taxBase,
+    tax: r.tax,
     buyer: buyerOf(r),
     lines: items.filter((i) => i.invoiceId === r.id),
   }))

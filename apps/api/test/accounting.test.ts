@@ -235,3 +235,74 @@ describe('accounting export', () => {
     expect(backwards.status).toBe(400)
   })
 })
+
+describe('accounting export: the sales sheet', () => {
+  it('shows the price after discount and leaves retention invoices out of sales', async () => {
+    const shop = await signUpWithTenant('acc-sales')
+    const send = (id: string) =>
+      json(
+        call(`/api/invoices/${id}/status`, {
+          method: 'POST',
+          cookie: shop,
+          body: { action: 'send' },
+        }),
+      )
+    const customer = await post<{ id: string }>('/api/customers', { name: 'CV Diskon' }, shop)
+    const discounted = await post<{ id: string; number: string }>(
+      '/api/invoices',
+      {
+        kind: 'regular',
+        customerId: customer.id,
+        subject: 'Teralis',
+        issueDate: today,
+        dueDate: today,
+        taxMode: 'ppn',
+        items: [
+          {
+            description: 'Teralis',
+            qty: '10',
+            unit: 'm',
+            unitPrice: '1.000.000',
+            discount: '1.000.000',
+          },
+        ],
+      },
+      shop,
+    )
+    await send(discounted.id)
+
+    const project = await post<{ id: string; terms: { id: string }[] }>(
+      '/api/projects',
+      {
+        name: 'Mezzanine',
+        customerId: customer.id,
+        contractValue: '20.000.000',
+        taxMode: 'ppn',
+        retentionPercent: '5',
+        terms: [{ label: 'Lunas', percent: '100' }],
+      },
+      shop,
+    )
+    const fromDefaults = async (query: string) => {
+      const d = await json<{ values: Record<string, unknown> }>(
+        call(`/api/invoices/defaults?${query}`, { cookie: shop }),
+      )
+      const invoice = await post<{ id: string; number: string }>('/api/invoices', d.values, shop)
+      await send(invoice.id)
+      return invoice
+    }
+    const termin = await fromDefaults(`term=${project.terms[0]?.id}`)
+    const retention = await fromDefaults(`retention=${project.id}`)
+
+    const j = await json<Journal>(
+      call(`/api/accounting/journal?from=${today}&to=${today}`, { cookie: shop }),
+    )
+    expect(j.totals.debit).toBe(j.totals.credit)
+    // 10 jt less 1 jt discount: 9 jt, not 8 jt.
+    expect(j.sales.find((s) => s.number === discounted.number)?.sellingPrice).toBe('9000000.00')
+    // The termin sells 20 jt; its 1 jt retention, billed again later, isn't a sale.
+    const price = (number: string) => j.sales.find((s) => s.number === number)?.sellingPrice
+    expect(price(termin.number)).toBe('20000000.00')
+    expect(price(retention.number)).toBe('0.00')
+  })
+})

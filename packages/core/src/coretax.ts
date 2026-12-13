@@ -163,6 +163,9 @@ export interface CoretaxInvoice {
   date: string
   taxMode: TaxMode
   taxRate: string
+  /** The invoice's DPP (nilai lain) and PPN: the faktur lines are made to add up to them. */
+  taxBase?: string
+  tax?: string
   buyer: CoretaxBuyer
   lines: CoretaxLine[]
 }
@@ -200,13 +203,23 @@ export function buyerIssues(buyer: CoretaxBuyer) {
 const money = (value: Decimal.Value) => new D(value).toDecimalPlaces(2).toFixed(2)
 const qty = (value: Decimal.Value) => new D(value).toDecimalPlaces(3).toFixed()
 
-/** One <GoodService>: DPP, DPP nilai lain (11/12 unless kode 01) and PPN, in rupiah and sen. */
-export function goodService(line: CoretaxLine, invoice: CoretaxInvoice, seller: CoretaxSeller) {
-  const code = trxCode(invoice.taxMode, invoice.buyer.vatCollector)
-  const taxBase = new D(line.amount)
-  const otherTaxBase = code === '01' ? taxBase : new D(money(taxBase.times(11).dividedBy(12)))
-  const vat = new D(money(otherTaxBase.times(invoice.taxRate).dividedBy(100)))
-  return {
+/**
+ * The <GoodService> lines of an invoice (lines with an amount only): DPP, DPP nilai lain and
+ * PPN in rupiah and sen. DPP nilai lain (11/12) only when the invoice charged PPN on it; an
+ * invoice with PPN on the full price keeps the full price whatever the kode transaksi, so the
+ * faktur carries the PPN the customer was billed. When the invoice's own DPP and PPN are known,
+ * the lines are made to add up to them exactly.
+ */
+export function goodServices(invoice: CoretaxInvoice, seller: CoretaxSeller) {
+  const lines = invoice.lines.filter((l) => new D(l.amount).gt(0))
+  const otherShare = invoice.taxMode === 'ppn_dpp_nilai_lain' ? new D(11).dividedBy(12) : new D(1)
+  const exactOther = lines.map((l) => new D(l.amount).times(otherShare))
+  const otherTaxBases = invoice.taxBase
+    ? allocate(invoice.taxBase, exactOther)
+    : exactOther.map((v) => new D(money(v)))
+  const exactVat = otherTaxBases.map((v) => v.times(invoice.taxRate).dividedBy(100))
+  const vats = invoice.tax ? allocate(invoice.tax, exactVat) : exactVat.map((v) => new D(money(v)))
+  return lines.map((line, i) => ({
     Opt: seller.itemKind === 'services' ? 'B' : 'A',
     Code: '000000',
     Name: line.description.replace(/\s+/g, ' ').trim().slice(0, 500),
@@ -214,22 +227,39 @@ export function goodService(line: CoretaxLine, invoice: CoretaxInvoice, seller: 
     Price: money(line.unitPrice),
     Qty: qty(line.qty),
     TotalDiscount: money(line.discount),
-    TaxBase: money(taxBase),
-    OtherTaxBase: money(otherTaxBase),
+    TaxBase: money(line.amount),
+    OtherTaxBase: money(otherTaxBases[i] ?? 0),
     VATRate: new D(invoice.taxRate).toFixed(),
-    VAT: money(vat),
+    VAT: money(vats[i] ?? 0),
     STLGRate: '0',
     STLG: '0.00',
-  }
+  }))
+}
+
+/**
+ * Rounds each line to the sen, then puts what the invoice's own rounding left over (under a
+ * rupiah) on one line, so the lines add up to `total` exactly: the line furthest from a whole
+ * rupiah, else the biggest. Lines that came out even stay even.
+ */
+function allocate(total: Decimal.Value, exact: Decimal[]) {
+  const rounded = exact.map((v) => new D(money(v)))
+  const diff = new D(total).minus(rounded.reduce((a, v) => a.plus(v), new D(0)))
+  if (diff.isZero() || rounded.length === 0) return rounded
+  // How far a line is from a whole rupiah: an even line stays even.
+  const fraction = (v: Decimal) => v.minus(v.toDecimalPlaces(0)).abs()
+  let pick = 0
+  exact.forEach((v, i) => {
+    const best = exact[pick] as Decimal
+    const [f, fb] = [fraction(v), fraction(best)]
+    if (f.gt(fb) || (f.eq(fb) && v.gt(best))) pick = i
+  })
+  rounded[pick] = (rounded[pick] as Decimal).plus(diff)
+  return rounded
 }
 
 /** The PPN Coretax will record for an invoice: the sum of its lines. */
 export function coretaxVat(invoice: CoretaxInvoice, seller: CoretaxSeller) {
-  return money(
-    invoice.lines
-      .filter((l) => new D(l.amount).gt(0))
-      .reduce((sum, l) => sum.plus(goodService(l, invoice, seller).VAT), new D(0)),
-  )
+  return money(goodServices(invoice, seller).reduce((sum, g) => sum.plus(g.VAT), new D(0)))
 }
 
 const xmlEscape = (value: string) =>
@@ -305,9 +335,7 @@ export function coretaxXml(seller: CoretaxSeller, invoices: CoretaxInvoice[]) {
       el(6, 'BuyerIDTKU', buyer.BuyerIDTKU),
       '      <ListOfGoodService>',
     )
-    for (const line of invoice.lines) {
-      if (!new D(line.amount).gt(0)) continue
-      const g = goodService(line, invoice, seller)
+    for (const g of goodServices(invoice, seller)) {
       out.push(
         '        <GoodService>',
         ...Object.entries(g).map(([name, value]) => el(10, name, value)),

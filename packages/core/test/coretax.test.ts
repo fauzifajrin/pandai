@@ -15,6 +15,7 @@ import {
   unitCode,
   uploadDeadline,
 } from '../src/coretax'
+import { calculateTotals, lineAmount } from '../src/money'
 
 const seller: CoretaxSeller = { npwp: '01.234.567.8-901.000', nitku: '', itemKind: 'goods' }
 const buyer: CoretaxBuyer = {
@@ -153,6 +154,58 @@ describe('coretax', () => {
     expect(xml).toContain('<BuyerDocument>National ID</BuyerDocument>')
     expect(xml).toContain('<BuyerDocumentNumber>3201010101010001</BuyerDocumentNumber>')
     expect(xml).toContain('<BuyerIDTKU>000000</BuyerIDTKU>')
+  })
+
+  it('keeps the full price as DPP for a VAT collector when the invoice charged PPN on it', () => {
+    const lines = [{ qty: '1', unitPrice: '100000000', discount: '0' }]
+    const totals = calculateTotals(lines, { mode: 'ppn', rate: 12 })
+    const ppnInvoice: CoretaxInvoice = {
+      ...invoice,
+      taxMode: 'ppn',
+      taxBase: totals.taxBase,
+      tax: totals.tax,
+      buyer: { ...buyer, vatCollector: 'treasurer' },
+      lines: lines.map((l) => ({ ...l, description: 'Rangka', unit: 'ls', amount: lineAmount(l) })),
+    }
+    const xml = coretaxXml(seller, [ppnInvoice])
+    expect(xml).toContain('<TrxCode>02</TrxCode>')
+    expect(xml).toContain('<OtherTaxBase>100000000.00</OtherTaxBase>')
+    expect(coretaxVat(ppnInvoice, seller)).toBe(totals.tax)
+    expect(totals.tax).toBe('12000000.00')
+    // DPP nilai lain with a collector still uses 11/12.
+    const dpp = calculateTotals(lines, { mode: 'ppn_dpp_nilai_lain', rate: 12 })
+    expect(
+      coretaxVat(
+        { ...ppnInvoice, taxMode: 'ppn_dpp_nilai_lain', taxBase: dpp.taxBase, tax: dpp.tax },
+        seller,
+      ),
+    ).toBe('11000000.00')
+  })
+
+  it('makes the faktur lines add up to the invoice DPP and PPN exactly', () => {
+    const lines = [
+      { qty: '1', unitPrice: '1000001', discount: '0' },
+      { qty: '3', unitPrice: '333333.33', discount: '0' },
+      { qty: '7', unitPrice: '14285.71', discount: '1.5' },
+    ]
+    for (const mode of ['ppn', 'ppn_dpp_nilai_lain'] as const) {
+      const totals = calculateTotals(lines, { mode, rate: 12 })
+      const inv: CoretaxInvoice = {
+        ...invoice,
+        taxMode: mode,
+        taxBase: totals.taxBase,
+        tax: totals.tax,
+        lines: lines.map((l) => ({ ...l, description: 'x', unit: 'ls', amount: lineAmount(l) })),
+      }
+      expect(coretaxVat(inv, seller)).toBe(totals.tax)
+      const xml = coretaxXml(seller, [inv])
+      const sumOf = (tag: string) =>
+        [...xml.matchAll(new RegExp(`<${tag}>([\\d.]+)</${tag}>`, 'g'))]
+          .reduce((s, m) => s + Math.round(Number(m[1]) * 100), 0)
+          .toString()
+      expect(sumOf('OtherTaxBase')).toBe(String(Math.round(Number(totals.taxBase) * 100)))
+      expect(sumOf('VAT')).toBe(String(Math.round(Number(totals.tax) * 100)))
+    }
   })
 
   it('knows the masa pajak and its upload deadline', () => {

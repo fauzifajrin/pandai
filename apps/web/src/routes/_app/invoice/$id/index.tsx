@@ -291,7 +291,9 @@ function InvoiceDetailPage() {
             </dl>
           </Card>
 
-          {invoice.taxMode !== 'none' && invoice.status !== 'cancelled' ? (
+          {invoice.taxMode !== 'none' &&
+          // A cancelled invoice keeps the card while its faktur still needs cancelling.
+          (invoice.status !== 'cancelled' || invoice.taxInvoiceNumber || invoice.taxExportedAt) ? (
             <TaxInvoiceCard invoice={invoice} canEdit={canEdit} onSaved={update} />
           ) : null}
 

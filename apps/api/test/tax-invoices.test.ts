@@ -9,7 +9,7 @@ import { addMember, call, cleanup, json, signUpWithTenantInfo } from './helpers'
 type Row = {
   id: string
   number: string
-  status: 'ready' | 'incomplete' | 'exported' | 'done'
+  status: 'ready' | 'incomplete' | 'exported' | 'done' | 'cancelled'
   issues: string[]
   taxInvoiceNumber: string | null
 }
@@ -18,7 +18,7 @@ type Period = {
   deadline: string
   rows: Row[]
   drafts: number
-  totals: { taxBase: string; tax: string; withoutNumber: number }
+  totals: { taxBase: string; tax: string; withoutNumber: number; live: number; toCancel: number }
   seller: { issues: string[] }
   exportBlocked: string | null
 }
@@ -144,7 +144,13 @@ describe('faktur pajak', () => {
       'Alamat pelanggan belum diisi',
     ])
     // 10.500.000 + 500.000 = 11.000.000; DPP nilai lain 10.083.333; PPN 1.210.000, each.
-    expect(p.totals).toEqual({ taxBase: '20166666.00', tax: '2420000.00', withoutNumber: 2 })
+    expect(p.totals).toEqual({
+      taxBase: '20166666.00',
+      tax: '2420000.00',
+      withoutNumber: 2,
+      live: 2,
+      toCancel: 0,
+    })
     expect(p.exportBlocked).toMatch(/ada di paket Bisnis/)
   })
 
@@ -255,5 +261,66 @@ describe('faktur pajak', () => {
       'Faktur pajak masa November 2026: 1 invoice belum ada nomor faktur',
     )
     expect(reminder?.body).toContain('20 Desember 2026')
+  })
+})
+
+describe('faktur pajak of a changed or cancelled invoice', () => {
+  it('refuses new amounts once the faktur exists, and lists a cancelled invoice to cancel its faktur', async () => {
+    const buyer = await customer({
+      name: 'PT Faktur Batal',
+      address: 'Jl. Raya 1, Bekasi',
+      npwp: '01.111.222.3-444.000',
+      pkp: true,
+    })
+    const id = await invoice(buyer, 'ppn_dpp_nilai_lain')
+    await json(
+      call(`/api/invoices/${id}/tax-invoice`, {
+        method: 'PUT',
+        cookie: owner.cookie,
+        body: { taxInvoiceNumber: '04002600000000999', taxInvoiceDate: null },
+      }),
+    )
+    const before = await period()
+    const changed = await call(`/api/invoices/${id}`, {
+      method: 'PUT',
+      cookie: owner.cookie,
+      body: {
+        kind: 'regular',
+        customerId: buyer,
+        subject: 'Railing tangga',
+        issueDate: `${month}-10`,
+        dueDate: `${month}-30`,
+        taxMode: 'ppn_dpp_nilai_lain',
+        items: [{ description: 'Railing SS304', qty: '1', unit: 'ls', unitPrice: '1.000.000' }],
+      },
+    })
+    expect(changed.status).toBe(409)
+    expect(((await changed.json()) as { message: string }).message).toMatch(
+      /Faktur pajak 04002600000000999 sudah terbit/,
+    )
+
+    await json(
+      call(`/api/invoices/${id}/status`, {
+        method: 'POST',
+        cookie: owner.cookie,
+        body: { action: 'cancel' },
+      }),
+    )
+    const after = await period()
+    expect(after.rows.find((r) => r.id === id)?.status).toBe('cancelled')
+    // Still listed, but no longer counted as PPN owed.
+    expect(after.totals.tax).not.toBe(before.totals.tax)
+    expect(after.totals.withoutNumber).toBe(before.totals.withoutNumber)
+    expect((await exportXml([id])).status).toBe(409)
+
+    // Cleared once the faktur is cancelled in Coretax.
+    await json(
+      call(`/api/invoices/${id}/tax-invoice`, {
+        method: 'PUT',
+        cookie: owner.cookie,
+        body: { taxInvoiceNumber: null, taxInvoiceDate: null },
+      }),
+    )
+    expect((await period()).rows.find((r) => r.id === id)).toBeUndefined()
   })
 })

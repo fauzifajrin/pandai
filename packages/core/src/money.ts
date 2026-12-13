@@ -79,14 +79,22 @@ export function calculateTotals(lines: LineInput[], tax: TaxConfig): Totals {
 }
 
 /**
- * Reads a number typed the Indonesian way: "1.250.000", "2,5", "Rp 84.000".
- * A single dot followed by other than three digits is a decimal point ("2.5").
+ * Reads a number typed the Indonesian way: "1.250.000", "2,5", "Rp 84.000",
+ * "Rp 84.000,-". A single dot followed by other than three digits is a decimal
+ * point ("2.5"). The US way is read too when it can't mean anything else:
+ * "1,250,000" (several comma groups) or "1,250,000.00" (comma groups, then a dot).
  * Returns a plain decimal string, or null when it isn't a number.
  */
 export function parseDecimalInput(value: DecimalInput): string | null {
   if (typeof value === 'number') return Number.isFinite(value) ? new D(value).toFixed() : null
-  let s = value.replace(/rp/i, '').replace(/\s/g, '')
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.')
+  let s = value
+    .replace(/rp\.?|idr/i, '')
+    .replace(/\s/g, '')
+    // "84.000,-" (or "84.000," once a sheet cell lost its dash): no sen.
+    .replace(/(\d)(?:[,.][-–—]?|[-–—])$/, '$1')
+  if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^-?\d{1,3}(,\d{3}){2,}$/.test(s)) {
+    s = s.replace(/,/g, '')
+  } else if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.')
   else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '')
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null
   return new D(s).toFixed()

@@ -376,11 +376,107 @@ describe('termin invoices', () => {
 
     const billing = await asA((tx) => projectBilling(tx, projectId))
     expect(billing.retention.outstanding).toBe('0.00')
+    // The retention invoice bills part of the DP invoice's total again: not added twice.
+    expect(billing.billed).toBe('33300000.00')
     expect(billing.terms.map((t) => t.invoice?.number ?? null)).toEqual([
       `INV/${year}/${month}/0001`,
       null,
       null,
     ])
+  })
+})
+
+describe('retention held back', () => {
+  it('counts only termin invoices that went out, and keeps them while their retention is billed', async () => {
+    const project = await asA((tx) =>
+      createProject(
+        tx,
+        projectInput.parse({
+          name: 'Kanopi gudang',
+          customerId,
+          contractValue: '40.000.000',
+          taxMode: 'ppn',
+          retentionPercent: '5',
+          terms: [{ label: 'Lunas', percent: '100' }],
+        }),
+        actor,
+      ),
+    )
+    const term = project.terms[0]
+    if (!term) throw new Error('no termin')
+    const data = await fromDefaults({ term: term.id })
+    const draft = await asA((tx) => createInvoice(tx, data, actor))
+    expect(draft.retention).toBe('2000000.00')
+    // A draft holds nothing back yet: no retention to bill.
+    expect((await asA((tx) => retentionSummary(tx, project.id))).held).toBe('0.00')
+    await rejects(fromDefaults({ retention: project.id }), /Tidak ada retensi/)
+
+    await asA((tx) => setInvoiceStatus(tx, draft.id, { action: 'send' }))
+    const retention = await asA(async (tx) =>
+      createInvoice(tx, await fromDefaults({ retention: project.id }), actor),
+    )
+    expect(retention.total).toBe('2000000.00')
+
+    // The termin invoice can't go, or shrink its retention, while that is billed.
+    await rejects(
+      asA((tx) => setInvoiceStatus(tx, draft.id, { action: 'cancel' })),
+      /Batalkan invoice retensinya dulu/,
+    )
+    await rejects(
+      asA((tx) => updateInvoice(tx, draft.id, { ...data, retentionPercent: '2' })),
+      /Batalkan invoice retensinya dulu/,
+    )
+    await asA((tx) => setInvoiceStatus(tx, retention.id, { action: 'cancel' }))
+    const cancelled = await asA((tx) => setInvoiceStatus(tx, draft.id, { action: 'cancel' }))
+    expect(cancelled.status).toBe('cancelled')
+  })
+})
+
+describe('invoices with a faktur pajak', () => {
+  it('refuses changing the buyer or amounts once the faktur exists', async () => {
+    const quote = await asA((tx) =>
+      createQuote(
+        tx,
+        quoteInput.parse({
+          customerId,
+          subject: 'Pagar hollow',
+          issueDate: today,
+          validUntil: addDays(today, 14),
+          taxMode: 'ppn_dpp_nilai_lain',
+          items: [{ description: 'Pagar', qty: '10', unit: 'm', unitPrice: '450.000' }],
+        }),
+        { userId },
+      ),
+    )
+    await asA((tx) => transitionQuote(tx, quote.id, 'send', actor))
+    await asA((tx) => transitionQuote(tx, quote.id, 'accept', actor))
+    const data = await fromDefaults({ quote: quote.id })
+    const invoice = await asA((tx) => createInvoice(tx, data, actor))
+    await asA((tx) => setInvoiceStatus(tx, invoice.id, { action: 'send' }))
+    await asA((tx) =>
+      setTaxInvoice(tx, invoice.id, { taxInvoiceNumber: '04002600000001', taxInvoiceDate: null }),
+    )
+    const pricier = {
+      ...data,
+      items: data.items.map((i) => ({ ...i, unitPrice: '500000' })),
+    }
+    await rejects(
+      asA((tx) => updateInvoice(tx, invoice.id, pricier)),
+      /Faktur pajak 04002600000001 sudah terbit/,
+    )
+    // Text that isn't on the faktur can still change.
+    const renamed = await asA((tx) =>
+      updateInvoice(tx, invoice.id, { ...data, subject: 'Pagar hollow depan' }),
+    )
+    expect(renamed.subject).toBe('Pagar hollow depan')
+
+    // Once the faktur is cancelled in Coretax and the NSFP cleared, the amounts are free again.
+    await asA((tx) =>
+      setTaxInvoice(tx, invoice.id, { taxInvoiceNumber: null, taxInvoiceDate: null }),
+    )
+    const changed = await asA((tx) => updateInvoice(tx, invoice.id, pricier))
+    expect(changed.subtotal).toBe('5000000.00')
+    await asA((tx) => setInvoiceStatus(tx, invoice.id, { action: 'cancel' }))
   })
 })
 
