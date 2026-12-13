@@ -15,6 +15,8 @@ import {
   quoteListQuery,
   quoteTransitionInput,
   recordQuoteEmail,
+  releaseEmailSend,
+  reserveEmailSend,
   reviseQuote,
   transitionQuote,
   updateQuote,
@@ -105,6 +107,11 @@ export const quotes = new Hono<AppEnv>()
     const settings = await getTenantSettings(c.var.tx)
     const company = await currentOrganization(c.var.tx)
     const pdf = input.attachPdf ? await quoteFile(c.var.tx, id) : null
+    // Counted before sending; refused with when it can go out once a limit is reached.
+    const reservation = await reserveEmailSend(c.var.tx, {
+      userId: c.var.user.id,
+      recipients: input.to.length + input.cc.length,
+    })
     try {
       await sendEmail({
         to: input.to,
@@ -118,6 +125,7 @@ export const quotes = new Hono<AppEnv>()
       })
     } catch (error) {
       console.error('[email] quote', quote.number, error)
+      await releaseEmailSend(c.var.tx, reservation)
       return c.json(
         { error: 'email_failed' as const, message: 'Email gagal dikirim. Coba lagi sebentar.' },
         502,
