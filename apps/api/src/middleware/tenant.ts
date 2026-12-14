@@ -82,7 +82,7 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
           refused = c.json(
             {
               error: 'suspended' as const,
-              message: 'Akun ini ditangguhkan. Hubungi support Fabrikasi.',
+              message: 'Akun ini ditangguhkan. Hubungi support Pandai.',
             },
             403,
           )
@@ -106,7 +106,7 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
       support
         ? {
             id: result.user.id,
-            name: `${result.user.name} (support Fabrikasi)`,
+            name: `${result.user.name} (support Pandai)`,
             impersonatorId: result.user.id,
           }
         : { id: result.user.id, name: result.user.name },

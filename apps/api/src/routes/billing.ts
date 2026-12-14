@@ -69,7 +69,7 @@ export const billing = new Hono<AppEnv>()
     const link = await gateway.createLink({
       externalId: `${c.var.tenantId}:${invoice.id}`,
       amount: Number(invoice.total),
-      description: `Langganan Fabrikasi ${plans[invoice.plan].name} ${cycleLabel[invoice.cycle].toLowerCase()} (${invoice.number})`,
+      description: `Langganan Pandai ${plans[invoice.plan].name} ${cycleLabel[invoice.cycle].toLowerCase()} (${invoice.number})`,
       payerEmail: c.var.user.email,
       successUrl: `${back}?bayar=selesai`,
       failureUrl: back,

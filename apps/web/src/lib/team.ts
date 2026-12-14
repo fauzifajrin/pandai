@@ -36,7 +36,7 @@ export function whatsappShareUrl(invite: {
   organizationName: string
 }) {
   const text =
-    `Halo, kamu diundang bergabung ke ${invite.organizationName} di Fabrikasi sebagai ` +
+    `Halo, kamu diundang bergabung ke ${invite.organizationName} di Pandai sebagai ` +
     `${roleName(invite.role)}. Buka link ini lalu daftar/masuk pakai email ${invite.email}:\n` +
     invitationLink(invite.id)
   return whatsappUrl(text)

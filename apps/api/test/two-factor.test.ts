@@ -50,8 +50,8 @@ describe('two-factor sign-in', () => {
     const setup = await json<{ totpURI: string; backupCodes: string[] }>(
       call('/api/auth/two-factor/enable', { method: 'POST', cookie, body: { password } }),
     )
-    expect(setup.totpURI).toMatch(/^otpauth:\/\/totp\/Fabrikasi:.+\?/)
-    expect(new URL(setup.totpURI).searchParams.get('issuer')).toBe('Fabrikasi')
+    expect(setup.totpURI).toMatch(/^otpauth:\/\/totp\/Pandai:.+\?/)
+    expect(new URL(setup.totpURI).searchParams.get('issuer')).toBe('Pandai')
     expect(setup.backupCodes).toHaveLength(10)
 
     // Not on until a code from the app is confirmed: sign-in still goes straight in.

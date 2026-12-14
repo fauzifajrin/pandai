@@ -100,7 +100,7 @@ export async function chatModel(): Promise<ChatModel | Unavailable> {
   if (!testModel && !keyFor[parsed.provider]()) {
     return {
       reason: 'not_configured',
-      message: 'Asisten AI belum disiapkan di server. Hubungi support Fabrikasi.',
+      message: 'Asisten AI belum disiapkan di server. Hubungi support Pandai.',
     }
   }
   return {

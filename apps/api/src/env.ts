@@ -30,7 +30,7 @@ const schema = z.object({
 
   /** Email through Resend. Without both, emails are logged and skipped. */
   RESEND_API_KEY: z.string().optional(),
-  /** Sender, e.g. "Fabrikasi <noreply@example.com>" on a domain verified in Resend. */
+  /** Sender, e.g. "Pandai <noreply@example.com>" on a domain verified in Resend. */
   EMAIL_FROM: z.string().optional(),
   /** `log` prints emails to the console and treats them as sent: for trying the flow locally. */
   EMAIL_TRANSPORT: z.enum(['resend', 'log']).default('resend'),
@@ -45,7 +45,7 @@ const schema = z.object({
   /** Without a gateway: where tenants transfer to, shown on the billing page. */
   BILLING_TRANSFER_INFO: z
     .string()
-    .default('Transfer ke rekening Fabrikasi, lalu kirim bukti ke support.'),
+    .default('Transfer ke rekening Pandai, lalu kirim bukti ke support.'),
   /**
    * Organization slug whose company website is this server's home page: visitors who are not
    * signed in see it at `/`, signed-in people get the app. Unset: `/` is always the app.

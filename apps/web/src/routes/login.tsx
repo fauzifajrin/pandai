@@ -228,7 +228,7 @@ function TwoFactorStep({
       <p className="mt-1 text-sm text-muted-foreground">
         {backup
           ? 'Masukkan salah satu kode cadangan yang kamu simpan waktu mengaktifkan 2FA. Tiap kode hanya bisa dipakai sekali.'
-          : 'Buka aplikasi authenticator di HP, lalu masukkan kode 6 digit untuk Fabrikasi.'}
+          : 'Buka aplikasi authenticator di HP, lalu masukkan kode 6 digit untuk Pandai.'}
       </p>
       <form key={method} onSubmit={onSubmit} className="mt-6 grid gap-4">
         <div className="grid gap-1.5">

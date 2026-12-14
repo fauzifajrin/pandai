@@ -486,7 +486,7 @@ export function renderSite(d: SiteData, o: RenderOptions) {
         <div><h5>Kontak</h5>${waHref ? h`<a href="${waHref}">WhatsApp</a>` : ''}${d.company.email ? h`<a href="mailto:${d.company.email}">Email</a>` : ''}${mapsHref ? h`<a href="${mapsHref}" target="_blank" rel="noopener">Lokasi</a>` : ''}</div>
       </div>
       <div class="wordmark" aria-hidden="true" style="${wordmarkSize(shortName(name))}">${shortName(name)}</div>
-      <div class="foot-bot"><span>© ${o.year} ${name}</span><span>Dibuat dengan Fabrikasi${o.home ? h` · <a href="/login">Masuk</a>` : ''}</span></div>
+      <div class="foot-bot"><span>© ${o.year} ${name}</span><span>Dibuat dengan Pandai${o.home ? h` · <a href="/login">Masuk</a>` : ''}</span></div>
     </div>
   </footer>
 </section>`

@@ -46,7 +46,7 @@ function HelpPage() {
 
   return (
     <>
-      <PageHeader title="Bantuan" description="Panduan cara pakai Fabrikasi, per menu." />
+      <PageHeader title="Bantuan" description="Panduan cara pakai Pandai, per menu." />
       {assistant?.enabled && assistant.available ? (
         <Card className="mb-6 flex flex-wrap items-center gap-3 px-5 py-4">
           <Sparkles className="size-5 text-primary" aria-hidden="true" />

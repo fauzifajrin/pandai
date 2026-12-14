@@ -582,7 +582,7 @@ export function simpleQuotePdf(quote: QuotePdf, brand: Brand) {
   const text = quoteTextFor('simple', brand.language)
   const subject = realSubject(quote.subject)
   const doc = newDocument('letter', 'portrait')
-  doc.setProperties({ title: `${t.quoteTitle} ${quote.number}`, creator: 'Fabrikasi' })
+  doc.setProperties({ title: `${t.quoteTitle} ${quote.number}`, creator: 'Pandai' })
 
   let y = letterhead(doc, brand, t, accent.rule)
   y = heading(
@@ -625,7 +625,7 @@ export function simpleInvoicePdf(invoice: SimpleInvoicePdf, brand: Brand) {
   const t = labels[brand.language]
   const accent = accentColors(brand.color)
   const doc = newDocument('letter', 'portrait', { italic: true })
-  doc.setProperties({ title: `${t.invoiceTitle} ${invoice.number}`, creator: 'Fabrikasi' })
+  doc.setProperties({ title: `${t.invoiceTitle} ${invoice.number}`, creator: 'Pandai' })
 
   let y = letterhead(doc, brand, t, accent.rule)
   y = heading(

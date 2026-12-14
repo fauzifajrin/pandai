@@ -359,7 +359,7 @@ export async function chooseSubscriptionPlan(
 ) {
   const { state } = await loadSubscription(tx, tenantId, today)
   if (state.phase === 'suspended') {
-    throw new DomainError('forbidden', 'Akun ini ditangguhkan. Hubungi support Fabrikasi.')
+    throw new DomainError('forbidden', 'Akun ini ditangguhkan. Hubungi support Pandai.')
   }
   const terms = checkoutTerms(state, choice, today)
   const open = await openSubscriptionInvoice(tx)

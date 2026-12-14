@@ -36,7 +36,7 @@ const signedIn = createMiddleware<PlatformEnv>(async (c, next) => {
 const platformAdminOnly = createMiddleware<PlatformEnv>(async (c, next) => {
   if (!(await isPlatformAdmin(db, c.var.user.id))) {
     return c.json(
-      { error: 'forbidden' as const, message: 'Hanya untuk admin platform Fabrikasi' },
+      { error: 'forbidden' as const, message: 'Hanya untuk admin platform Pandai' },
       403,
     )
   }

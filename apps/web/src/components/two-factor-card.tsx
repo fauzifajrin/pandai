@@ -281,7 +281,7 @@ function BackupCodes({ codes }: { codes: string[] }) {
           size="sm"
           onClick={() => {
             const url = URL.createObjectURL(
-              new Blob([`Kode cadangan Fabrikasi\n\n${text}\n`], { type: 'text/plain' }),
+              new Blob([`Kode cadangan Pandai\n\n${text}\n`], { type: 'text/plain' }),
             )
             const a = document.createElement('a')
             a.href = url

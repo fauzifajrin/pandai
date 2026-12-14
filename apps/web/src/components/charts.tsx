@@ -4,20 +4,20 @@ import { cn } from '@/lib/utils'
 
 /*
  * Small hand-drawn charts for the dashboard. The colours were checked with the
- * data-viz palette validator on the white card: teal and orange clear the
- * colour-blind and contrast checks as a pair, and the aging ramp is one hue,
+ * data-viz palette rules on the white card: the brand's navy-blue and orange
+ * stay apart for colour-blind readers and clear the contrast check, and the aging ramp is one hue,
  * light to dark.
  */
 export const chartColor = {
-  in: '#0a9396',
+  in: '#28609b',
   out: '#e36b2c',
   waiting: '#d99a00',
   expired: '#bcc4cc',
   rejected: '#7d8792',
-  track: '#e3f0f0',
+  track: '#e4ecf5',
 } as const
 
-/** Not due yet in teal, then one orange ramp that darkens with age. */
+/** Not due yet in blue, then one orange ramp that darkens with age. */
 export const agingColor = {
   current: chartColor.in,
   d1_30: '#f2a46e',

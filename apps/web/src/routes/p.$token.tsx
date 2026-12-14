@@ -243,7 +243,7 @@ function QuoteDocument({ company, quote }: { company: Company; quote: PublicQuot
         {canRespond ? <ResponseCard company={company} quote={quote} /> : null}
 
         <footer className="flex items-center justify-center gap-1.5 py-2 text-xs text-faint">
-          Dikirim lewat <span className="font-semibold text-muted-foreground">Fabrikasi</span>
+          Dikirim lewat <span className="font-semibold text-muted-foreground">Pandai</span>
         </footer>
       </main>
     </div>

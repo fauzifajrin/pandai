@@ -88,8 +88,8 @@ function AssistantSettings() {
               <p className="text-muted-foreground">
                 Untuk menjawab, pertanyaan tim beserta data yang dibutuhkan (misalnya daftar
                 invoice, transaksi kas atau proyek yang ditanyakan), nama dan peran penanya, dan
-                halaman yang sedang dibuka dikirim ke {provider}, penyedia AI yang dipakai
-                Fabrikasi. Data itu dipakai hanya untuk menjawab, tidak untuk melatih model.
+                halaman yang sedang dibuka dikirim ke {provider}, penyedia AI yang dipakai Pandai.
+                Data itu dipakai hanya untuk menjawab, tidak untuk melatih model.
               </p>
               <label className="flex items-start gap-2">
                 <input
@@ -123,7 +123,7 @@ function AssistantSettings() {
       <p className="text-sm text-muted-foreground">
         Mau baca caranya sendiri? Buka{' '}
         <Link to="/bantuan" className="text-primary underline underline-offset-2">
-          Panduan Fabrikasi
+          Panduan Pandai
         </Link>
         .
       </p>

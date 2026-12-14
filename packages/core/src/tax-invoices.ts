@@ -254,7 +254,7 @@ export async function createTaxInvoiceReminders(tx: Tx, today: string, now = new
   await tx.insert(notifications).values({
     kind: 'tax_invoice_due',
     title: `Faktur pajak masa ${formatTaxMonth(month)}: ${count} invoice belum ada nomor faktur`,
-    body: `Unggah ke Coretax paling lambat ${formatLongDate(uploadDeadline(month))}, lalu isi NSFP-nya di Fabrikasi.`,
+    body: `Unggah ke Coretax paling lambat ${formatLongDate(uploadDeadline(month))}, lalu isi NSFP-nya di Pandai.`,
     createdAt: now,
   })
   return { month, count }
