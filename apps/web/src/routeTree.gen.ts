@@ -16,6 +16,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAkunRouteImport } from './routes/_app/akun'
 import { Route as AppBantuanRouteImport } from './routes/_app/bantuan'
+import { Route as AppLaporanRouteImport } from './routes/_app/laporan'
 import { Route as AppMulaiRouteImport } from './routes/_app/mulai'
 import { Route as AppPelangganRouteImport } from './routes/_app/pelanggan'
 import { Route as AppPengaturanRouteRouteImport } from './routes/_app/pengaturan/route'
@@ -115,6 +116,11 @@ const AppAkunRoute = AppAkunRouteImport.update({
 const AppBantuanRoute = AppBantuanRouteImport.update({
   id: '/bantuan',
   path: '/bantuan',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLaporanRoute = AppLaporanRouteImport.update({
+  id: '/laporan',
+  path: '/laporan',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMulaiRoute = AppMulaiRouteImport.update({
@@ -456,6 +462,7 @@ export interface FileRoutesByFullPath {
   '/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/akun': typeof AppAkunRoute
   '/bantuan': typeof AppBantuanRoute
+  '/laporan': typeof AppLaporanRoute
   '/mulai': typeof AppMulaiRoute
   '/pelanggan': typeof AppPelangganRoute
   '/vendor': typeof AppVendorRoute
@@ -527,6 +534,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/akun': typeof AppAkunRoute
   '/bantuan': typeof AppBantuanRoute
+  '/laporan': typeof AppLaporanRoute
   '/mulai': typeof AppMulaiRoute
   '/pelanggan': typeof AppPelangganRoute
   '/vendor': typeof AppVendorRoute
@@ -603,6 +611,7 @@ export interface FileRoutesById {
   '/_app/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/_app/akun': typeof AppAkunRoute
   '/_app/bantuan': typeof AppBantuanRoute
+  '/_app/laporan': typeof AppLaporanRoute
   '/_app/mulai': typeof AppMulaiRoute
   '/_app/pelanggan': typeof AppPelangganRoute
   '/_app/vendor': typeof AppVendorRoute
@@ -680,6 +689,7 @@ export interface FileRouteTypes {
     | '/pengaturan'
     | '/akun'
     | '/bantuan'
+    | '/laporan'
     | '/mulai'
     | '/pelanggan'
     | '/vendor'
@@ -751,6 +761,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/akun'
     | '/bantuan'
+    | '/laporan'
     | '/mulai'
     | '/pelanggan'
     | '/vendor'
@@ -826,6 +837,7 @@ export interface FileRouteTypes {
     | '/_app/pengaturan'
     | '/_app/akun'
     | '/_app/bantuan'
+    | '/_app/laporan'
     | '/_app/mulai'
     | '/_app/pelanggan'
     | '/_app/vendor'
@@ -952,6 +964,13 @@ declare module '@tanstack/react-router' {
       path: '/bantuan'
       fullPath: '/bantuan'
       preLoaderRoute: typeof AppBantuanRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/laporan': {
+      id: '/_app/laporan'
+      path: '/laporan'
+      fullPath: '/laporan'
+      preLoaderRoute: typeof AppLaporanRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/mulai': {
@@ -1460,6 +1479,7 @@ interface AppRouteChildren {
   AppPengaturanRouteRoute: typeof AppPengaturanRouteRouteWithChildren
   AppAkunRoute: typeof AppAkunRoute
   AppBantuanRoute: typeof AppBantuanRoute
+  AppLaporanRoute: typeof AppLaporanRoute
   AppMulaiRoute: typeof AppMulaiRoute
   AppPelangganRoute: typeof AppPelangganRoute
   AppVendorRoute: typeof AppVendorRoute
@@ -1521,6 +1541,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPengaturanRouteRoute: AppPengaturanRouteRouteWithChildren,
   AppAkunRoute: AppAkunRoute,
   AppBantuanRoute: AppBantuanRoute,
+  AppLaporanRoute: AppLaporanRoute,
   AppMulaiRoute: AppMulaiRoute,
   AppPelangganRoute: AppPelangganRoute,
   AppVendorRoute: AppVendorRoute,

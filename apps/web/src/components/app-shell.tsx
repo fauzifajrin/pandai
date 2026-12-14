@@ -7,6 +7,7 @@ import {
   Bell,
   Boxes,
   Calculator,
+  ChartColumn,
   ChevronsUpDown,
   FileText,
   FolderKanban,
@@ -53,6 +54,7 @@ type NavItem = {
     | '/surat-jalan'
     | '/invoice'
     | '/kas'
+    | '/laporan'
     | '/pelanggan'
     | '/vendor'
     | '/pembelian'
@@ -90,6 +92,7 @@ const main: NavItem[] = [
   { to: '/stok', label: 'Stok material', icon: Boxes, permission: 'stock.view' },
   { to: '/aset', label: 'Aset & alat', icon: Wrench, permission: 'assets.view' },
   { to: '/kas', label: 'Kas & biaya', icon: Wallet, permission: ['cash.view', 'cash.record'] },
+  { to: '/laporan', label: 'Laporan', icon: ChartColumn, permission: 'reports.view' },
 ]
 const masterData: NavItem[] = [
   { to: '/pelanggan', label: 'Pelanggan', icon: Users, permission: 'customers.view' },
