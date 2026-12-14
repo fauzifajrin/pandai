@@ -11,9 +11,9 @@ const created = { users: [] as string[], orgs: [] as string[] }
 
 export async function call(
   path: string,
-  init: { method?: string; body?: unknown; cookie?: string } = {},
+  init: { method?: string; body?: unknown; cookie?: string; headers?: Record<string, string> } = {},
 ) {
-  const headers = new Headers({ origin })
+  const headers = new Headers({ ...init.headers, origin })
   if (init.body !== undefined) headers.set('content-type', 'application/json')
   if (init.cookie) headers.set('cookie', init.cookie)
   return app.request(`${origin}${path}`, {

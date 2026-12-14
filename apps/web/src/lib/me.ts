@@ -1,12 +1,17 @@
 import type { Permission } from '@fabrikasi/core/permissions'
 import type { AddonKey, PlanFeature } from '@fabrikasi/core/plans'
 import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
-import { ApiError, client, ok } from './api'
+import { ApiError, client, ok, showTenant } from './api'
 
 /** The signed-in member's roles and permissions in the active tenant. */
 export const meQuery = queryOptions({
   queryKey: ['me'],
-  queryFn: async () => (await ok(client.api.me.$get())).json(),
+  queryFn: async () => {
+    // Asked without naming a tenant: this is how the tab learns which one is active.
+    const me = await (await ok(client.api.me.$get({}, { headers: { 'x-tenant': '' } }))).json()
+    showTenant(me.tenant.id)
+    return me
+  },
   staleTime: 60_000,
 })
 

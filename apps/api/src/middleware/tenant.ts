@@ -31,6 +31,16 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
   const tenantId = result.session.activeOrganizationId
   if (!tenantId) return c.json({ error: 'no_active_tenant' }, 403)
 
+  // The active tenant belongs to the session, shared by every tab. A tab still
+  // showing another tenant names it, so it can't read or save into this one.
+  const shown = c.req.header('x-tenant')
+  if (shown && shown !== tenantId) {
+    return c.json(
+      { error: 'tenant_changed' as const, message: 'Usaha aktif sudah diganti di tab lain' },
+      409,
+    )
+  }
+
   // The session keeps its active tenant after the user is removed from it.
   const [membership] = await db
     .select({ role: schema.member.role })

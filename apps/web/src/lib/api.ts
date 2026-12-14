@@ -1,8 +1,38 @@
 import type { AppType } from '@fabrikasi/api'
 import { hc } from 'hono/client'
 
+/**
+ * The tenant this tab shows. The active tenant lives in the session, shared by
+ * every tab, so each request names the one on screen: the API refuses it with
+ * `tenant_changed` once another tab has switched, and this tab reloads.
+ */
+let shownTenant: string | null = null
+const tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('tenant')
+
+export function showTenant(id: string | null) {
+  shownTenant = id
+}
+
+/** After this tab switches or creates a business: other tabs reload into it. */
+export function announceTenant(id: string) {
+  shownTenant = id
+  tabs?.postMessage(id)
+}
+
+tabs?.addEventListener('message', (event: MessageEvent<string>) => {
+  if (shownTenant && event.data !== shownTenant) reloadIntoActiveTenant()
+})
+
+/** Drops everything on screen from the previous tenant. */
+export function reloadIntoActiveTenant() {
+  shownTenant = null
+  window.location.assign('/')
+}
+
 /** Typed client for the Hono API: request and response types come from the server routes. */
-export const client = hc<AppType>(window.location.origin)
+export const client = hc<AppType>(window.location.origin, {
+  headers: (): Record<string, string> => (shownTenant ? { 'x-tenant': shownTenant } : {}),
+})
 
 export class ApiError extends Error {
   constructor(
@@ -14,6 +44,10 @@ export class ApiError extends Error {
     super(message)
   }
 }
+
+/** Another tab switched the session to a different tenant. */
+export const isTenantChanged = (error: unknown) =>
+  error instanceof ApiError && error.code === 'tenant_changed'
 
 /** The user no longer has (or never picked) a tenant for this session. */
 export const isTenantAccessError = (error: unknown) =>
