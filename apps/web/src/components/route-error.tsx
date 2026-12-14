@@ -3,7 +3,7 @@ import { type ErrorComponentProps, Link, useNavigate, useRouter } from '@tanstac
 import { type ReactNode, useEffect, useState } from 'react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ApiError, isTenantAccessError } from '@/lib/api'
+import { ApiError, isTenantAccessError, showTenant } from '@/lib/api'
 import { authClient } from '@/lib/auth'
 
 function Message({ title, children }: { title: string; children: ReactNode }) {
@@ -67,6 +67,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
             setPending(true)
             // With no active tenant, the app layout picks another one or starts onboarding.
             await authClient.organization.setActive({ organizationId: null })
+            showTenant(null)
             queryClient.clear()
             await navigate({ to: '/' })
           }}

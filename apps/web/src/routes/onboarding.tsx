@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { client, ok } from '@/lib/api'
+import { announceTenant, client, ok } from '@/lib/api'
 import { authClient, authErrorMessage } from '@/lib/auth'
 
 export const Route = createFileRoute('/onboarding')({
@@ -46,10 +46,11 @@ function OnboardingPage() {
     if (!name) return
     setPending(true)
     setError(null)
-    const { error } = await authClient.organization.create({ name, slug: slugify(name) })
+    const { data, error } = await authClient.organization.create({ name, slug: slugify(name) })
     setPending(false)
     if (error) return setError(authErrorMessage(error))
-    // The new business becomes the active tenant; drop data cached from another one.
+    // The new business becomes the active tenant; drop data cached from another one, in any tab.
+    if (data) announceTenant(data.id)
     queryClient.clear()
     // Without a trial the business can't be used until a plan is paid.
     await navigate({ to: noTrial ? '/pengaturan/langganan' : '/mulai' })

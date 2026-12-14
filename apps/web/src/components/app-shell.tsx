@@ -33,7 +33,7 @@ import { AssistantLauncher } from '@/components/assistant/assistant-launcher'
 import { fileUrl } from '@/components/file-upload'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
-import { client, ok } from '@/lib/api'
+import { announceTenant, client, ok } from '@/lib/api'
 import { clearQuoteDrafts } from '@/lib/assistant'
 import { authClient } from '@/lib/auth'
 import { useCan, useSubscription, useSupportVisit, useTenant } from '@/lib/me'
@@ -161,7 +161,8 @@ function TenantBadge() {
     setOpen(false)
     const { error } = await authClient.organization.setActive({ organizationId })
     if (error) return
-    // Nothing cached from the previous tenant may show in the next one.
+    // Nothing cached from the previous tenant may show in the next one, in any tab.
+    announceTenant(organizationId)
     queryClient.clear()
     await navigate({ to: '/' })
   }

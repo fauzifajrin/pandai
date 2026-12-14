@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { AppShell } from '@/components/app-shell'
+import { showTenant } from '@/lib/api'
 import { authClient } from '@/lib/auth'
 import { meQuery } from '@/lib/me'
 
@@ -14,6 +15,7 @@ export const Route = createFileRoute('/_app')({
       const first = orgs?.[0]
       if (!first) throw redirect({ to: '/onboarding' })
       await authClient.organization.setActive({ organizationId: first.id })
+      showTenant(first.id)
     }
     // Menus depend on the role; load it before the first paint. Errors surface in the pages.
     await context.queryClient.prefetchQuery(meQuery)
