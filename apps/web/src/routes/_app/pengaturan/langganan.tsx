@@ -71,7 +71,7 @@ function statusText(b: Billing) {
     case 'suspended':
       return `Akun ditangguhkan${
         subscription.suspendReason ? `: ${subscription.suspendReason}` : ''
-      }. Hubungi support Fabrikasi.`
+      }. Hubungi support Pandai.`
   }
 }
 
@@ -497,7 +497,7 @@ function Leave({ data }: { data: Billing }) {
         : (await ok(client.api.billing.resume.$post())).json(),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['billing'] }),
   })
-  const exporting = useMutation({ mutationFn: () => exportAllData(org?.name ?? 'Fabrikasi') })
+  const exporting = useMutation({ mutationFn: () => exportAllData(org?.name ?? 'Pandai') })
   const { cancelAtPeriodEnd } = data.subscription
 
   return (

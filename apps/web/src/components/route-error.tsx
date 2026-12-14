@@ -80,7 +80,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   if (error instanceof ApiError && error.code === 'platform_admin_only') {
     return (
       <Message title="Khusus admin platform">
-        <p>Halaman ini hanya untuk tim Fabrikasi yang mengelola semua tenant.</p>
+        <p>Halaman ini hanya untuk tim Pandai yang mengelola semua tenant.</p>
         <Link to="/" className={buttonVariants()}>
           Ke dashboard
         </Link>

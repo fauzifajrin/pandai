@@ -160,7 +160,7 @@ describe('support access', () => {
         and(eq(schema.auditLog.tenantId, owner.orgId), eq(schema.auditLog.entityId, customer.id)),
       )
     expect(row).toMatchObject({
-      actorName: 'User platform-staff (support Fabrikasi)',
+      actorName: 'User platform-staff (support Pandai)',
       impersonatorId: expect.any(String),
     })
     const entered = await admin

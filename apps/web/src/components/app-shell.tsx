@@ -476,8 +476,7 @@ function SubscriptionGate({ children }: { children: ReactNode }) {
       <div className="mx-auto mt-10 grid max-w-md gap-2 rounded-xl border border-chrome bg-card p-6 text-center">
         <h1 className="text-lg font-semibold">Akun ditangguhkan</h1>
         <p className="text-sm text-muted-foreground">
-          Akses ke data usaha ini sedang dihentikan. Hubungi support Fabrikasi untuk membukanya
-          lagi.
+          Akses ke data usaha ini sedang dihentikan. Hubungi support Pandai untuk membukanya lagi.
         </p>
       </div>
     )

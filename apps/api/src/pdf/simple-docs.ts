@@ -159,7 +159,7 @@ function start(
   const d = docLabels[brand.language]
   const accent = accentColors(brand.color)
   const doc = newDocument(format, format === 'a5' ? 'landscape' : 'portrait', { italic: true })
-  doc.setProperties({ title: `${title(d)} ${number}`, creator: 'Fabrikasi' })
+  doc.setProperties({ title: `${title(d)} ${number}`, creator: 'Pandai' })
   return { t, d, accent, doc }
 }
 

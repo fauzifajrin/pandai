@@ -40,7 +40,7 @@ export const auth = betterAuth({
     // Optional per user (PRD: 2FA for owners): a code from an authenticator app after the
     // password, with one-time backup codes. Google sign-in relies on the Google account's own.
     twoFactor({
-      issuer: 'Fabrikasi',
+      issuer: 'Pandai',
       backupCodeOptions: { amount: 10, length: 10 },
     }),
     organization({
@@ -151,7 +151,7 @@ export const auth = betterAuth({
 
 export type Session = typeof auth.$Infer.Session
 
-const suspendedMessage = 'Akun ini ditangguhkan. Hubungi support Fabrikasi.'
+const suspendedMessage = 'Akun ini ditangguhkan. Hubungi support Pandai.'
 
 /** Refuses a team or organization change while the platform has suspended the tenant. */
 async function notSuspended(tenantId: string) {

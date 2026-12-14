@@ -308,7 +308,7 @@ function TeamPage() {
 }
 
 /**
- * The tenant lets the Fabrikasi support team in, for a day or a week, and can
+ * The tenant lets the Pandai support team in, for a day or a week, and can
  * take it back. Everything support does is logged under their name.
  */
 function SupportAccess({ until }: { until: string | null }) {
@@ -323,7 +323,7 @@ function SupportAccess({ until }: { until: string | null }) {
       <CardHeader className="block">
         <CardTitle className="flex items-center gap-2">
           <ShieldCheck className="size-4 text-faint" aria-hidden="true" />
-          Akses tim support Fabrikasi
+          Akses tim support Pandai
         </CardTitle>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
           Tim support hanya bisa masuk ke data usahamu kalau diizinkan di sini. Semua yang mereka

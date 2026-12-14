@@ -2,7 +2,8 @@
 @import "@fontsource-variable/geist";
 
 /*
- * Style A "Premium bersih" from the design prototype.
+ * Style A "Premium bersih" from the design prototype, in the Pandai brand colours:
+ * navy from the logo for actions and focus (its amber spark stays in the logo).
  * Semantic names follow shadcn/ui so `shadcn add` components fit without edits.
  */
 :root {
@@ -12,19 +13,19 @@
   --card-foreground: #161b21;
   --popover: #ffffff;
   --popover-foreground: #161b21;
-  --primary: #0f6b6b;
-  --primary-hover: #0b5757;
+  --primary: #1a3b5d;
+  --primary-hover: #0f2a44;
   --primary-foreground: #ffffff;
   --secondary: #f3f5f7;
   --secondary-foreground: #161b21;
   --muted: #f3f5f7;
   --muted-foreground: #5f6a75;
-  --accent: #ecf5f5;
-  --accent-foreground: #0b5757;
+  --accent: #edf2f8;
+  --accent-foreground: #0f2a44;
   --destructive: #b42318;
   --border: #e3e7ec;
   --input: #d3d9df;
-  --ring: #0f6b6b;
+  --ring: #1a3b5d;
   --radius: 0.5rem;
 }
 
@@ -57,7 +58,7 @@
   --color-chrome: #e6e9ed;
   --color-hover: #f3f5f7;
   --color-subtle: #f8f9fa;
-  --color-accent-tint: #e3f0f0;
+  --color-accent-tint: #e4ecf5;
   --color-overdue: #d92d20;
 
   --color-err: #b42318;
@@ -84,7 +85,7 @@
     @apply bg-background font-sans text-sm text-foreground;
   }
   ::selection {
-    background: #cfe5e5;
+    background: #d3e0ee;
   }
   :focus-visible {
     outline: 2px solid var(--ring);

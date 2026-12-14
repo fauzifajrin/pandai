@@ -1,9 +1,9 @@
-/** Panduan Fabrikasi: how to use the app, for the AI assistant and the Help page. */
-export const appGuide = `# Panduan Fabrikasi
+/** Panduan Pandai: how to use the app, for the AI assistant and the Help page. */
+export const appGuide = `# Panduan Pandai
 
-## Tentang Fabrikasi
+## Tentang Pandai
 
-Fabrikasi adalah aplikasi untuk usaha fabrikasi baja, stainless dan bengkel las. Semua pekerjaan ada di satu tempat: dari orang tanya harga, hitung HPP, kirim penawaran, jalankan proyek, kirim barang, serah terima, tagih invoice, sampai catat kas, pembelian, stok dan alat.
+Pandai adalah aplikasi untuk usaha fabrikasi baja, stainless dan bengkel las. Semua pekerjaan ada di satu tempat: dari orang tanya harga, hitung HPP, kirim penawaran, jalankan proyek, kirim barang, serah terima, tagih invoice, sampai catat kas, pembelian, stok dan alat.
 
 Alur kerja yang paling umum:
 1. Catat calon pelanggan di [Leads](/leads).
@@ -335,7 +335,7 @@ Tab [Umur piutang](/invoice/aging) menunjukkan invoice yang belum lunas per cust
 Tab [Faktur pajak](/invoice/faktur-pajak) berisi faktur pajak keluaran per masa pajak.
 1. Pilih masa pajak (bulan), pilih invoice yang mau diunggah, lalu klik **Unduh XML Coretax**.
 2. Di Coretax, buka e-Faktur, Pajak Keluaran, Impor Data, lalu pilih file XML tadi. Periksa draf faktur, unggah dan tandatangani. NSFP terbit setelah disetujui.
-3. Kembali ke Fabrikasi, klik **Isi NSFP** di baris invoice-nya, isi nomor dan tanggal faktur, lalu **Simpan**.
+3. Kembali ke Pandai, klik **Isi NSFP** di baris invoice-nya, isi nomor dan tanggal faktur, lalu **Simpan**.
 
 Batas unggah faktur adalah tanggal 20 bulan berikutnya. Status baris: **Siap diekspor**, **Perlu dilengkapi** (mis. NPWP atau NIK pelanggan belum diisi; klik **Lengkapi di data pelanggan**), **Sudah diekspor**, dan **Ada NSFP**.
 
@@ -489,7 +489,7 @@ Butuh minimal dua akun aktif. Transfer tidak bisa diubah. Kalau salah, buka tran
 ### Akun kas dan bank
 1. Buka tab [Akun](/kas/akun), klik **Tambah akun**.
 2. Isi **Nama akun** (mis. BCA Operasional), **Jenis** (Kas atau Bank), **Bank** dan **Nomor rekening**.
-3. Isi **Saldo awal**, yaitu saldo sebelum transaksi pertama yang dicatat di Fabrikasi.
+3. Isi **Saldo awal**, yaitu saldo sebelum transaksi pertama yang dicatat di Pandai.
 4. Klik **Tambah akun**.
 
 Saldo akun dihitung dari saldo awal ditambah semua transaksinya.
@@ -596,7 +596,7 @@ Undangan yang belum diterima ada di **Undangan tertunda**, bisa dikirim ulang le
 
 Di kartu **Anggota**, ganti peran seseorang lewat pilihan perannya, atau klik ikon keluarkan untuk mengeluarkannya. Peran Pemilik tidak bisa dipindahkan dari aplikasi.
 
-**Akses tim support Fabrikasi**: tim support hanya bisa masuk ke data usahamu kalau diizinkan. Klik **Izinkan 24 jam** atau **Izinkan 7 hari**, dan **Cabut izin** untuk mengakhiri. Semua yang mereka ubah tercatat di log aktivitas.
+**Akses tim support Pandai**: tim support hanya bisa masuk ke data usahamu kalau diizinkan. Klik **Izinkan 24 jam** atau **Izinkan 7 hari**, dan **Cabut izin** untuk mengakhiri. Semua yang mereka ubah tercatat di log aktivitas.
 
 ### Langganan (/pengaturan/langganan)
 Hanya untuk Pemilik. Isinya status langganan, pemakaian (**Pengguna**, **Proyek aktif**, **Storage**), pilihan paket dan riwayat tagihan.
@@ -687,7 +687,7 @@ Siklus langganan:
 - **Aktif**: langganan sudah dibayar. Tagihan berikutnya dibuat 7 hari sebelum periode berakhir.
 - **Menunggu pembayaran**: periode sudah lewat dan belum dibayar. Masa tenggang 7 hari, aplikasi masih bisa dipakai penuh.
 - **Baca saja**: setelah masa tenggang, data hanya bisa dilihat dan diekspor. Tidak bisa menambah atau mengubah apa pun. Data dihapus 90 hari kemudian kalau tetap tidak dibayar.
-- **Ditangguhkan**: akses dihentikan oleh Fabrikasi. Hubungi support Fabrikasi.
+- **Ditangguhkan**: akses dihentikan oleh Pandai. Hubungi support Pandai.
 
 Upgrade langsung berlaku hari itu, dan sisa hari paket lama dipotong dari tagihan. Bayar tahunan gratis 2 bulan. Hanya Pemilik yang bisa memilih paket dan membayar; anggota lain diminta menghubungi owner.
 

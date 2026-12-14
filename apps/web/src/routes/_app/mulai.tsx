@@ -65,7 +65,7 @@ function SetupPage() {
         <div className="flex items-baseline justify-between gap-3 text-sm">
           <span className="font-medium">
             {data.complete
-              ? 'Semua langkah selesai. Fabrikasi siap dipakai.'
+              ? 'Semua langkah selesai. Pandai siap dipakai.'
               : `${data.doneCount} dari ${total} langkah selesai`}
           </span>
           {data.complete ? (

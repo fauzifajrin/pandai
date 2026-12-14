@@ -227,7 +227,7 @@ describe('asking', () => {
     // The model was told the rules, the guide and who is asking; the guide is cached.
     const first = model.doStreamCalls[0]
     const system = first?.prompt.filter((m) => m.role === 'system') ?? []
-    expect(system[0]?.content).toContain('Asisten Fabrikasi')
+    expect(system[0]?.content).toContain('Asisten Pandai')
     expect(system[0]?.content).toContain('<panduan_fabrikasi>')
     expect(system[0]?.providerOptions).toMatchObject({
       anthropic: { cacheControl: { type: 'ephemeral' } },
