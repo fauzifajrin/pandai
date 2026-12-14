@@ -30,6 +30,7 @@ import { projects } from './routes/projects'
 import { publicQuotes } from './routes/public'
 import { purchases } from './routes/purchases'
 import { quotes } from './routes/quotes'
+import { reports } from './routes/reports'
 import { settings } from './routes/settings'
 import { stock } from './routes/stock'
 import { taxInvoices } from './routes/tax-invoices'
@@ -55,6 +56,7 @@ const routes = app
   .route('/api/me', me)
   .route('/api/account', account)
   .route('/api/dashboard', dashboard)
+  .route('/api/reports', reports)
   .route('/api/customers', customers)
   .route('/api/vendors', vendors)
   .route('/api/files', files)

@@ -520,6 +520,14 @@ Tab [Ekspor akuntansi](/kas/akuntansi) menyusun jurnal penjualan, pembayaran dan
 
 Siapa yang bisa apa: Pemilik, Admin dan Keuangan bisa mencatat, mengubah, impor, transfer, dan mengatur akun serta kategori. Viewer hanya melihat buku kas dan ekspor akuntansi. Lapangan hanya mencatat biaya proyek miliknya sendiri.
 
+## Laporan (/laporan)
+Halaman [Laporan](/laporan) merangkum usaha per periode: **Bulan ini**, **Kuartal ini**, atau **Tahun ini** sampai hari ini, dibanding rentang yang sama di periode sebelumnya (misalnya 1–14 Des dibanding 1–14 Nov). Bisa dibuka Pemilik, Admin, Keuangan, dan Viewer (lihat saja).
+- Kartu di atas: uang masuk, penawaran menang, nilai yang ditagihkan, dan kontrak baru, lengkap dengan naik/turunnya dan garis tren 6 atau 12 bulan.
+- Tab **Penjualan**: tingkat menang, ukuran penjualan dibanding periode lalu, pelanggan teratas, dan **Peluang yang bisa ditutup** (penawaran menunggu jawaban, kedaluwarsa, draft belum dikirim, leads yang waktunya di-follow up) dengan perkiraan nilai yang bisa jadi.
+- Tab **Keuangan**: persentase tagihan yang dibayar tepat waktu, umur piutang, grafik dari uang masuk sampai yang tersisa per kategori biaya, dan **Uang yang bisa ditarik** (invoice lewat jatuh tempo, jatuh tempo 7 hari lagi, draft invoice, termin proyek selesai yang belum ditagih, hutang vendor).
+- Tab **Proyek**: persentase proyek sesuai jadwal, margin per proyek dibanding rencana HPP, proyek per tahap, dan yang perlu ditangani (lewat target, biaya melebihi rencana, stok di bawah minimum).
+Setiap baris celah punya tombol yang langsung membuka halaman untuk menyelesaikannya.
+
 ## Pelanggan (/pelanggan)
 
 Data customer yang dipakai di penawaran, proyek, invoice dan faktur pajak.
