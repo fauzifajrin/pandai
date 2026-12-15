@@ -37,7 +37,11 @@ export default defineConfig({
         ],
       },
       // Company websites (incl. the home page at `/`) are pages of their own, not the app.
-      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/w\//, /^\/(\?.*)?$/] },
+      // `directoryIndex: ''` stops the precache answering `/` with the app's index.html.
+      workbox: {
+        directoryIndex: '',
+        navigateFallbackDenylist: [/^\/api\//, /^\/w\//, /^\/(\?.*)?$/],
+      },
     }),
   ],
   resolve: {
