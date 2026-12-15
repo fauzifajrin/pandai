@@ -99,6 +99,21 @@ function tooManyLeads(key: string, now = Date.now()) {
   if (recentLeads.size > 10_000) recentLeads.clear()
   return false
 }
+/** Requests already kept, by tenant and form id: a resend answers OK without a second lead. */
+const keptRequests = new Map<string, number>()
+const KEPT_MS = 24 * 60 * 60 * 1000
+const wasKept = (key: string, now = Date.now()) =>
+  now - (keptRequests.get(key) ?? -KEPT_MS) < KEPT_MS
+/** Marks the request as kept; true when it already was. */
+function alreadyKept(key: string, now = Date.now()) {
+  if (wasKept(key, now)) return true
+  if (keptRequests.size > 10_000) {
+    for (const [k, t] of keptRequests) if (now - t >= KEPT_MS) keptRequests.delete(k)
+    if (keptRequests.size > 10_000) keptRequests.clear()
+  }
+  keptRequests.set(key, now)
+  return false
+}
 const visitorIp = (c: Context) =>
   c.req.header('cf-connecting-ip') ??
   c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
@@ -147,8 +162,16 @@ export const sites = new Hono()
     slugParam,
     zValidator('json', websiteLeadInput, (result, c) => {
       if (!result.success) {
-        const message = result.error.issues[0]?.message ?? 'Isian tidak valid'
-        return c.json({ error: 'invalid_input' as const, message }, 400)
+        const issue = result.error.issues[0]
+        const field = typeof issue?.path[0] === 'string' ? issue.path[0] : undefined
+        return c.json(
+          {
+            error: 'invalid_input' as const,
+            message: issue?.message ?? 'Isian tidak valid',
+            field,
+          },
+          400,
+        )
       }
     }),
     async (c) => {
@@ -158,16 +181,24 @@ export const sites = new Hono()
       const input = c.req.valid('json')
       // A bot filled the hidden field: pretend it worked, keep nothing.
       if (input.hp) return c.json({ ok: true }, 201)
+      const kept = input.rid ? `${site.tenantId}:${input.rid}` : null
+      if (kept && wasKept(kept)) return c.json({ ok: true }, 201)
       if (tooManyLeads(`${site.tenantId}:${visitorIp(c)}`)) {
         return c.json(
           { error: 'rate_limited', message: 'Terlalu banyak permintaan. Coba lagi nanti.' },
           429,
         )
       }
-      await withTenant(db, site.tenantId, (tx) => submitWebsiteLead(tx, site.tenantId, input), {
-        id: '',
-        name: 'Website (pengunjung)',
-      })
+      if (kept && alreadyKept(kept)) return c.json({ ok: true }, 201)
+      try {
+        await withTenant(db, site.tenantId, (tx) => submitWebsiteLead(tx, site.tenantId, input), {
+          id: '',
+          name: 'Website (pengunjung)',
+        })
+      } catch (err) {
+        if (kept) keptRequests.delete(kept)
+        throw err
+      }
       return c.json({ ok: true }, 201)
     },
   )

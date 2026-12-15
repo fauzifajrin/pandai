@@ -267,12 +267,67 @@ button {
   width: 20px;
   height: 20px;
 }
+.mnav {
+  display: none;
+  position: relative;
+}
+.mnav summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+.mnav summary::-webkit-details-marker {
+  display: none;
+}
+.mnav summary svg {
+  width: 20px;
+  height: 20px;
+}
+.mnav[open] summary {
+  background: rgba(255, 255, 255, 0.18);
+}
+.mnav-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(280px, calc(100vw - 32px));
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 22px;
+  background: #0e1015;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 40px -16px rgba(0, 0, 0, 0.6);
+}
+.mnav-panel a:not(.btn) {
+  color: #e6e7ea;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+.mnav-panel a:not(.btn):hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.mnav-panel .btn {
+  margin-top: 6px;
+  justify-content: space-between;
+}
 @media (max-width: 960px) {
   .nav .links {
     display: none;
   }
   .nav .cta {
     margin-left: auto;
+  }
+  .mnav {
+    display: block;
   }
 }
 @media (max-width: 520px) {
@@ -1839,25 +1894,22 @@ h2 em.s {
   padding: 10px 12px;
   background: #1f2c34;
 }
-.phone .type div {
+.phone .type button {
   flex: 1;
   height: 40px;
   border-radius: 999px;
+  border: 0;
   background: #2a3942;
-  color: #8696a0;
-  font-size: 14px;
+  color: #e9edef;
+  font: 500 14px var(--sans);
   display: flex;
   align-items: center;
-  padding: 0 16px;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
 }
-.phone .type i {
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: #00a884;
-  display: grid;
-  place-items: center;
-  color: #fff;
+.phone .type button:hover {
+  background: #34454f;
 }
 .phone .type svg {
   width: 18px;
@@ -2482,15 +2534,17 @@ html[data-intro="pin"] .stage .main {
   color: #c9d3e8;
 }
 
-/* reveal */
-.rv {
+/* reveal: hidden only while the page script runs (html.js, set in <head>) */
+.js .rv {
   opacity: 0;
   transform: translateY(28px);
+}
+.rv {
   transition:
     opacity 0.9s var(--ease),
     transform 0.9s var(--ease);
 }
-.rv.in {
+.js .rv.in {
   opacity: 1;
   transform: none;
 }
@@ -2515,7 +2569,7 @@ html[data-intro="pin"] .stage .main {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .rv,
+  .js .rv,
   .fade-up,
   h1 .w {
     opacity: 1;
@@ -2635,6 +2689,88 @@ html[data-intro="pin"] .stage .main {
 }
 .wiz .send .note.err {
   color: #ffb4b4;
+}
+.wiz .send .note a {
+  color: #fff;
+  text-decoration: underline;
+  font-weight: 600;
+}
+.wiz [hidden] {
+  display: none !important;
+}
+.field .req {
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--brand-lite);
+  margin-left: 4px;
+}
+.field .ferr {
+  font-size: 13px;
+  color: #ffb4b4;
+}
+.field .ferr:empty {
+  display: none;
+}
+.field input[aria-invalid="true"] {
+  border-color: #ff8a8a;
+}
+.wiz-off {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+  color: var(--on-dark-2);
+}
+.wiz-off a {
+  color: #fff;
+  text-decoration: underline;
+}
+.wiz .done {
+  margin-top: 8px;
+  padding: 18px;
+  border-radius: 18px;
+  background: rgba(37, 211, 102, 0.08);
+  border: 1px solid rgba(37, 211, 102, 0.3);
+  outline: none;
+}
+.wiz .done p {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  color: var(--on-dark-2);
+}
+.wiz .done p b {
+  color: #fff;
+}
+.wiz .done .acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.wiz .done .btn svg.wa,
+.wiz .done .btn svg.cp {
+  width: 18px;
+  height: 18px;
+}
+.wiz .done .btn svg.wa {
+  color: #1faa59;
+}
+.wiz .done .lnk {
+  border: 0;
+  background: none;
+  padding: 8px 4px;
+  color: var(--on-dark-2);
+  font: 500 14px var(--sans);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.opt:disabled,
+.field input:disabled,
+.field select:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 .wiz .hp {
   position: absolute;

@@ -1,6 +1,8 @@
 // Company website: intro transition, reveals, and the quote form. Every part is
 // optional, because a section only exists when the tenant filled it in.
 ;(() => {
+  // Tells the guard in <head> the script runs, so revealed sections stay hidden until in view.
+  window.__site = true
   const cfg = JSON.parse(document.getElementById('site-data')?.textContent || '{}')
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   const $ = (id) => document.getElementById(id)
@@ -205,9 +207,21 @@
     })
   }
 
+  // mobile menu: closes once a section is picked or the page is tapped elsewhere
+  const mnav = $('mnav')
+  if (mnav) {
+    mnav.addEventListener('click', (e) => {
+      if (e.target.closest('a')) mnav.open = false
+    })
+    document.addEventListener('click', (e) => {
+      if (mnav.open && !mnav.contains(e.target)) mnav.open = false
+    })
+  }
+
   // quote form: saved as a lead, then the chat opens on WhatsApp with the same text
   const wizard = $('wizard')
   if (!wizard) return
+  $('wiz-off')?.remove()
   const jobs = [...document.querySelectorAll('#jobs .opt')]
   const field = (id) => $(id)?.value.trim() ?? ''
   const picked = () =>
@@ -226,16 +240,12 @@
   const now = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
   const preview = $('preview')
   const render = () => {
-    if (preview) {
-      preview.textContent = ''
-      preview.append(message())
-      const s = document.createElement('small')
-      s.textContent = now()
-      preview.append(s)
-    }
-    $('p1')?.classList.toggle('on', picked().length > 0)
-    $('p2')?.classList.toggle('on', Boolean(field('size') && field('loc')))
-    $('p3')?.classList.toggle('on', Boolean(field('who') && field('phone')))
+    if (!preview) return
+    preview.textContent = ''
+    preview.append(message())
+    const s = document.createElement('small')
+    s.textContent = now()
+    preview.append(s)
   }
   for (const b of jobs) {
     b.addEventListener('click', () => {
@@ -243,37 +253,102 @@
       render()
     })
   }
-  wizard.addEventListener('input', render)
+  wizard.addEventListener('input', (e) => {
+    if (e.target.id === 'who' || e.target.id === 'phone') fieldError(e.target.id, '')
+    render()
+  })
   for (const a of document.querySelectorAll('[data-job]')) {
     a.addEventListener('click', () => {
       const b = jobs.find((x) => x.textContent === a.dataset.job)
-      if (b) {
+      if (b && !sent) {
         b.setAttribute('aria-pressed', 'true')
         render()
       }
     })
   }
-  render()
 
   const note = $('wiz-note')
   const button = wizard.querySelector('button[type=submit]')
-  const say = (text, error = false) => {
+  const sendRow = $('wiz-send')
+  const donePanel = $('wiz-done')
+  const waLink = (text) => `https://wa.me/${cfg.wa}?text=${encodeURIComponent(text)}`
+  const say = (text, error = false, link = null) => {
     if (!note) return
     note.textContent = text
     note.classList.toggle('err', error)
+    if (link) {
+      const a = document.createElement('a')
+      a.href = link.href
+      a.target = '_blank'
+      a.rel = 'noopener'
+      a.textContent = link.text
+      note.append(' ', a)
+    }
   }
+  function fieldError(id, text) {
+    const err = $(`${id}-err`)
+    if (err) err.textContent = text
+    if (text) $(id)?.setAttribute('aria-invalid', 'true')
+    else $(id)?.removeAttribute('aria-invalid')
+  }
+  // Same rule as the server (phoneDigitsOk): separators allowed, 8 to 15 digits.
+  const phoneProblem = (v) => {
+    if (!v) return 'Isi nomor WhatsApp atau HP.'
+    if (!/^[0-9+()\-.\s]+$/.test(v)) return 'Nomor hanya boleh angka, spasi, +, - atau titik.'
+    const n = v.replace(/\D/g, '').length
+    return n >= 8 && n <= 15 ? '' : 'Nomor harus 8–15 angka.'
+  }
+  /** Ids of the fields that need fixing, in page order. */
+  const check = () => {
+    const bad = []
+    const phone = phoneProblem(field('phone'))
+    fieldError('phone', phone)
+    if (phone) bad.push('phone')
+    fieldError('who', field('who') ? '' : 'Isi nama Anda.')
+    if (!field('who')) bad.push('who')
+    return bad
+  }
+
+  // One id per filled-in form: a resend of the same request is kept once.
+  const newId = () =>
+    crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  let rid = newId()
+  /** The message of the kept request; the form is locked while it's set. */
+  let sent = null
+  const lock = (on) => {
+    for (const el of wizard.querySelectorAll('input, select, .opt')) el.disabled = on
+  }
+  const finish = (text, chat) => {
+    sent = text
+    lock(true)
+    if (sendRow) sendRow.hidden = true
+    const open = $('wa-open')
+    if (open) open.href = waLink(text)
+    if (donePanel) {
+      donePanel.hidden = false
+      donePanel.focus({ preventScroll: true })
+    }
+    if (chat) {
+      chat.opener = null
+      chat.location.href = waLink(text)
+    }
+  }
+
   wizard.addEventListener('submit', async (e) => {
     e.preventDefault()
-    if (!field('who') || !field('phone')) {
-      say('Isi nama dan nomor WhatsApp dulu ya.', true)
-      ;(field('who') ? $('phone') : $('who'))?.focus()
+    if (sent !== null) return
+    const bad = check()
+    if (bad.length) {
+      say('Periksa isian yang ditandai.', true)
+      $(bad[0])?.focus()
       return
     }
-    // Opened now, while the click still counts as the user's, so it isn't blocked.
+    // Opened now, while the click still counts as the user's; may still be blocked.
     const chat = cfg.wa ? open('', '_blank') : null
     const text = message()
     button.disabled = true
     say('Mengirim…')
+    let kept = false
     try {
       const res = await fetch(`/w/${cfg.slug}/lead`, {
         method: 'POST',
@@ -287,30 +362,80 @@
           company: field('company'),
           phone: field('phone'),
           hp: field('hp'),
+          rid,
         }),
       })
-      if (!res.ok) {
+      if (res.ok) kept = true
+      else {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.message || 'Gagal mengirim')
+        const id = { phone: 'phone', name: 'who' }[body.field]
+        chat?.close()
+        if (res.status === 400 && id) {
+          fieldError(id, body.message)
+          say('Periksa isian yang ditandai.', true)
+          $(id)?.focus()
+        } else {
+          failed(body.message || 'Gagal mengirim', text)
+        }
       }
-      say(
-        cfg.wa
-          ? 'Terkirim. Lanjutkan di WhatsApp untuk kirim foto atau gambar.'
-          : 'Terkirim. Kami hubungi Anda secepatnya.',
-      )
-    } catch (err) {
-      say(
-        cfg.wa
-          ? 'Form gagal terkirim, tapi pesan WhatsApp tetap bisa dikirim.'
-          : `${err.message}. Coba lagi sebentar lagi.`,
-        true,
-      )
+    } catch {
+      chat?.close()
+      failed('Koneksi terputus', text)
     } finally {
       button.disabled = false
     }
-    if (chat) {
-      chat.opener = null
-      chat.location.href = `https://wa.me/${cfg.wa}?text=${encodeURIComponent(text)}`
-    }
+    if (kept) finish(text, chat)
   })
+  function failed(reason, text) {
+    const why = `${reason.replace(/\.$/, '')}. Permintaan belum tercatat —`
+    if (cfg.wa) {
+      say(`${why} coba lagi, atau`, true, {
+        href: waLink(text),
+        text: 'kirim langsung lewat WhatsApp',
+      })
+    } else say(`${why} coba lagi sebentar lagi.`, true)
+  }
+
+  // copy the message, for when WhatsApp doesn't open by itself
+  const copyText = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      const t = document.createElement('textarea')
+      t.value = text
+      t.setAttribute('readonly', '')
+      t.style.cssText = 'position:fixed;opacity:0'
+      document.body.append(t)
+      t.select()
+      const ok = document.execCommand('copy')
+      t.remove()
+      return ok
+    }
+  }
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    const label = b.querySelector('span')
+    b.addEventListener('click', async () => {
+      const ok = await copyText(sent ?? message())
+      if (!label) return
+      label.textContent = ok ? 'Tersalin' : 'Gagal menyalin'
+      setTimeout(() => {
+        label.textContent = 'Salin pesan'
+      }, 2000)
+    })
+  }
+
+  $('wiz-new')?.addEventListener('click', () => {
+    sent = null
+    rid = newId()
+    lock(false)
+    wizard.reset()
+    for (const b of jobs) b.setAttribute('aria-pressed', 'false')
+    if (donePanel) donePanel.hidden = true
+    if (sendRow) sendRow.hidden = false
+    say('')
+    render()
+    jobs[0]?.focus()
+  })
+  render()
 })()

@@ -112,7 +112,8 @@ export type WebsiteInput = z.infer<typeof websiteInput>
 
 /** What a visitor sends through the quote form. */
 export const websiteLeadInput = z.object({
-  jobs: list(filled(60), 8).default([]),
+  /** Up to eight services plus "Lainnya". */
+  jobs: list(filled(60), 9).default([]),
   size: text(200).default(''),
   location: text(120).default(''),
   when: text(40).default(''),
@@ -121,13 +122,22 @@ export const websiteLeadInput = z.object({
   phone: z
     .string()
     .trim()
-    .min(6, 'Isi nomor WhatsApp atau HP')
+    .min(1, 'Isi nomor WhatsApp atau HP')
     .max(30)
-    .regex(/^[0-9+()\-.\s]+$/, 'Nomor tidak valid'),
+    .regex(/^[0-9+()\-.\s]+$/, 'Nomor hanya boleh angka, spasi, +, - atau titik')
+    .refine(phoneDigitsOk, 'Nomor harus 8–15 angka'),
   /** Left empty by people; bots fill every field. */
   hp: z.string().max(200).optional(),
+  /** One per filled-in form, so a resend of the same request is kept once. */
+  rid: z.string().max(64).optional(),
 })
 export type WebsiteLeadInput = z.infer<typeof websiteLeadInput>
+
+/** A phone number a person could call back: 8 to 15 digits, separators aside. Mirrored in site.js. */
+export function phoneDigitsOk(phone: string) {
+  const n = phone.replace(/\D/g, '').length
+  return n >= 8 && n <= 15
+}
 
 /** "0812-3456-7890" or "+62 812…" → "6281234567890". Null for landlines and anything else. */
 export function whatsappDigits(phone: string | null | undefined) {
