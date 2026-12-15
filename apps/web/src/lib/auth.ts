@@ -48,7 +48,7 @@ export function authErrorMessage(error: { code?: string; message?: string } | nu
 export function safeRedirect(target: unknown) {
   return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//')
     ? target
-    : '/'
+    : '/dashboard'
 }
 
 /** Unwraps a Better Auth client call: returns its data or throws with a readable message. */

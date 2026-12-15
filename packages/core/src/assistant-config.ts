@@ -185,7 +185,9 @@ const suggestions: Suggestion[] = [
 ]
 
 /** Up to four example questions for the page the member is on. */
-export function suggestedQuestions(path: string, can: (p: Permission) => boolean) {
+export function suggestedQuestions(page: string, can: (p: Permission) => boolean) {
+  // The dashboard was `/` before it moved to /dashboard; its questions are keyed `/`.
+  const path = page === '/dashboard' ? '/' : page
   const fits = (s: Suggestion) =>
     s.paths.some((p) => (p === '/' ? path === '/' : path === p || path.startsWith(`${p}/`)))
   const allowed = (s: Suggestion) => !s.needs || s.needs.some(can)

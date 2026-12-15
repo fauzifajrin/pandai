@@ -19,6 +19,9 @@ export default defineConfig({
         short_name: 'Pandai',
         lang: 'id',
         display: 'standalone',
+        // `/` is the company website on the server; the installed app opens on its dashboard.
+        start_url: '/dashboard',
+        scope: '/',
         theme_color: '#0F2A44',
         background_color: '#F6F7F9',
         icons: [
@@ -33,8 +36,8 @@ export default defineConfig({
           },
         ],
       },
-      // Company websites are pages of their own, not the app.
-      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/w\//] },
+      // Company websites (incl. the home page at `/`) are pages of their own, not the app.
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/w\//, /^\/(\?.*)?$/] },
     }),
   ],
   resolve: {

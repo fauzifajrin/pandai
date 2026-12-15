@@ -9,13 +9,14 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
-import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAkunRouteImport } from './routes/_app/akun'
 import { Route as AppBantuanRouteImport } from './routes/_app/bantuan'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppLaporanRouteImport } from './routes/_app/laporan'
 import { Route as AppMulaiRouteImport } from './routes/_app/mulai'
 import { Route as AppPelangganRouteImport } from './routes/_app/pelanggan'
@@ -84,6 +85,11 @@ import { Route as AppProyekIdEditRouteImport } from './routes/_app/proyek/$id/ed
 import { Route as AppSuratJalanIdIndexRouteImport } from './routes/_app/surat-jalan/$id/index'
 import { Route as AppSuratJalanIdEditRouteImport } from './routes/_app/surat-jalan/$id/edit'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
@@ -103,11 +109,6 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppIndexRoute = AppIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppAkunRoute = AppAkunRouteImport.update({
   id: '/akun',
   path: '/akun',
@@ -116,6 +117,11 @@ const AppAkunRoute = AppAkunRouteImport.update({
 const AppBantuanRoute = AppBantuanRouteImport.update({
   id: '/bantuan',
   path: '/bantuan',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLaporanRoute = AppLaporanRouteImport.update({
@@ -455,13 +461,14 @@ const AppSuratJalanIdEditRoute = AppSuratJalanIdEditRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
-  '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/akun': typeof AppAkunRoute
   '/bantuan': typeof AppBantuanRoute
+  '/dashboard': typeof AppDashboardRoute
   '/laporan': typeof AppLaporanRoute
   '/mulai': typeof AppMulaiRoute
   '/pelanggan': typeof AppPelangganRoute
@@ -530,10 +537,12 @@ export interface FileRoutesByFullPath {
   '/surat-jalan/$id/': typeof AppSuratJalanIdIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/akun': typeof AppAkunRoute
   '/bantuan': typeof AppBantuanRoute
+  '/dashboard': typeof AppDashboardRoute
   '/laporan': typeof AppLaporanRoute
   '/mulai': typeof AppMulaiRoute
   '/pelanggan': typeof AppPelangganRoute
@@ -542,7 +551,6 @@ export interface FileRoutesByTo {
   '/admin/asisten': typeof AdminAsistenRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
-  '/': typeof AppIndexRoute
   '/admin': typeof AdminIndexRoute
   '/aset/$id': typeof AppAsetIdRoute
   '/bast/baru': typeof AppBastBaruRoute
@@ -604,6 +612,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
@@ -611,6 +620,7 @@ export interface FileRoutesById {
   '/_app/pengaturan': typeof AppPengaturanRouteRouteWithChildren
   '/_app/akun': typeof AppAkunRoute
   '/_app/bantuan': typeof AppBantuanRoute
+  '/_app/dashboard': typeof AppDashboardRoute
   '/_app/laporan': typeof AppLaporanRoute
   '/_app/mulai': typeof AppMulaiRoute
   '/_app/pelanggan': typeof AppPelangganRoute
@@ -619,7 +629,6 @@ export interface FileRoutesById {
   '/admin/asisten': typeof AdminAsistenRoute
   '/p/$token': typeof PTokenRoute
   '/undangan/$id': typeof UndanganIdRoute
-  '/_app/': typeof AppIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/_app/aset/$id': typeof AppAsetIdRoute
   '/_app/bast/baru': typeof AppBastBaruRoute
@@ -682,13 +691,14 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/admin'
     | '/'
+    | '/admin'
     | '/login'
     | '/onboarding'
     | '/pengaturan'
     | '/akun'
     | '/bantuan'
+    | '/dashboard'
     | '/laporan'
     | '/mulai'
     | '/pelanggan'
@@ -757,10 +767,12 @@ export interface FileRouteTypes {
     | '/surat-jalan/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/login'
     | '/onboarding'
     | '/akun'
     | '/bantuan'
+    | '/dashboard'
     | '/laporan'
     | '/mulai'
     | '/pelanggan'
@@ -769,7 +781,6 @@ export interface FileRouteTypes {
     | '/admin/asisten'
     | '/p/$token'
     | '/undangan/$id'
-    | '/'
     | '/admin'
     | '/aset/$id'
     | '/bast/baru'
@@ -830,6 +841,7 @@ export interface FileRouteTypes {
     | '/surat-jalan/$id'
   id:
     | '__root__'
+    | '/'
     | '/admin'
     | '/_app'
     | '/login'
@@ -837,6 +849,7 @@ export interface FileRouteTypes {
     | '/_app/pengaturan'
     | '/_app/akun'
     | '/_app/bantuan'
+    | '/_app/dashboard'
     | '/_app/laporan'
     | '/_app/mulai'
     | '/_app/pelanggan'
@@ -845,7 +858,6 @@ export interface FileRouteTypes {
     | '/admin/asisten'
     | '/p/$token'
     | '/undangan/$id'
-    | '/_app/'
     | '/admin/'
     | '/_app/aset/$id'
     | '/_app/bast/baru'
@@ -907,6 +919,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  IndexRoute: typeof IndexRoute
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
@@ -917,6 +930,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app': {
       id: '/_app'
       path: ''
@@ -945,13 +965,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/': {
-      id: '/_app/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof AppIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/akun': {
       id: '/_app/akun'
       path: '/akun'
@@ -964,6 +977,13 @@ declare module '@tanstack/react-router' {
       path: '/bantuan'
       fullPath: '/bantuan'
       preLoaderRoute: typeof AppBantuanRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/laporan': {
@@ -1479,11 +1499,11 @@ interface AppRouteChildren {
   AppPengaturanRouteRoute: typeof AppPengaturanRouteRouteWithChildren
   AppAkunRoute: typeof AppAkunRoute
   AppBantuanRoute: typeof AppBantuanRoute
+  AppDashboardRoute: typeof AppDashboardRoute
   AppLaporanRoute: typeof AppLaporanRoute
   AppMulaiRoute: typeof AppMulaiRoute
   AppPelangganRoute: typeof AppPelangganRoute
   AppVendorRoute: typeof AppVendorRoute
-  AppIndexRoute: typeof AppIndexRoute
   AppAsetIdRoute: typeof AppAsetIdRoute
   AppBastBaruRoute: typeof AppBastBaruRoute
   AppEstimasiIdRoute: typeof AppEstimasiIdRoute
@@ -1541,11 +1561,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppPengaturanRouteRoute: AppPengaturanRouteRouteWithChildren,
   AppAkunRoute: AppAkunRoute,
   AppBantuanRoute: AppBantuanRoute,
+  AppDashboardRoute: AppDashboardRoute,
   AppLaporanRoute: AppLaporanRoute,
   AppMulaiRoute: AppMulaiRoute,
   AppPelangganRoute: AppPelangganRoute,
   AppVendorRoute: AppVendorRoute,
-  AppIndexRoute: AppIndexRoute,
   AppAsetIdRoute: AppAsetIdRoute,
   AppBastBaruRoute: AppBastBaruRoute,
   AppEstimasiIdRoute: AppEstimasiIdRoute,
@@ -1602,6 +1622,7 @@ const AppRouteChildren: AppRouteChildren = {
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,

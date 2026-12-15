@@ -36,7 +36,7 @@ import { cn } from '@/lib/utils'
 
 const defaultPeriod: DashboardPeriod = '12'
 
-export const Route = createFileRoute('/_app/')({
+export const Route = createFileRoute('/_app/dashboard')({
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.prefetchQuery(dashboardQuery),

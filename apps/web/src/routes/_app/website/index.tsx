@@ -217,7 +217,7 @@ function WebsitePage() {
           <>
             {site.saved ? (
               <a
-                href={`/w/${site.slug}`}
+                href={site.home && live ? '/' : `/w/${site.slug}`}
                 target="_blank"
                 rel="noopener"
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-input bg-card px-3.5 text-sm font-medium shadow-btn hover:bg-background"
@@ -258,7 +258,7 @@ function WebsitePage() {
             <span className="font-medium text-foreground">
               {site.home ? `${location.origin}/` : websiteUrl(site.slug)}
             </span>
-            {site.home ? ' (halaman utama, untuk yang belum login)' : null}
+            {site.home ? ' (halaman utama domain ini)' : null}
           </span>
         ) : (
           <span className="text-muted-foreground">

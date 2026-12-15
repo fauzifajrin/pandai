@@ -257,7 +257,7 @@ describe('public site', () => {
     expect((await visit(`/w/${slug}/f/${receiptId}`)).status).toBe(404)
   })
 
-  it('is the home page for visitors when HOME_SITE names the company', async () => {
+  it('is the home page when HOME_SITE names the company', async () => {
     const canonical = (url: string) => `<link rel="canonical" href="${url}">`
     // Without HOME_SITE, `/` is the app (served from the SPA build in production, so 404 here).
     expect((await visit('/')).status).toBe(404)
@@ -276,19 +276,20 @@ describe('public site', () => {
     try {
       const res = await visit('/')
       expect(res.status).toBe(200)
-      expect(res.headers.get('cache-control')).toBe('private, no-cache')
-      expect(res.headers.get('vary')).toContain('Cookie')
+      expect(res.headers.get('cache-control')).toBe('public, max-age=60')
       const html = await res.text()
       expect(html).toContain('website-owner Teknik')
       expect(html).toContain(canonical(`${origin}/`))
       expect(html).toContain(`/w/${slug}/f/${heroId}`)
-      expect(html).toContain('href="/login"')
-      // Its own address points search engines at the home page.
-      expect(await (await visit(`/w/${slug}`)).text()).toContain(canonical(`${origin}/`))
+      expect(html).toContain('href="/dashboard"')
+      // Its own address sends visitors to the home page.
+      const moved = await visit(`/w/${slug}`)
+      expect(moved.status).toBe(301)
+      expect(moved.headers.get('location')).toBe('/')
       expect((await getSite()).home).toBe(true)
-      // Signed-in people get the app, members or not.
-      expect((await visit('/', { cookie: owner.cookie })).status).toBe(404)
-      expect((await visit('/', { cookie: other })).status).toBe(404)
+      // Signed-in people see the website too; the app's home is /dashboard.
+      expect((await visit('/', { cookie: owner.cookie })).status).toBe(200)
+      expect((await visit('/', { cookie: other })).status).toBe(200)
       // A hidden site leaves `/` to the app.
       await publish(false)
       expect((await visit('/')).status).toBe(404)

@@ -14,7 +14,6 @@ import { zValidator } from '@hono/zod-validator'
 import { type Context, Hono, type Next } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
-import { auth } from '../auth'
 import { db } from '../db'
 import { env } from '../env'
 import { isMemberRequest } from '../middleware/tenant'
@@ -71,19 +70,17 @@ async function page(slug: string, tenantId: string, previewNote: string | null, 
 }
 
 /**
- * `/` on a server with `HOME_SITE`: visitors who aren't signed in see that company's live
- * website; signed-in people, and everyone while the site isn't live, fall through to the app.
+ * `/` on a server with `HOME_SITE`: that company's live website, for everyone (the app's
+ * home is /dashboard). While the site isn't live, `/` falls through to the app.
  */
 export async function homePage(c: Context, next: Next) {
-  if (!env.HOME_SITE || (await auth.api.getSession({ headers: c.req.raw.headers }))) return next()
+  if (!env.HOME_SITE) return next()
   const tenantId = await homeTenantId()
   const saved = tenantId ? await withTenant(db, tenantId, getWebsite) : null
   if (!tenantId || !saved?.saved) return next()
   if (!(await siteState(tenantId, saved.published)).live) return next()
   return c.html(await page(saved.slug, tenantId, null, true), 200, {
-    // The same URL is the app once signed in, so no cache may keep this copy for anyone else.
-    'cache-control': 'private, no-cache',
-    vary: 'Cookie',
+    'cache-control': 'public, max-age=60',
   })
 }
 
@@ -123,6 +120,8 @@ export const sites = new Hono()
     const site = await lookup(c, slug)
     if (!site) return notFound(c)
     const home = site.tenantId === (await homeTenantId())
+    // The home company's live site has one address: the domain itself.
+    if (home && site.live) return c.redirect('/', 301)
     return c.html(await page(slug, site.tenantId, site.previewNote, home), 200, {
       'cache-control': site.live ? 'public, max-age=60' : 'private, no-store',
     })

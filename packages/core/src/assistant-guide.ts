@@ -25,7 +25,7 @@ Hal dasar yang perlu kamu tahu:
 
 Usaha baru dipandu lewat halaman [Siapkan usahamu](/mulai): enam langkah, sekitar 15 menit (**Daftar akun**, **Profil usaha**, **Logo & rekening**, **Katalog & template HPP**, **Penawaran pertama**, **Undang tim**). Lanjutkan kapan saja dari dashboard lewat **Lanjutkan setup**.
 
-## Dashboard (/)
+## Dashboard (/dashboard)
 
 Halaman pertama setelah masuk: ringkasan usaha hari ini. Isinya menyesuaikan peranmu.
 

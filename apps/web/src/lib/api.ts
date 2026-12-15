@@ -26,7 +26,7 @@ tabs?.addEventListener('message', (event: MessageEvent<string>) => {
 /** Drops everything on screen from the previous tenant. */
 export function reloadIntoActiveTenant() {
   shownTenant = null
-  window.location.assign('/')
+  window.location.assign('/dashboard')
 }
 
 /** Typed client for the Hono API: request and response types come from the server routes. */

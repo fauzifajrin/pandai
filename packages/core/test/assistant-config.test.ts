@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAppPath } from '../src/assistant-config'
+import { isAppPath, suggestedQuestions } from '../src/assistant-config'
 
 describe('isAppPath', () => {
   it('accepts pages inside the app', () => {
@@ -19,5 +19,14 @@ describe('isAppPath', () => {
     expect(isAppPath('/\u0000x')).toBe(false)
     expect(isAppPath('javascript:alert(1)')).toBe(false)
     expect(isAppPath('kas')).toBe(false)
+  })
+})
+
+describe('suggestedQuestions', () => {
+  it('offers the dashboard its own questions at /dashboard', () => {
+    const all = () => true
+    const dashboard = suggestedQuestions('/dashboard', all)
+    expect(dashboard).toContain('Apa yang perlu aku urus hari ini?')
+    expect(dashboard).toEqual(suggestedQuestions('/', all))
   })
 })
