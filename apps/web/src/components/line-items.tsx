@@ -41,6 +41,10 @@ export const lineNumbers = (items: QuoteInput['items'] | undefined) =>
 const th =
   'border-b border-divider px-2 py-2.5 text-left text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5'
 const td = 'border-b border-divider px-2 py-2.5 align-top first:pl-5 last:pr-5'
+// On a phone each line is a card: no sideways scrolling to reach a field or its delete.
+const row =
+  'max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:border-b max-sm:border-divider max-sm:px-4 max-sm:py-4 max-sm:[&>td]:border-0 max-sm:[&>td]:p-0'
+const caption = 'mb-1 block text-xs font-medium text-muted-foreground sm:hidden'
 
 /**
  * Editable lines of a document, in a card whose footer (`children`) holds the
@@ -75,9 +79,9 @@ export function LineItemsCard({
           Tambah item
         </Button>
       </CardHeader>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] border-collapse text-sm">
-          <thead>
+      <div className="sm:overflow-x-auto">
+        <table className="w-full border-collapse text-sm sm:min-w-[880px]">
+          <thead className="max-sm:hidden">
             <tr>
               <th className={cn(th, 'w-10')}>No</th>
               <th className={th}>Deskripsi</th>
@@ -108,9 +112,17 @@ export function LineItemsCard({
                 ).subtotal,
               )
               return (
-                <tr key={field.id}>
-                  <td className={cn(td, 'pt-4 text-faint tabular-nums')}>{i + 1}</td>
-                  <td className={td}>
+                <tr key={field.id} className={row}>
+                  <td
+                    className={cn(
+                      td,
+                      'pt-4 text-faint tabular-nums max-sm:self-center max-sm:pt-0! max-sm:pl-0! max-sm:font-medium max-sm:text-foreground',
+                    )}
+                  >
+                    <span className="sm:hidden">Item </span>
+                    {i + 1}
+                  </td>
+                  <td className={cn(td, 'max-sm:order-1 max-sm:col-span-2')}>
                     <Input
                       aria-label={`Deskripsi item ${i + 1}`}
                       placeholder="Pekerjaan atau material"
@@ -126,7 +138,10 @@ export function LineItemsCard({
                     />
                     <FieldError>{e?.description?.message}</FieldError>
                   </td>
-                  <td className={td}>
+                  <td className={cn(td, 'max-sm:order-1')}>
+                    <span className={caption} aria-hidden="true">
+                      Qty
+                    </span>
                     <Input
                       aria-label={`Qty item ${i + 1}`}
                       inputMode="decimal"
@@ -136,7 +151,10 @@ export function LineItemsCard({
                     />
                     <FieldError>{e?.qty?.message}</FieldError>
                   </td>
-                  <td className={td}>
+                  <td className={cn(td, 'max-sm:order-1')}>
+                    <span className={caption} aria-hidden="true">
+                      Satuan
+                    </span>
                     <Input
                       aria-label={`Satuan item ${i + 1}`}
                       list="quote-units"
@@ -144,7 +162,10 @@ export function LineItemsCard({
                       {...form.register(`items.${i}.unit`)}
                     />
                   </td>
-                  <td className={td}>
+                  <td className={cn(td, 'max-sm:order-1')}>
+                    <span className={caption} aria-hidden="true">
+                      Harga / unit
+                    </span>
                     <Input
                       aria-label={`Harga per unit item ${i + 1}`}
                       inputMode="decimal"
@@ -155,7 +176,10 @@ export function LineItemsCard({
                     />
                     <FieldError>{e?.unitPrice?.message}</FieldError>
                   </td>
-                  <td className={td}>
+                  <td className={cn(td, 'max-sm:order-1')}>
+                    <span className={caption} aria-hidden="true">
+                      Diskon
+                    </span>
                     <Input
                       aria-label={`Diskon item ${i + 1}`}
                       inputMode="decimal"
@@ -166,8 +190,16 @@ export function LineItemsCard({
                     />
                     <FieldError>{e?.discount?.message}</FieldError>
                   </td>
-                  <td className={cn(td, 'pt-4 text-right font-medium tabular-nums')}>{amount}</td>
-                  <td className={cn(td, 'pt-2')}>
+                  <td
+                    className={cn(
+                      td,
+                      'pt-4 text-right font-medium tabular-nums max-sm:order-1 max-sm:col-span-2 max-sm:flex max-sm:justify-between max-sm:border-t! max-sm:border-divider max-sm:pt-2.5!',
+                    )}
+                  >
+                    <span className="text-muted-foreground sm:hidden">Jumlah</span>
+                    {amount}
+                  </td>
+                  <td className={cn(td, 'pt-2 max-sm:justify-self-end')}>
                     <Button
                       variant="danger"
                       size="icon"

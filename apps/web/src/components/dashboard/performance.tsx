@@ -76,7 +76,9 @@ export function Performance({
         >
           {data.cash ? <CashFlowCard cash={data.cash} /> : null}
           {data.cash ? <SpendingCard cash={data.cash} /> : null}
-          {data.quotes ? <QuotesCard quotes={data.quotes} /> : null}
+          {data.quotes ? (
+            <QuotesCard quotes={data.quotes} from={data.from} today={data.today} />
+          ) : null}
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-3" aria-busy="true">
@@ -95,21 +97,23 @@ function Figure({
   value,
   color,
   tone,
+  className,
 }: {
   label: string
   value: string
   color?: string
   tone?: 'ok' | 'err'
+  className?: string
 }) {
   return (
-    <div className="min-w-0">
+    <div className={cn('min-w-0', className)}>
       <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
         {color ? <Swatch color={color} /> : null}
         {label}
       </div>
       <div
         className={cn(
-          'mt-0.5 truncate text-lg font-semibold tracking-[-0.01em]',
+          'mt-0.5 text-lg font-semibold tracking-[-0.01em] whitespace-nowrap tabular-nums',
           tone === 'ok' && 'text-ok',
           tone === 'err' && 'text-err',
         )}
@@ -136,7 +140,7 @@ function CashFlowCard({ cash }: { cash: Cash }) {
           Buka kas
         </Link>
       </CardHeader>
-      <div className="grid grid-cols-3 gap-4 px-5 pt-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 pt-4 sm:grid-cols-3">
         <Figure label="Masuk" value={compactRupiah(Number(cash.totalIn))} color={chartColor.in} />
         <Figure
           label="Keluar"
@@ -145,6 +149,7 @@ function CashFlowCard({ cash }: { cash: Cash }) {
         />
         <Figure
           label="Selisih"
+          className="col-span-2 sm:col-span-1"
           value={`${net > 0 ? '+' : ''}${compactRupiah(net)}`}
           tone={net > 0 ? 'ok' : net < 0 ? 'err' : undefined}
         />
@@ -168,7 +173,7 @@ function CashTable({ months }: { months: CashMonth[] }) {
     <details className="group border-t border-divider">
       <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground">
         <span>
-          <span className="group-open:hidden">Lihat tabel</span>
+          <span className="group-open:hidden">Rincian per bulan</span>
           <span className="hidden group-open:inline">Sembunyikan tabel</span>
         </span>
       </summary>
@@ -196,7 +201,13 @@ function CashTable({ months }: { months: CashMonth[] }) {
               return (
                 <tr key={m.month} className="border-t border-divider">
                   <th scope="row" className="py-1.5 text-left font-normal">
-                    {longMonth(m.month)}
+                    <Link
+                      to="/kas"
+                      search={{ periode: m.month }}
+                      className="text-accent-foreground hover:underline"
+                    >
+                      {longMonth(m.month)}
+                    </Link>
                   </th>
                   <td className="py-1.5 text-right">{formatRupiah(m.in)}</td>
                   <td className="py-1.5 text-right">{formatRupiah(m.out)}</td>
@@ -269,14 +280,26 @@ function SpendingCard({ cash }: { cash: Cash }) {
 
 type Quotes = NonNullable<DashboardTrend['quotes']>
 
+// Each outcome opens the same quotes in the list, so the two can be reconciled.
 const outcomes = [
-  { key: 'accepted', label: 'Diterima', color: chartColor.in },
-  { key: 'waiting', label: 'Menunggu jawaban', color: chartColor.waiting },
-  { key: 'expired', label: 'Lewat masa berlaku', color: chartColor.expired },
-  { key: 'rejected', label: 'Ditolak', color: chartColor.rejected },
+  { key: 'accepted', label: 'Diterima', color: chartColor.in, search: { status: 'accepted' } },
+  {
+    key: 'waiting',
+    label: 'Menunggu jawaban',
+    color: chartColor.waiting,
+    search: { status: 'sent', berlaku: 'masih' },
+  },
+  {
+    key: 'expired',
+    label: 'Lewat masa berlaku',
+    color: chartColor.expired,
+    search: { status: 'sent', berlaku: 'lewat' },
+  },
+  { key: 'rejected', label: 'Ditolak', color: chartColor.rejected, search: { status: 'rejected' } },
 ] as const
 
-function QuotesCard({ quotes }: { quotes: Quotes }) {
+function QuotesCard({ quotes, from, today }: { quotes: Quotes; from: string; today: string }) {
+  const dates = { dari: from, sampai: today }
   const winRate = quotes.winRate === null ? null : Number(quotes.winRate)
   return (
     <Card className="lg:col-span-3">
@@ -287,8 +310,12 @@ function QuotesCard({ quotes }: { quotes: Quotes }) {
             Penawaran yang diterbitkan di periode ini dan hasilnya.
           </p>
         </div>
-        <Link to="/penawaran" className="text-[13px] font-medium text-accent-foreground">
-          Semua penawaran
+        <Link
+          to="/penawaran"
+          search={dates}
+          className="text-[13px] font-medium text-accent-foreground"
+        >
+          Lihat rincian periode ini
         </Link>
       </CardHeader>
       {quotes.count === 0 ? (
@@ -323,10 +350,14 @@ function QuotesCard({ quotes }: { quotes: Quotes }) {
                 return (
                   <li key={o.key} className="flex items-center gap-2">
                     <Swatch color={o.color} />
-                    <span className="min-w-0 flex-1 truncate">
+                    <Link
+                      to="/penawaran"
+                      search={{ ...dates, ...o.search }}
+                      className="min-w-0 flex-1 truncate hover:underline"
+                    >
                       {o.label}
                       <span className="ml-1.5 text-faint">{row.count}</span>
-                    </span>
+                    </Link>
                     <span className="font-medium tabular-nums">
                       {compactRupiah(Number(row.amount))}
                     </span>

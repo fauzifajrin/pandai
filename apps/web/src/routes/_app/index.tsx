@@ -1,5 +1,5 @@
 import { formatRupiah, sumDecimals } from '@fabrikasi/core/money'
-import { setupStepInfo } from '@fabrikasi/core/setup'
+import { type SetupStep, setupStepText } from '@fabrikasi/core/setup'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, type LinkProps } from '@tanstack/react-router'
 import {
@@ -109,24 +109,64 @@ function DashboardPage() {
   )
 }
 
+const setupCollapsedKey = 'pandai:setup-collapsed'
+
 /** The setup steps a new tenant still has to do; gone once all six are done. */
 function SetupChecklist() {
   const { data } = useQuery(onboardingQuery)
+  // The guide can fold to one line, so balances and receivables come first.
+  const [collapsed, setCollapsed] = useState(
+    () => typeof localStorage !== 'undefined' && localStorage.getItem(setupCollapsedKey) === '1',
+  )
   if (!data || data.complete) return null
+  const fold = (value: boolean) => {
+    setCollapsed(value)
+    if (value) localStorage.setItem(setupCollapsedKey, '1')
+    else localStorage.removeItem(setupCollapsedKey)
+  }
+  // With a quote made, what is left of that step is the WhatsApp test.
+  const title = (key: SetupStep, done: boolean) =>
+    setupStepText(key, done, Boolean(data.firstQuote)).title
   const next = data.steps.find((s) => !s.done)
+  const summary = (
+    <p className="text-[13px] text-muted-foreground">
+      {data.doneCount} dari {data.steps.length} langkah selesai
+      {next ? ` · berikutnya: ${title(next.key, false).toLowerCase()}` : ''}
+    </p>
+  )
+  if (collapsed) {
+    return (
+      <Card className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-2.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <h2 className="text-[13px] font-semibold">Siapkan usahamu</h2>
+          {summary}
+        </div>
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" onClick={() => fold(false)}>
+            Tampilkan
+          </Button>
+          <Link to="/mulai" className={buttonVariants({ size: 'sm' })}>
+            Lanjutkan setup
+          </Link>
+        </div>
+      </Card>
+    )
+  }
   return (
     <Card className="mb-6 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
         <div>
           <h2 className="text-[15px] font-semibold">Siapkan usahamu</h2>
-          <p className="text-[13px] text-muted-foreground">
-            {data.doneCount} dari {data.steps.length} langkah selesai
-            {next ? ` · berikutnya: ${setupStepInfo[next.key].title.toLowerCase()}` : ''}
-          </p>
+          {summary}
         </div>
-        <Link to="/mulai" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
-          Lanjutkan setup
-        </Link>
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" onClick={() => fold(true)}>
+            Ciutkan
+          </Button>
+          <Link to="/mulai" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
+            Lanjutkan setup
+          </Link>
+        </div>
       </div>
       <ol className="grid gap-x-4 gap-y-2 px-5 py-4 text-sm sm:grid-cols-3">
         {data.steps.map((s, i) => (
@@ -142,7 +182,7 @@ function SetupChecklist() {
               {s.done ? <Check className="size-3" aria-label="Selesai" /> : i + 1}
             </span>
             <span className={s.done ? 'text-muted-foreground line-through' : ''}>
-              {setupStepInfo[s.key].title}
+              {title(s.key, s.done)}
             </span>
           </li>
         ))}

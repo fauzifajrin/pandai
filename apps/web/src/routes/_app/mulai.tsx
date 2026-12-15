@@ -9,7 +9,7 @@ import {
   businessProfileInput,
   taxStatuses,
 } from '@fabrikasi/core/schemas'
-import { type SetupStep, setupStepInfo } from '@fabrikasi/core/setup'
+import { type SetupStep, setupStepText } from '@fabrikasi/core/setup'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
@@ -91,7 +91,7 @@ function SetupPage() {
 
       <ol className="grid gap-3">
         {data.steps.map((step, i) => {
-          const info = setupStepInfo[step.key]
+          const info = setupStepText(step.key, step.done, Boolean(data.firstQuote))
           const expanded = isOpen(step.key)
           return (
             <li key={step.key} id={`langkah-${step.key}`}>

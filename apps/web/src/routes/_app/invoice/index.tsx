@@ -26,6 +26,7 @@ import { TabNav, tabLink } from '@/components/tab-nav'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { useCustomerName } from '@/lib/customers'
 import { downloadXlsx } from '@/lib/excel'
 import {
   type InvoiceList,
@@ -98,6 +99,7 @@ function InvoicesPage() {
     ),
     sort,
   )
+  const customerName = useCustomerName(search.customer)
   const customers = optionsFrom(data.rows, (r) => ({ value: r.customerId, label: r.customerName }))
   const projects = optionsFrom(data.rows, (r) => ({ value: r.projectId, label: r.projectNumber }))
   const { buckets, receivable } = data.summary
@@ -177,6 +179,7 @@ function InvoicesPage() {
           label="Customer"
           allLabel="Semua customer"
           options={customers}
+          selectedLabel={customerName}
           value={search.customer}
           onChange={(customer) => setSearch({ customer })}
         />
@@ -206,23 +209,7 @@ function InvoicesPage() {
           navigate({ search: { view: search.view, urut: search.urut }, replace: true })
         }
       >
-        {rows.length ? (
-          <span>
-            Ditagih{' '}
-            <span className="font-medium text-foreground tabular-nums">
-              {formatRupiah(sumDecimals(rows.map((r) => r.amountDue)))}
-            </span>
-            {rows.some(isOpen) ? (
-              <>
-                {' '}
-                · sisa{' '}
-                <span className="font-medium text-foreground tabular-nums">
-                  {formatRupiah(sumDecimals(rows.filter(isOpen).map((r) => r.balance)))}
-                </span>
-              </>
-            ) : null}
-          </span>
-        ) : null}
+        {rows.length ? <InvoiceTotals rows={rows} /> : null}
       </FilterSummary>
 
       {rows.length === 0 ? (
@@ -355,6 +342,42 @@ function InvoicesPage() {
 }
 
 const isOpen = (r: Row) => r.status === 'sent' || r.status === 'partial'
+/** Issued and not cancelled: what was actually billed. Drafts are not billed yet. */
+const isBilled = (r: Row) => isOpen(r) || r.status === 'paid'
+
+function InvoiceTotals({ rows }: { rows: Row[] }) {
+  const billed = rows.filter(isBilled)
+  const open = rows.filter(isOpen)
+  const drafts = rows.filter((r) => r.status === 'draft')
+  const parts: ReactNode[] = []
+  const amount = (value: string) => (
+    <span className="font-medium text-foreground tabular-nums">{formatRupiah(value)}</span>
+  )
+  if (billed.length) {
+    parts.push(
+      <span key="billed">Ditagih {amount(sumDecimals(billed.map((r) => r.amountDue)))}</span>,
+    )
+  }
+  if (open.length) {
+    parts.push(<span key="open">sisa {amount(sumDecimals(open.map((r) => r.balance)))}</span>)
+  }
+  if (drafts.length) {
+    parts.push(
+      <span key="draft">Nilai draft {amount(sumDecimals(drafts.map((r) => r.amountDue)))}</span>,
+    )
+  }
+  if (!parts.length) return null
+  return (
+    <span>
+      {parts.map((p, i) => (
+        <span key={(p as { key: string }).key}>
+          {i ? ' · ' : ''}
+          {p}
+        </span>
+      ))}
+    </span>
+  )
+}
 
 function sortRows(rows: Row[], sort: Sort) {
   const by: Record<Sort, (a: Row, b: Row) => number> = {

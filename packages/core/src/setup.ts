@@ -34,6 +34,20 @@ export const setupStepInfo: Record<SetupStep, { title: string; hint: string }> =
   team: { title: 'Undang tim', hint: 'Ajak admin, keuangan, estimator atau mandor.' },
 }
 
+/**
+ * A step's title and hint as they read now: once the first quote exists, what is
+ * left of that step is the WhatsApp test, so it says that.
+ */
+export function setupStepText(key: SetupStep, done: boolean, hasQuote: boolean) {
+  if (key === 'firstQuote' && !done && hasQuote) {
+    return {
+      title: 'Tes kirim ke WhatsApp sendiri',
+      hint: 'Penawaran sudah ada. Kirim tautannya ke WhatsApp sendiri sebagai tes.',
+    }
+  }
+  return setupStepInfo[key]
+}
+
 export interface SampleQuote {
   subject: string
   paymentTerms: string
