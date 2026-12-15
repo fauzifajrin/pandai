@@ -177,7 +177,7 @@ function QuoteQueueCard({ quotes }: { quotes: QuoteQueue }) {
               : 'Penawaran terkirim yang masih berlaku.'}
           </p>
         </div>
-        <CardLink to="/penawaran" search={{ status: 'sent' }}>
+        <CardLink to="/penawaran" search={{ status: 'sent', berlaku: 'masih' }}>
           Semua
         </CardLink>
       </CardHeader>
@@ -223,8 +223,14 @@ function QuoteQueueCard({ quotes }: { quotes: QuoteQueue }) {
         <div className="flex items-start gap-2 border-t border-divider bg-subtle/60 px-5 py-3 text-[13px] text-muted-foreground">
           <AlertTriangle className="mt-0.5 size-3.5 flex-none text-warn" aria-hidden="true" />
           <p>
-            {quotes.expired} penawaran lewat masa berlaku tanpa jawaban. Follow up ke customer, atau
-            tandai ditolak supaya tingkat menang akurat.
+            <Link
+              to="/penawaran"
+              search={{ status: 'sent', berlaku: 'lewat' }}
+              className="font-medium text-foreground hover:underline"
+            >
+              {quotes.expired} penawaran lewat masa berlaku
+            </Link>{' '}
+            tanpa jawaban. Follow up ke customer, atau tandai ditolak supaya tingkat menang akurat.
           </p>
         </div>
       ) : null}

@@ -48,7 +48,13 @@ type Sort = (typeof sorts)[number]['value']
 const searchName = (value: unknown) =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : undefined
 
-type Search = ListSearch & { status?: QuoteStatus; customer?: string }
+const validities = [
+  { value: 'masih', label: 'Masih berlaku' },
+  { value: 'lewat', label: 'Kedaluwarsa' },
+] as const
+type Validity = (typeof validities)[number]['value']
+
+type Search = ListSearch & { status?: QuoteStatus; customer?: string; berlaku?: Validity }
 
 export const Route = createFileRoute('/_app/penawaran/')({
   validateSearch: (search: Record<string, unknown>): Search => ({
@@ -57,6 +63,10 @@ export const Route = createFileRoute('/_app/penawaran/')({
       : undefined,
     ...listSearch(search),
     customer: searchName(search.customer),
+    berlaku: searchOneOf(
+      search.berlaku,
+      validities.map((v) => v.value),
+    ),
   }),
   loaderDeps: ({ search }) => ({ status: search.status }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(quotesQuery(deps.status)),
@@ -77,7 +87,9 @@ function QuotesPage() {
   const today = todayIn()
   const can = useCan()
   const range = dateRange(search)
-  const filtered = Boolean(search.q || search.customer || range)
+  // Only a sent quote waits for an answer, so only it can still be valid or have expired.
+  const berlaku = !status || status === 'sent' ? search.berlaku : undefined
+  const filtered = Boolean(search.q || search.customer || berlaku || range)
   const sort: Sort =
     searchOneOf(
       search.urut,
@@ -88,6 +100,7 @@ function QuotesPage() {
       (q) =>
         matchesText(search.q, q.number, q.subject, q.customerName) &&
         (!search.customer || q.customerName === search.customer) &&
+        (!berlaku || (q.status === 'sent' && (berlaku === 'masih') === q.validUntil >= today)) &&
         inDates(q.issueDate, range),
     ),
     sort,
@@ -98,7 +111,7 @@ function QuotesPage() {
     <>
       <PageHeader
         title="Penawaran"
-        description={`${all.length} penawaran${status ? '' : ' aktif'}`}
+        description={`${all.length} penawaran`}
         actions={
           <>
             <Button variant="ghost" onClick={() => void exportQuotes(quotes, today)}>
@@ -135,16 +148,26 @@ function QuotesPage() {
           value={search.q}
           onChange={(q) => setSearch({ q })}
         />
-        {customers.length ? (
+        {customers.length || search.customer ? (
           <FilterSelect
             label="Customer"
             allLabel="Semua customer"
             options={customers}
+            selectedLabel={search.customer}
             value={search.customer}
             onChange={(customer) => setSearch({ customer })}
           />
         ) : null}
         <PeriodFilter label="Tanggal penawaran" value={search} onChange={setSearch} />
+        {!status || status === 'sent' ? (
+          <FilterSelect
+            label="Masa berlaku"
+            allLabel="Semua masa berlaku"
+            options={[...validities]}
+            value={berlaku}
+            onChange={(v) => setSearch({ berlaku: v as Validity | undefined })}
+          />
+        ) : null}
         <FilterSelect
           label="Urutkan"
           options={[...sorts]}

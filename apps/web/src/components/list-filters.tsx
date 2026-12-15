@@ -203,12 +203,17 @@ export function SearchBox({
 }
 
 /** A picker for one filter; the empty choice ("Semua …") clears it. */
+// Names of options seen this session, so a pick stays named after a tab change
+// leaves it with no rows (and so out of the options built from them).
+const seenLabels = new Map<string, string>()
+
 export function FilterSelect({
   label,
   value,
   onChange,
   options,
   allLabel,
+  selectedLabel,
   className,
 }: {
   label: string
@@ -217,10 +222,24 @@ export function FilterSelect({
   options: { value: string; label: string }[]
   /** Without it there is no empty choice, as for an order. */
   allLabel?: string
+  /** The pick's name when no row on screen carries it, e.g. from a master list. */
+  selectedLabel?: string
   className?: string
 }) {
+  for (const o of options) seenLabels.set(`${label}\u0000${o.value}`, o.label)
   const active = Boolean(allLabel && value)
-  return (
+  // A pick with no rows here is still the filter in force: show it, never "all".
+  const stale = active && value && !options.some((o) => o.value === value)
+  const shown = stale
+    ? [
+        {
+          value: value as string,
+          label: selectedLabel ?? seenLabels.get(`${label}\u0000${value}`) ?? `${label} terpilih`,
+        },
+        ...options,
+      ]
+    : options
+  const select = (
     <Select
       aria-label={label}
       value={value ?? ''}
@@ -232,12 +251,27 @@ export function FilterSelect({
       )}
     >
       {allLabel ? <option value="">{allLabel}</option> : null}
-      {options.map((o) => (
+      {shown.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
         </option>
       ))}
     </Select>
+  )
+  if (!stale) return select
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
+      {select}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Hapus filter ${label.toLowerCase()}`}
+        title="Hapus filter"
+        onClick={() => onChange(undefined)}
+      >
+        <X aria-hidden="true" />
+      </Button>
+    </div>
   )
 }
 
