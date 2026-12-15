@@ -65,6 +65,13 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
   c.set('roles', membership ? membership.role.split(',').map((r) => r.trim()) : ['admin'])
 
   let refused: Response | null = null
+  let settle = () => {}
+  c.set(
+    'settled',
+    new Promise<void>((resolve) => {
+      settle = resolve
+    }),
+  )
   try {
     await withTenant(
       db,
@@ -123,6 +130,8 @@ export const requireTenant = createMiddleware<AppEnv>(async (c, next) => {
     )
   } catch (err) {
     if (err !== c.error) throw err
+  } finally {
+    settle()
   }
   if (refused) return refused
 })

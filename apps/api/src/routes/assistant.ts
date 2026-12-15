@@ -217,10 +217,14 @@ export const assistant = new Hono<AppEnv>()
       .where(eq(schema.organization.id, tenantId))
 
     // The request's transaction commits when this handler returns; everything the
-    // stream does later opens its own.
+    // stream does later opens its own, after that commit (a fast answer can end first,
+    // before a new chat is visible).
     const actor = { id: user.id, name: user.name }
-    const later = <T>(fn: Parameters<typeof withTenant<T>>[2]) =>
-      withTenant(db, tenantId, fn, actor)
+    const settled = c.get('settled')
+    const later = async <T>(fn: Parameters<typeof withTenant<T>>[2]) => {
+      await settled
+      return withTenant(db, tenantId, fn, actor)
+    }
 
     const messages = await convertToModelMessages(historyForModel([...earlier, userMessage]))
     const result = streamText({
