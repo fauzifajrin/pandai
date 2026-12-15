@@ -11,6 +11,8 @@ export type AppEnv = {
     roles: string[]
     /** Transaction scoped to the active tenant; every query in it is filtered by RLS. */
     tx: Tx
+    /** Settles once `tx` has committed or rolled back: work that outlives the handler waits for it. */
+    settled: Promise<void>
     /** The tenant's subscription today: plan, phase, read-only. */
     subscription: SubscriptionState
     /** A platform admin's support visit, when that is who is acting. */
