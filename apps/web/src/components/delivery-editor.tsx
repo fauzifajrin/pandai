@@ -167,7 +167,7 @@ export function DeliveryEditor({
                   <FieldError>{e?.description?.message}</FieldError>
                 </div>
                 <Button
-                  variant="ghost"
+                  variant="danger"
                   size="icon"
                   className="sm:order-last"
                   aria-label={`Hapus barang ${i + 1}`}

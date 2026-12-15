@@ -228,8 +228,8 @@ function AccountForm({
       <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2">
         {account && account.transactions === 0 ? (
           <Button
-            variant="ghost"
-            className="mr-auto text-err hover:text-err"
+            variant="danger"
+            className="mr-auto"
             disabled={remove.isPending}
             onClick={() => {
               if (window.confirm(`Hapus akun ${account.name}?`)) remove.mutate(account.id)

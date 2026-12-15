@@ -68,7 +68,7 @@ function DeliveryDetailPage() {
     actions.push(
       <Button
         key="delete"
-        variant="ghost"
+        variant="danger"
         disabled={pending}
         onClick={() => window.confirm('Hapus draft surat jalan ini?') && remove.mutate()}
       >

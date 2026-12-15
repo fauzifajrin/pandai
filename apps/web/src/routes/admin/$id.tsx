@@ -328,9 +328,10 @@ function PurgeCard({ id, name }: { id: string; name: string }) {
       <Input aria-label="Nama tenant" value={typed} onChange={(e) => setTyped(e.target.value)} />
       <div>
         <Button
+          variant="danger"
+          className="border border-err/30"
           disabled={purge.isPending || typed.trim() !== name}
           onClick={() => purge.mutate()}
-          className="text-err"
         >
           <Trash2 aria-hidden="true" />
           Hapus permanen

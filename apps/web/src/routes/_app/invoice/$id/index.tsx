@@ -96,7 +96,7 @@ function InvoiceDetailPage() {
     actions.push(
       <Button
         key="delete"
-        variant="ghost"
+        variant="danger"
         disabled={pending}
         onClick={() => window.confirm('Hapus draft invoice ini?') && remove.mutate()}
       >
@@ -391,8 +391,8 @@ function Payments({
                 {canEdit ? (
                   <Button
                     size="sm"
-                    variant="ghost"
-                    className="ml-auto text-muted-foreground"
+                    variant="danger"
+                    className="ml-auto"
                     disabled={pending}
                     onClick={() => onDelete(p.id, p.receiptNumber)}
                   >

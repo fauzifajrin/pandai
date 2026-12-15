@@ -260,12 +260,12 @@ export function UpdateFeed({
               <div>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="danger"
                   disabled={remove.isPending}
                   onClick={() => {
                     if (window.confirm('Hapus laporan ini?')) remove.mutate(u.id)
                   }}
-                  className="-ml-2.5 text-faint"
+                  className="-ml-2.5"
                 >
                   <Trash2 aria-hidden="true" />
                   Hapus

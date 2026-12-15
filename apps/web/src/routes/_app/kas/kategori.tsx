@@ -187,7 +187,7 @@ function CategoryList({
                 ) : (
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="danger"
                     aria-label={`Hapus ${c.name}`}
                     title="Hapus"
                     disabled={pending}

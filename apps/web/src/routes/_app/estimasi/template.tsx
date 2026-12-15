@@ -147,8 +147,7 @@ function TemplateForm({ template, onDone }: { template: Template; onDone: () => 
         </Select>
       </Field>
       <Button
-        variant="ghost"
-        className="text-err hover:text-err"
+        variant="danger"
         disabled={remove.isPending}
         onClick={() => {
           if (window.confirm(`Hapus template ${template.name}?`)) remove.mutate()

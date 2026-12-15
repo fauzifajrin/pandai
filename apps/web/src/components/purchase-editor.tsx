@@ -203,7 +203,7 @@ export function PurchaseEditor({
                     <FieldError>{e?.description?.message}</FieldError>
                   </div>
                   <Button
-                    variant="ghost"
+                    variant="danger"
                     size="icon"
                     aria-label={`Hapus barang ${i + 1}`}
                     disabled={fields.length === 1}

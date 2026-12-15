@@ -575,7 +575,7 @@ function LineRow({
         </div>
         {readOnly ? null : (
           <Button
-            variant="ghost"
+            variant="danger"
             size="icon"
             className="col-start-3 row-start-1 sm:col-start-5"
             aria-label={`Hapus baris ${number}`}

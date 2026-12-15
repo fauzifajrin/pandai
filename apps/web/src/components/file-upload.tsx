@@ -150,7 +150,7 @@ export function ImageUpload({
           {value ? (
             <Button
               size="sm"
-              variant="ghost"
+              variant="danger"
               disabled={disabled || upload.isPending}
               onClick={() => onChange(null)}
             >
@@ -213,7 +213,7 @@ export function FileAttachment({
               </Button>
               <Button
                 size="icon"
-                variant="ghost"
+                variant="danger"
                 aria-label="Hapus lampiran"
                 disabled={disabled || upload.isPending}
                 onClick={() => onChange(null)}

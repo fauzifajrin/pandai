@@ -212,7 +212,7 @@ function ModelCard({ data }: { data: PlatformAssistant }) {
                     ))}
                     <td className="py-1.5 text-right">
                       <Button
-                        variant="ghost"
+                        variant="danger"
                         size="icon"
                         aria-label={`Hapus ${r.model}`}
                         onClick={() => setRows(rows.filter((_, j) => j !== i))}

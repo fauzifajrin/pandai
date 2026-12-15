@@ -193,7 +193,7 @@ function AssetPage() {
           canEdit && !editing ? (
             <>
               <Button
-                variant="ghost"
+                variant="danger"
                 disabled={remove.isPending}
                 onClick={() =>
                   window.confirm(
@@ -387,7 +387,7 @@ function AssetPage() {
                           </Button>
                           <Button
                             size="icon"
-                            variant="ghost"
+                            variant="danger"
                             aria-label={`Hapus jadwal ${s.name}`}
                             title="Hapus"
                             disabled={removeSchedule.isPending}
@@ -485,7 +485,7 @@ function AssetPage() {
                         {canEdit ? (
                           <td className={cn(td, 'w-12 py-2')}>
                             <Button
-                              variant="ghost"
+                              variant="danger"
                               size="icon"
                               aria-label={`Hapus servis ${s.title}`}
                               title="Hapus"
