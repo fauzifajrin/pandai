@@ -57,6 +57,12 @@ export async function listQuotes(tx: Tx, filter: { status?: QuoteStatus } = {}) 
       validUntil: quotes.validUntil,
       total: quotes.total,
       projectId: projects.id,
+      // Billed directly (not through a project): such a quote can't become a project.
+      invoiceId: sql<string | null>`(
+        select ${invoices.id} from ${invoices}
+        where ${invoices.quoteId} = ${quotes.id} and ${invoices.status} <> 'cancelled'
+        limit 1
+      )`,
     })
     .from(quotes)
     .leftJoin(projects, eq(projects.quoteId, quotes.id))

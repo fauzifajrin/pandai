@@ -45,7 +45,7 @@ function NewInvoicePage() {
       await queryClient.invalidateQueries({ queryKey: ['invoices'] })
       // The quote's page now links to this invoice instead of offering a new one.
       if (invoice.quote) {
-        await queryClient.invalidateQueries({ queryKey: ['quotes', 'detail', invoice.quote.id] })
+        await queryClient.invalidateQueries({ queryKey: ['quotes'] })
       }
       await navigate({ to: '/invoice/$id', params: { id: invoice.id } })
     },

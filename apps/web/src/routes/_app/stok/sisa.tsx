@@ -212,7 +212,7 @@ function OffcutsPage() {
             onChange={(status) => setSearch({ status: status as Offcut['status'] | undefined })}
           />
         ) : null}
-        {locations.length ? (
+        {locations.length || search.lokasi ? (
           <FilterSelect
             label="Lokasi"
             allLabel="Semua lokasi"
@@ -221,7 +221,7 @@ function OffcutsPage() {
             onChange={(lokasi) => setSearch({ lokasi })}
           />
         ) : null}
-        {projects.length ? (
+        {projects.length || search.proyek ? (
           <FilterSelect
             label="Sisa dari proyek"
             allLabel="Semua proyek asal"

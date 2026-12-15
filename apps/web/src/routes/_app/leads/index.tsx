@@ -134,9 +134,8 @@ function LeadsPage() {
     label: leadSourceLabel[l.source],
   }))
   const assignees = optionsFrom(data.rows, (l) => ({ value: l.assignedTo, label: l.assigneeName }))
-  const openValue = data.rows
-    .filter((l) => l.stage !== 'won' && l.stage !== 'lost')
-    .reduce((sum, l) => sum + Number(l.quote?.total ?? l.estimatedValue ?? 0), 0)
+  // Every open lead, not only the tab's rows, so the figure stays put across tabs.
+  const openValue = data.openValue
 
   return (
     <>
@@ -200,7 +199,7 @@ function LeadsPage() {
           <span>
             Nilai pipeline aktif{' '}
             <strong className="font-semibold text-foreground tabular-nums">
-              {formatRupiah(String(openValue))}
+              {formatRupiah(openValue)}
             </strong>
           </span>
           <Link
@@ -244,7 +243,7 @@ function LeadsPage() {
             </Link>
           ))}
         </nav>
-        {sources.length ? (
+        {sources.length || search.sumber ? (
           <FilterSelect
             label="Sumber"
             allLabel="Semua sumber"
@@ -253,7 +252,7 @@ function LeadsPage() {
             onChange={(sumber) => setSearch({ sumber: searchOneOf(sumber, leadSources) })}
           />
         ) : null}
-        {assignees.length ? (
+        {assignees.length || search.pic ? (
           <FilterSelect
             label="PIC"
             allLabel="Semua PIC"

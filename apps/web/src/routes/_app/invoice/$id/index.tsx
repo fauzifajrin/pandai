@@ -224,13 +224,22 @@ function InvoiceDetailPage() {
               <CardTitle>Ringkasan</CardTitle>
             </CardHeader>
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 px-5 py-4 text-sm tabular-nums">
-              <dt className="text-muted-foreground">Ditagih</dt>
+              {/* Only an issued invoice bills anything: a draft is a plan, a cancelled one void. */}
+              <dt className="text-muted-foreground">
+                {invoice.status === 'draft'
+                  ? 'Rencana tagihan'
+                  : invoice.status === 'cancelled'
+                    ? 'Nilai (dibatalkan)'
+                    : 'Ditagih'}
+              </dt>
               <dd className="text-right">{formatRupiah(invoice.amountDue)}</dd>
               <dt className="text-muted-foreground">Sudah dibayar</dt>
               <dd className="text-right text-ok">{formatRupiah(invoice.paidAmount)}</dd>
               <dt className="border-t border-divider pt-2 font-semibold">Sisa</dt>
               <dd className="border-t border-divider pt-2 text-right text-base font-semibold">
-                {invoice.status === 'cancelled' ? '—' : formatRupiah(invoice.balance)}
+                {invoice.status === 'cancelled' || invoice.status === 'draft'
+                  ? '—'
+                  : formatRupiah(invoice.balance)}
               </dd>
             </dl>
           </Card>

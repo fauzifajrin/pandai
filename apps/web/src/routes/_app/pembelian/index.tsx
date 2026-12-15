@@ -157,7 +157,7 @@ function PurchasesPage() {
           value={search.q}
           onChange={(q) => setSearch({ q })}
         />
-        {vendors.length ? (
+        {vendors.length || search.vendor ? (
           <FilterSelect
             label="Vendor"
             allLabel="Semua vendor"
@@ -166,7 +166,7 @@ function PurchasesPage() {
             onChange={(vendor) => setSearch({ vendor })}
           />
         ) : null}
-        {projects.length ? (
+        {projects.length || search.proyek ? (
           <FilterSelect
             label="Proyek"
             allLabel="Semua proyek"

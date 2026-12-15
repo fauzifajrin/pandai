@@ -183,7 +183,7 @@ function InvoicesPage() {
           value={search.customer}
           onChange={(customer) => setSearch({ customer })}
         />
-        {projects.length ? (
+        {projects.length || search.proyek ? (
           <FilterSelect
             label="Proyek"
             allLabel="Semua proyek"
@@ -244,7 +244,7 @@ function InvoicesPage() {
                   <div className="mt-1 flex items-baseline justify-between gap-3 text-xs text-faint">
                     <span>Jatuh tempo {formatDate(r.dueDate)}</span>
                     <span className="text-sm font-medium whitespace-nowrap text-foreground tabular-nums">
-                      {formatRupiah(isOpen(r) ? r.balance : r.amountDue)}
+                      {formatRupiah(isOpen(r) ? r.balance : isBilled(r) ? r.amountDue : r.total)}
                     </span>
                   </div>
                 </Link>
@@ -302,7 +302,7 @@ function InvoicesPage() {
                         <td className={cn(td, 'whitespace-nowrap')}>{formatDate(r.issueDate)}</td>
                         <td className={cn(td, 'whitespace-nowrap')}>{formatDate(r.dueDate)}</td>
                         <td className={cn(td, 'text-right whitespace-nowrap tabular-nums')}>
-                          {formatRupiah(r.amountDue)}
+                          {isBilled(r) ? formatRupiah(r.amountDue) : '—'}
                         </td>
                         <td
                           className={cn(
@@ -415,9 +415,11 @@ function exportRows(rows: Row[]) {
       new Date(`${r.issueDate}T00:00:00Z`),
       new Date(`${r.dueDate}T00:00:00Z`),
       Number(r.total),
-      Number(r.amountDue),
+      // Drafts and cancelled invoices were never billed: their Total stays, Ditagih and
+      // Sisa are blank, so summing the column gives what was actually billed.
+      isBilled(r) ? Number(r.amountDue) : null,
       Number(r.paidAmount),
-      isOpen(r) ? Number(r.balance) : 0,
+      isBilled(r) ? (isOpen(r) ? Number(r.balance) : 0) : null,
       invoiceStatusMeta(r.displayStatus, r.daysOverdue).label,
       r.taxInvoiceNumber,
     ]),

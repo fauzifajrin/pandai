@@ -2,6 +2,7 @@
 // followed up until they become a quote (and then won or lost).
 import type { Tx } from '@fabrikasi/db'
 import { schema } from '@fabrikasi/db'
+import Decimal from 'decimal.js'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { DomainError } from './errors'
 import { quoteNumber } from './numbering'
@@ -74,6 +75,34 @@ type LeadQuote = {
   total: string
 }
 
+/**
+ * What the open leads are worth, whichever tab is shown: each lead's latest quote, or its
+ * estimate before there is one. `open` is the open tab's rows, when already loaded.
+ */
+async function openPipelineValue(
+  tx: Tx,
+  open: { estimatedValue: string | null; quote: { total: string } | null }[] | null,
+) {
+  let rows = open
+  if (!rows) {
+    const leadRows = await tx
+      .select({ estimatedValue: leads.estimatedValue, quoteBaseNumber: leads.quoteBaseNumber })
+      .from(leads)
+      .where(inArray(leads.stage, openLeadStages))
+    const quoteMap = await latestQuotes(
+      tx,
+      leadRows.flatMap((r) => (r.quoteBaseNumber ? [r.quoteBaseNumber] : [])),
+    )
+    rows = leadRows.map((r) => ({
+      estimatedValue: r.estimatedValue,
+      quote: r.quoteBaseNumber ? (quoteMap.get(r.quoteBaseNumber) ?? null) : null,
+    }))
+  }
+  return rows
+    .reduce((sum, l) => sum.plus(l.quote?.total ?? l.estimatedValue ?? 0), new Decimal(0))
+    .toFixed(2)
+}
+
 export async function listLeads(tx: Tx, { view }: { view: 'open' | 'closed' | 'all' }) {
   const where =
     view === 'open'
@@ -100,11 +129,13 @@ export async function listLeads(tx: Tx, { view }: { view: 'open' | 'closed' | 'a
     .select({ stage: leads.stage, count: count() })
     .from(leads)
     .groupBy(leads.stage)
+  const listed = rows.map((r) => ({
+    ...r,
+    quote: r.quoteBaseNumber ? (quoteMap.get(r.quoteBaseNumber) ?? null) : null,
+  }))
   return {
-    rows: rows.map((r) => ({
-      ...r,
-      quote: r.quoteBaseNumber ? (quoteMap.get(r.quoteBaseNumber) ?? null) : null,
-    })),
+    rows: listed,
+    openValue: await openPipelineValue(tx, view === 'open' ? listed : null),
     counts: Object.fromEntries(stageCounts.map((s) => [s.stage, s.count])) as Partial<
       Record<LeadStage, number>
     >,
