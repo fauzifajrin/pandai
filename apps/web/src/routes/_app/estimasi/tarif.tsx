@@ -407,8 +407,8 @@ function RateForm({ rate, onDone }: { rate?: ServiceRate; onDone: () => void }) 
       <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-4">
         {rate && !rate.code ? (
           <Button
-            variant="ghost"
-            className="mr-auto text-err hover:text-err"
+            variant="danger"
+            className="mr-auto"
             disabled={remove.isPending}
             onClick={() => {
               if (window.confirm(`Hapus tarif ${rate.name}?`)) remove.mutate(rate.id)

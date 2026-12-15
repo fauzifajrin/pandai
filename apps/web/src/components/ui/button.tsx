@@ -11,6 +11,7 @@ export const buttonVariants = cva(
         primary:
           'border border-primary bg-primary font-semibold text-primary-foreground hover:border-primary-hover hover:bg-primary-hover',
         ghost: 'text-muted-foreground hover:bg-hover hover:text-foreground',
+        danger: 'text-err hover:bg-err-bg hover:text-err',
       },
       size: {
         default: 'h-9 px-3.5',

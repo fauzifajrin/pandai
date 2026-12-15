@@ -468,8 +468,8 @@ function CustomerForm({ customer, onDone }: { customer?: Customer; onDone: () =>
         {customer ? (
           customer.uses === 0 ? (
             <Button
-              variant="ghost"
-              className="mr-auto text-err hover:text-err"
+              variant="danger"
+              className="mr-auto"
               disabled={remove.isPending}
               onClick={() => {
                 if (window.confirm(`Hapus pelanggan ${customer.name}?`)) remove.mutate(customer.id)

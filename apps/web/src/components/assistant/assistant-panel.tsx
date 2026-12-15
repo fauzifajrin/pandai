@@ -297,7 +297,7 @@ function HistoryList({
               <span className="text-xs text-faint">{formatRelative(c.updatedAt)}</span>
             </button>
             <Button
-              variant="ghost"
+              variant="danger"
               size="icon"
               aria-label={`Hapus chat ${c.title}`}
               title="Hapus"

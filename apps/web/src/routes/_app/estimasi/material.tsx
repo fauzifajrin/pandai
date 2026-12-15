@@ -528,8 +528,8 @@ function MaterialForm({ material, onDone }: { material?: Material; onDone: () =>
       <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-4">
         {material && material.uses === 0 ? (
           <Button
-            variant="ghost"
-            className="mr-auto text-err hover:text-err"
+            variant="danger"
+            className="mr-auto"
             disabled={remove.isPending}
             onClick={() => {
               if (window.confirm(`Hapus ${material.name} dari katalog?`)) remove.mutate(material.id)

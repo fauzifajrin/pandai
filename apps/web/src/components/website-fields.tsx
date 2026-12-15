@@ -183,8 +183,8 @@ export function ListEditor<T>({
             </Button>
             <Button
               size="icon"
-              variant="ghost"
-              className="size-7 hover:text-err"
+              variant="danger"
+              className="size-7"
               aria-label="Hapus"
               onClick={() => onChange(items.filter((_, j) => j !== i))}
             >
@@ -381,7 +381,7 @@ export function PhotoSlot({
             </Button>
           </div>
           {value ? (
-            <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+            <Button size="sm" variant="danger" onClick={() => onChange(null)}>
               <Trash2 aria-hidden="true" />
               Hapus
             </Button>
@@ -569,7 +569,7 @@ export function VideoSlot({
             {progress ?? (value ? 'Ganti' : 'Unggah MP4')}
           </Button>
           {value ? (
-            <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+            <Button size="sm" variant="danger" onClick={() => onChange(null)}>
               <Trash2 aria-hidden="true" />
               Hapus
             </Button>

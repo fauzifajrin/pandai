@@ -83,7 +83,7 @@ function TransactionPage() {
           actions={
             t.transferId && can('cash.edit') ? (
               <Button
-                variant="ghost"
+                variant="danger"
                 disabled={remove.isPending}
                 onClick={() =>
                   confirmRemove('Hapus transfer ini? Kedua sisi transfer ikut terhapus.')
@@ -191,8 +191,8 @@ function TransactionPage() {
           actions={
             <>
               <Button
-                variant="ghost"
-                className="mr-auto text-err hover:text-err"
+                variant="danger"
+                className="mr-auto"
                 disabled={remove.isPending}
                 onClick={() => confirmRemove(`Hapus "${t.description}"?`)}
               >

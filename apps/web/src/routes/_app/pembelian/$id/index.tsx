@@ -97,7 +97,7 @@ function PurchaseDetailPage() {
     actions.push(
       <Button
         key="delete"
-        variant="ghost"
+        variant="danger"
         disabled={pending}
         onClick={() => window.confirm('Hapus draft PO ini?') && remove.mutate()}
       >

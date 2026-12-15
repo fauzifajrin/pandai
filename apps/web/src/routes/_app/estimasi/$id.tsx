@@ -145,7 +145,7 @@ function EstimatePage() {
               </Button>
               {estimate.quotes.length === 0 ? (
                 <Button
-                  variant="ghost"
+                  variant="danger"
                   size="icon"
                   aria-label="Hapus estimasi"
                   title="Hapus estimasi"

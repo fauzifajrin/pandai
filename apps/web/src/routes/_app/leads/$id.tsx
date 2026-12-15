@@ -348,7 +348,7 @@ function LeadDetailPage() {
               </Button>
               {!lead.quote ? (
                 <Button
-                  variant="ghost"
+                  variant="danger"
                   disabled={remove.isPending}
                   onClick={() => {
                     if (window.confirm('Hapus lead ini? Catatannya ikut terhapus.')) remove.mutate()

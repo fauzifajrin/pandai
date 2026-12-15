@@ -169,7 +169,7 @@ export function LineItemsCard({
                   <td className={cn(td, 'pt-4 text-right font-medium tabular-nums')}>{amount}</td>
                   <td className={cn(td, 'pt-2')}>
                     <Button
-                      variant="ghost"
+                      variant="danger"
                       size="icon"
                       aria-label={`Hapus item ${i + 1}`}
                       disabled={fields.length === 1}

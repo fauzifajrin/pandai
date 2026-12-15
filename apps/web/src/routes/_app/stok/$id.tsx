@@ -117,7 +117,7 @@ function StockItemPage() {
           canEdit && !editing ? (
             <>
               <Button
-                variant="ghost"
+                variant="danger"
                 disabled={remove.isPending}
                 onClick={() => window.confirm(`Hapus ${item.name} dari stok?`) && remove.mutate()}
               >
@@ -280,7 +280,7 @@ function StockItemPage() {
                             <td className={cn(td, 'w-12 py-2')}>
                               {m.kind === 'purchase' ? null : (
                                 <Button
-                                  variant="ghost"
+                                  variant="danger"
                                   size="icon"
                                   aria-label={`Hapus catatan ${formatDate(m.date)}`}
                                   title="Hapus"

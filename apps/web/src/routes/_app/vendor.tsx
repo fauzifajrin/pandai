@@ -481,8 +481,8 @@ function VendorForm({ vendor, onDone }: { vendor?: Vendor; onDone: () => void })
         {vendor ? (
           vendor.payments === 0 ? (
             <Button
-              variant="ghost"
-              className="mr-auto text-err hover:text-err"
+              variant="danger"
+              className="mr-auto"
               disabled={remove.isPending}
               onClick={() => {
                 if (window.confirm(`Hapus vendor ${vendor.name}?`)) remove.mutate(vendor.id)

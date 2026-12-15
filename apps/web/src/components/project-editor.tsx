@@ -384,7 +384,7 @@ export function ProjectEditor({
                     </div>
                     <div className="col-start-3 row-start-1 sm:col-start-6">
                       <Button
-                        variant="ghost"
+                        variant="danger"
                         size="icon"
                         aria-label={`Hapus termin ${i + 1}`}
                         onClick={() => remove(i)}
