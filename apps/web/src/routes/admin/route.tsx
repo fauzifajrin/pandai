@@ -44,7 +44,7 @@ function AdminLayout() {
         </nav>
         <span className="flex-1" />
         <Link
-          to="/"
+          to="/dashboard"
           className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />

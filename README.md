@@ -90,7 +90,7 @@ Semua variabel ada di [`.env.example`](.env.example) beserta penjelasannya. Untu
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Tombol "Masuk dengan Google" |
 | `XENDIT_SECRET_KEY`, `XENDIT_CALLBACK_TOKEN` | | Pembayaran langganan via Xendit. Kosong: transfer bank dikonfirmasi admin platform (`BILLING_TRANSFER_INFO`) |
 | `AI_CHAT_MODEL` + kunci provider | | Asisten Tanya. `provider:model` dengan `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, atau `AI_COMPATIBLE_BASE_URL` + `AI_COMPATIBLE_API_KEY` + `AI_COMPATIBLE_LABEL` |
-| `HOME_SITE` | | Slug usaha yang website-nya tampil di `/` untuk pengunjung yang belum login |
+| `HOME_SITE` | | Slug usaha yang website-nya tampil di `/` (untuk semua, termasuk yang login; dashboard aplikasi ada di `/dashboard`) |
 | `WEB_DIST`, `ASSET_ARCHIVE` | | Production saja, sudah diset oleh image Docker |
 
 ## Aturan multi-tenant

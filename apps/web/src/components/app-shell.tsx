@@ -46,7 +46,7 @@ import { cn, initials } from '@/lib/utils'
 
 type NavItem = {
   to:
-    | '/'
+    | '/dashboard'
     | '/leads'
     | '/estimasi'
     | '/penawaran'
@@ -74,7 +74,7 @@ type NavItem = {
 }
 
 const main: NavItem[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { to: '/leads', label: 'Leads', icon: Inbox, permission: 'leads.view' },
   { to: '/estimasi', label: 'Estimasi HPP', icon: Calculator, permission: 'costing.view' },
   { to: '/penawaran', label: 'Penawaran', icon: FileText, permission: 'quotes.view' },
@@ -167,7 +167,7 @@ function TenantBadge() {
     // Nothing cached from the previous tenant may show in the next one, in any tab.
     announceTenant(organizationId)
     queryClient.clear()
-    await navigate({ to: '/' })
+    await navigate({ to: '/dashboard' })
   }
 
   const name = org?.name ?? 'Memuat…'

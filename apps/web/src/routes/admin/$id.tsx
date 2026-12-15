@@ -34,7 +34,7 @@ function TenantPage() {
     mutationFn: async () =>
       (await ok(client.api.platform.tenants[':id'].enter.$post(param))).json(),
     // A fresh start inside the tenant: nothing cached from elsewhere.
-    onSuccess: () => window.location.assign('/'),
+    onSuccess: () => window.location.assign('/dashboard'),
   })
 
   return (

@@ -724,6 +724,13 @@ h1 .w {
   border-radius: var(--r-xl) var(--r-xl) 0 0;
   margin-top: -1px;
 }
+/* Two light sheets in a row (e.g. no projects section between them): one surface, so
+   no rounded top that would show the dark page through its corners, and above the first
+   sheet's shadow, which would otherwise show as a band at the seam. */
+.sheet + .sheet {
+  border-radius: 0;
+  z-index: 6;
+}
 .sec {
   padding: 120px 0;
 }

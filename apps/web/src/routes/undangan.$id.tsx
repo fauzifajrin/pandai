@@ -45,7 +45,7 @@ function InvitationPage() {
     onSuccess: async () => {
       // The invited tenant is now active: drop anything cached from another tenant.
       queryClient.clear()
-      await navigate({ to: '/' })
+      await navigate({ to: '/dashboard' })
     },
   })
   const reject = useMutation({
@@ -59,7 +59,7 @@ function InvitationPage() {
           Link ini sudah dipakai, dibatalkan, atau kedaluwarsa. Minta undangan baru ke admin usaha
           kamu.
         </p>
-        <Link to="/" className={buttonVariants({ className: 'w-full' })}>
+        <Link to="/dashboard" className={buttonVariants({ className: 'w-full' })}>
           Ke beranda
         </Link>
       </Shell>
@@ -70,7 +70,7 @@ function InvitationPage() {
     return (
       <Shell title="Undangan ditolak">
         <p>Kamu tidak bergabung ke {invitation.organizationName}.</p>
-        <Link to="/" className={buttonVariants({ className: 'w-full' })}>
+        <Link to="/dashboard" className={buttonVariants({ className: 'w-full' })}>
           Ke beranda
         </Link>
       </Shell>

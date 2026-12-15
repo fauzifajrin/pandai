@@ -69,7 +69,7 @@ function SetupPage() {
               : `${data.doneCount} dari ${total} langkah selesai`}
           </span>
           {data.complete ? (
-            <Link to="/" className="font-medium text-accent-foreground hover:underline">
+            <Link to="/dashboard" className="font-medium text-accent-foreground hover:underline">
               Ke dashboard
             </Link>
           ) : null}

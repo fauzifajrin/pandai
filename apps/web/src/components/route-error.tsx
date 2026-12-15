@@ -69,7 +69,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
             await authClient.organization.setActive({ organizationId: null })
             showTenant(null)
             queryClient.clear()
-            await navigate({ to: '/' })
+            await navigate({ to: '/dashboard' })
           }}
         >
           Lanjut
@@ -82,7 +82,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     return (
       <Message title="Khusus admin platform">
         <p>Halaman ini hanya untuk tim Pandai yang mengelola semua tenant.</p>
-        <Link to="/" className={buttonVariants()}>
+        <Link to="/dashboard" className={buttonVariants()}>
           Ke dashboard
         </Link>
       </Message>
@@ -96,7 +96,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
           Peranmu di usaha ini tidak bisa membuka halaman ini. Minta pemilik atau admin mengubah
           peranmu kalau kamu memerlukannya.
         </p>
-        <Link to="/" className={buttonVariants()}>
+        <Link to="/dashboard" className={buttonVariants()}>
           Ke dashboard
         </Link>
       </Message>
@@ -107,7 +107,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     return (
       <Message title="Data tidak ditemukan">
         <p>{error.message}. Mungkin sudah dihapus atau link-nya salah.</p>
-        <Link to="/" className={buttonVariants()}>
+        <Link to="/dashboard" className={buttonVariants()}>
           Ke dashboard
         </Link>
       </Message>
