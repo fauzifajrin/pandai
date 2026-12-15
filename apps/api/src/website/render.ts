@@ -74,6 +74,13 @@ const icon = (id: string, cls = '') =>
   h`<svg${cls ? new Safe(` class="${cls}"`) : ''}><use href="#${id}"/></svg>`
 const arrow = h`<span class="ic">${icon('arr')}</span>`
 
+/**
+ * Sections fade in only once the page script is known to run: the `js` class hides
+ * them, and comes off again if the script hasn't started after a few seconds.
+ */
+const revealGuard =
+  "document.documentElement.classList.add('js');setTimeout(function(){if(!window.__site)document.documentElement.classList.remove('js')},4000)"
+
 /** "CV. Maju Las" → "Maju Las", for the big wordmark and the logo initials. */
 const shortName = (name: string) => name.replace(/^\s*(pt|cv|ud|tb|pd)\b\.?\s*/i, '').trim() || name
 const initials = (name: string) =>
@@ -127,6 +134,8 @@ export function renderSite(d: SiteData, o: RenderOptions) {
   const others = projects.slice(1)
   const anyPhoto =
     featured?.photos[1] ?? featured?.photos[0] ?? hero ?? others.find((p) => p.photos[0])?.photos[0]
+  /** For link previews: the hero photo, else any project photo, else the logo. */
+  const shareImage = hero ?? anyPhoto ?? logo
   const mapsQuery = c.mapsQuery || d.company.address
   const mapsHref = mapsQuery ? `https://maps.google.com/?q=${encodeURIComponent(mapsQuery)}` : null
   type Stat = { value: string; label: string }
@@ -161,7 +170,7 @@ export function renderSite(d: SiteData, o: RenderOptions) {
     name,
     description,
     url: pageUrl,
-    ...(hero ? { image: `${o.origin}${hero}` } : {}),
+    ...(shareImage ? { image: `${o.origin}${shareImage}` } : {}),
     ...(d.company.address ? { address: d.company.address } : {}),
     ...(wa ? { telephone: `+${wa}` } : d.company.phone ? { telephone: d.company.phone } : {}),
     ...(d.company.email ? { email: d.company.email } : {}),
@@ -404,7 +413,6 @@ export function renderSite(d: SiteData, o: RenderOptions) {
     </div>
     <div class="wiz">
       <form id="wizard" class="rv" novalidate>
-        <div class="prog" aria-hidden="true"><i id="p1"></i><i id="p2"></i><i id="p3"></i></div>
         <div class="q">
           <span class="lb">Jenis pekerjaan <small>bisa pilih lebih dari satu</small></span>
           <div class="opts" id="jobs">${jobOptions.map((j) => h`<button type="button" class="opt" aria-pressed="false">${j}</button>`)}</div>
@@ -417,17 +425,29 @@ export function renderSite(d: SiteData, o: RenderOptions) {
           <label class="field"><span>Target selesai</span>
             <select id="when"><option value="">Pilih…</option><option>Secepatnya</option><option>Dalam 1 bulan</option><option>2–3 bulan lagi</option><option>Belum pasti</option></select>
           </label>
-          <label class="field"><span>No. WhatsApp</span><input id="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" placeholder="08xx-xxxx-xxxx" required></label>
+          <label class="field"><span>No. WhatsApp <b class="req">wajib</b></span><input id="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" placeholder="08xx-xxxx-xxxx" required aria-describedby="phone-err"><small class="ferr" id="phone-err"></small></label>
         </div>
         <div class="q two">
-          <label class="field"><span>Nama</span><input id="who" maxlength="80" autocomplete="name" placeholder="mis. Budi" required></label>
+          <label class="field"><span>Nama <b class="req">wajib</b></span><input id="who" maxlength="80" autocomplete="name" placeholder="mis. Budi" required aria-describedby="who-err"><small class="ferr" id="who-err"></small></label>
           <label class="field"><span>Perusahaan <small>(opsional)</small></span><input id="company" maxlength="120" autocomplete="organization" placeholder="mis. PT Maju"></label>
         </div>
         <label class="hp" aria-hidden="true">Website<input id="hp" tabindex="-1" autocomplete="off"></label>
-        <div class="send">
+        ${
+          waHref || d.company.email
+            ? h`<p class="wiz-off" id="wiz-off">Form ini belum bisa dipakai di browser Anda. Kirim kebutuhannya langsung lewat ${waHref ? h`<a href="${waHref}">WhatsApp</a>` : ''}${waHref && d.company.email ? ' atau ' : ''}${d.company.email ? h`<a href="mailto:${d.company.email}">email</a>` : ''}.</p>`
+            : ''
+        }
+        <div class="send" id="wiz-send">
           <small>Dibalas di hari kerja · data hanya untuk penawaran</small>
           <button type="submit" class="btn btn-light">${wa ? 'Kirim lewat WhatsApp' : 'Kirim permintaan'} ${arrow}</button>
           <p class="note" id="wiz-note" role="status" aria-live="polite"></p>
+        </div>
+        <div class="done" id="wiz-done" hidden tabindex="-1">
+          <p><b>Permintaan sudah tercatat.</b> ${wa ? 'Satu langkah lagi: kirim pesannya di WhatsApp supaya kami bisa balas dan Anda bisa lampirkan foto atau gambar.' : 'Kami hubungi Anda secepatnya.'}</p>
+          <div class="acts">
+            ${waHref ? h`<a class="btn btn-light" id="wa-open" href="${waHref}" target="_blank" rel="noopener">${icon('wa', 'wa')}Buka WhatsApp ${arrow}</a><button type="button" class="btn btn-ghost-d" data-copy>${icon('copy', 'cp')}<span>Salin pesan</span></button>` : ''}
+            <button type="button" class="lnk" id="wiz-new">Buat permintaan baru</button>
+          </div>
         </div>
       </form>
       <div class="phone rv d1" aria-live="polite">
@@ -436,7 +456,7 @@ export function renderSite(d: SiteData, o: RenderOptions) {
           <span class="sys">Pratinjau pesan Anda</span>
           <div class="msg" id="preview"></div>
         </div>
-        <div class="type"><div>Ketik pesan</div><i>${icon('send')}</i></div>
+        <div class="type"><button type="button" data-copy>${icon('copy')}<span>Salin pesan</span></button></div>
       </div>
     </div>
   </div>
@@ -505,7 +525,7 @@ ${description ? h`<meta name="description" content="${description}">` : ''}
 <meta property="og:url" content="${pageUrl}">
 <meta property="og:title" content="${title}">
 ${description ? h`<meta property="og:description" content="${description}">` : ''}
-${hero ? h`<meta property="og:image" content="${o.origin}${hero}">` : ''}
+${shareImage ? h`<meta property="og:image" content="${o.origin}${shareImage}">` : ''}
 <meta name="theme-color" content="#06102C">
 ${o.previewNote ? h`<meta name="robots" content="noindex">` : ''}
 ${logo ? h`<link rel="icon" href="${logo}">` : ''}
@@ -513,6 +533,7 @@ ${logo ? h`<link rel="icon" href="${logo}">` : ''}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>${new Safe(o.css)}</style>
+<script>${new Safe(revealGuard)}</script>
 <script type="application/ld+json">${jsonScript(jsonLd)}</script>
 </head>
 <body>
@@ -521,7 +542,8 @@ ${logo ? h`<link rel="icon" href="${logo}">` : ''}
   <symbol id="arr-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11.5l7-7M5.5 4.5h6v6"/></symbol>
   <symbol id="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></symbol>
   <symbol id="plus" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></symbol>
-  <symbol id="send" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></symbol>
+  <symbol id="menu" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></symbol>
+  <symbol id="copy" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></symbol>
   <symbol id="wa" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1s-.5-.1-.7.1-.8 1-1 1.2-.4.2-.7.1a8 8 0 0 1-2.4-1.5 9 9 0 0 1-1.6-2c-.2-.3 0-.5.1-.6l.5-.6.3-.5v-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.1 1.1 0 0 0-.8.4 3.4 3.4 0 0 0-1 2.5 5.9 5.9 0 0 0 1.2 3.1 13.4 13.4 0 0 0 5.2 4.6c.7.3 1.3.5 1.7.6a4.1 4.1 0 0 0 1.9.1 3.1 3.1 0 0 0 2-1.4 2.5 2.5 0 0 0 .2-1.4c-.1-.2-.3-.2-.6-.4ZM12 21.8a9.9 9.9 0 0 1-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.9 9.9 0 1 1 12 21.8Zm8.4-18.3A11.8 11.8 0 0 0 1.9 17.7L.2 24l6.4-1.7A11.8 11.8 0 0 0 12 23.7 11.8 11.8 0 0 0 20.4 3.5Z"/></symbol>
 </svg>
 
@@ -534,6 +556,10 @@ ${logo ? h`<link rel="icon" href="${logo}">` : ''}
     <nav class="links" aria-label="Utama">${nav.map(([href, label]) => h`<a href="${href}">${label}</a>`)}</nav>
     <a href="#penawaran" class="btn btn-light cta">Minta penawaran ${arrow}</a>
     ${waHref ? h`<a href="${waHref}" class="wa-btn" aria-label="Chat WhatsApp">${icon('wa')}</a>` : ''}
+    <details class="mnav" id="mnav">
+      <summary aria-label="Menu">${icon('menu')}</summary>
+      <nav class="mnav-panel" aria-label="Menu">${nav.map(([href, label]) => h`<a href="${href}">${label}</a>`)}<a href="#penawaran" class="btn btn-light">Minta penawaran ${arrow}</a></nav>
+    </details>
   </div>
 </header>
 

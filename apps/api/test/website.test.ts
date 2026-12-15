@@ -323,6 +323,25 @@ describe('public site', () => {
     )
   })
 
+  it('keeps a resent request once, and takes every service plus "Lainnya"', async () => {
+    const count = async () =>
+      (await json<{ rows: unknown[] }>(call('/api/leads?view=all', { cookie: owner.cookie }))).rows
+        .length
+    const before = await count()
+    const body = { jobs: [], name: 'Sari', phone: '+62 812-3456-7890', rid: 'form-1' }
+    expect((await sendLead(body, '198.51.100.20')).status).toBe(201)
+    expect((await sendLead(body, '198.51.100.20')).status).toBe(201)
+    expect(await count()).toBe(before + 1)
+    expect((await sendLead({ ...body, rid: 'form-2' }, '198.51.100.20')).status).toBe(201)
+    expect(await count()).toBe(before + 2)
+    const nine = Array.from({ length: 8 }, (_, i) => `Layanan ${i + 1}`).concat('Lainnya')
+    const res = await sendLead(
+      { jobs: nine, name: 'Dewi', phone: '0812 3456 7890' },
+      '198.51.100.21',
+    )
+    expect(res.status).toBe(201)
+  })
+
   it('ignores bots, checks the input and limits floods', async () => {
     const count = async () =>
       (await json<{ rows: unknown[] }>(call('/api/leads?view=all', { cookie: owner.cookie }))).rows
@@ -333,6 +352,12 @@ describe('public site', () => {
     )
     expect((await sendLead({ jobs: [], name: '', phone: '0811111111' })).status).toBe(400)
     expect((await sendLead({ jobs: [], name: 'A', phone: 'bukan nomor' })).status).toBe(400)
+    // Separators alone, or too few digits, aren't a number; the field is named for the form.
+    for (const phone of ['------', '123', '0812 3456 7890 1234 5']) {
+      const res = await sendLead({ jobs: [], name: 'A', phone })
+      expect(res.status).toBe(400)
+      expect(await res.json()).toMatchObject({ field: 'phone' })
+    }
     expect(await count()).toBe(before)
     const statuses: number[] = []
     for (let i = 0; i < 6; i++) {
