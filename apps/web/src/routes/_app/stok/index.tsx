@@ -213,7 +213,7 @@ function StockPage() {
             })
           }
         />
-        {locations.length ? (
+        {locations.length || search.lokasi ? (
           <FilterSelect
             label="Lokasi"
             allLabel="Semua lokasi"

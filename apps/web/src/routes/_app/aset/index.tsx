@@ -239,7 +239,7 @@ function AssetsPage() {
             onChange={(kondisi) => setSearch({ kondisi: kondisi as AssetStatus | undefined })}
           />
         ) : null}
-        {places.length ? (
+        {places.length || search.lokasi ? (
           <FilterSelect
             label="Ada di"
             allLabel="Semua lokasi"

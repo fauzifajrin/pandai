@@ -183,11 +183,12 @@ function ProjectsPage() {
           value={search.q}
           onChange={(q) => setSearch({ q })}
         />
-        {customers.length ? (
+        {customers.length || search.customer ? (
           <FilterSelect
             label="Customer"
             allLabel="Semua customer"
             options={customers}
+            selectedLabel={search.customer}
             value={search.customer}
             onChange={(customer) => setSearch({ customer })}
           />

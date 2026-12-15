@@ -114,7 +114,54 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     )
   }
 
+  // The data moved on since the page that led here was drawn (e.g. a quote billed
+  // directly can't become a project): say why, and go back to a list drawn afresh.
+  if (error instanceof ApiError && error.status === 409) {
+    return (
+      <Message title="Tidak bisa dilanjutkan">
+        <p>{error.message}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            onClick={async () => {
+              await queryClient.invalidateQueries()
+              router.history.back()
+            }}
+          >
+            Kembali
+          </Button>
+          <Link to="/dashboard" className={buttonVariants()}>
+            Ke dashboard
+          </Link>
+        </div>
+      </Message>
+    )
+  }
+
   if (isStaleBuild(error)) return <NewVersion />
+
+  // Busy or unreachable for a moment: still signed in, so stay here and retry.
+  if (
+    error instanceof ApiError &&
+    (error.code === 'rate_limited' ||
+      error.code === 'offline' ||
+      error.code === 'session_unavailable')
+  ) {
+    return (
+      <Message title={error.code === 'offline' ? 'Koneksi terputus' : 'Server sedang sibuk'}>
+        <p>{error.message}</p>
+        <Button
+          variant="primary"
+          onClick={async () => {
+            reset()
+            await router.invalidate()
+          }}
+        >
+          Coba lagi
+        </Button>
+      </Message>
+    )
+  }
 
   return (
     <Message title="Terjadi kesalahan">

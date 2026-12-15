@@ -24,11 +24,14 @@ export const projectDefaultsQuery = (quoteId?: string) =>
     staleTime: 0,
   })
 
-/** Accepted quotes that have no project yet: the next jobs to start. */
+/**
+ * Accepted quotes with no project and no live invoice of their own: the next jobs to
+ * start. The same rule the server applies when converting one.
+ */
 export const convertibleQuotesQuery = queryOptions({
   queryKey: ['quotes', 'list', 'accepted'],
   queryFn: async () => (await ok(client.api.quotes.$get({ query: { status: 'accepted' } }))).json(),
-  select: (quotes) => quotes.filter((q) => !q.projectId),
+  select: (quotes) => quotes.filter((q) => !q.projectId && !q.invoiceId),
 })
 
 /** The working stages in order. `cancelled` sits outside the line. */

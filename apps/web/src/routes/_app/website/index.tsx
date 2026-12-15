@@ -59,7 +59,7 @@ function Section({
           <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>
         ) : null}
       </CardHeader>
-      <div className="grid gap-4 p-5">{children}</div>
+      <div className="grid gap-4 p-5 [&>*]:min-w-0">{children}</div>
     </Card>
   )
 }
@@ -308,8 +308,13 @@ function WebsitePage() {
             hint="Huruf kecil, angka, dan tanda minus."
             error={err('slug')}
           >
-            <div className="flex items-center rounded-lg border border-input bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
-              <span className="pl-3 text-sm whitespace-nowrap text-faint">{location.host}/w/</span>
+            <div className="flex min-w-0 items-center rounded-lg border border-input bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+              <span
+                className="max-w-[55%] min-w-0 shrink truncate pl-3 text-sm whitespace-nowrap text-faint"
+                title={`${location.host}/w/`}
+              >
+                {location.host}/w/
+              </span>
               <input
                 id="w-slug"
                 value={draft.slug}
@@ -323,7 +328,7 @@ function WebsitePage() {
               />
             </div>
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
             {text('whatsapp', 'Nomor WhatsApp', {
               maxLength: 20,
               placeholder: '0812-3456-7890',
@@ -344,7 +349,7 @@ function WebsitePage() {
               placeholder="Ketik kota lalu Enter"
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
             {text('mapsQuery', 'Lokasi di Google Maps', {
               maxLength: 200,
               placeholder: 'Kosongkan untuk pakai alamat workshop',
@@ -545,7 +550,7 @@ function WebsitePage() {
           title="Proyek"
           description="Ambil dari proyek di aplikasi: nama, klien, lokasi, dan foto laporan lapangan langsung terisi. Proyek pertama jadi proyek unggulan."
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
             {text('projectsTitle', 'Judul', { maxLength: 100 })}
             {text('projectsIntro', 'Keterangan', { maxLength: 300 })}
           </div>

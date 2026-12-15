@@ -144,16 +144,17 @@ function DeliveriesPage() {
             onChange={(status) => setSearch({ status: status as Search['status'] })}
           />
         ) : null}
-        {customers.length ? (
+        {customers.length || search.customer ? (
           <FilterSelect
             label="Customer"
             allLabel="Semua customer"
             options={customers}
+            selectedLabel={search.customer}
             value={search.customer}
             onChange={(customer) => setSearch({ customer })}
           />
         ) : null}
-        {projects.length ? (
+        {projects.length || search.proyek ? (
           <FilterSelect
             label="Proyek"
             allLabel="Semua proyek"

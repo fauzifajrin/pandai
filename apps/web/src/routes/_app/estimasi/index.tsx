@@ -137,7 +137,7 @@ function EstimatesPage() {
           value={search.q}
           onChange={(q) => setSearch({ q })}
         />
-        {kinds.length ? (
+        {kinds.length || search.jenis ? (
           <FilterSelect
             label="Jenis pekerjaan"
             allLabel="Semua jenis"
@@ -146,11 +146,12 @@ function EstimatesPage() {
             onChange={(jenis) => setSearch({ jenis: searchOneOf(jenis, jobKinds) })}
           />
         ) : null}
-        {customers.length ? (
+        {customers.length || search.customer ? (
           <FilterSelect
             label="Customer"
             allLabel="Semua customer"
             options={customers}
+            selectedLabel={search.customer}
             value={search.customer}
             onChange={(customer) => setSearch({ customer })}
           />

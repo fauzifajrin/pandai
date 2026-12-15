@@ -1,6 +1,8 @@
 import { ac, authRoles } from '@fabrikasi/core/auth-access'
+import { redirect } from '@tanstack/react-router'
 import { organizationClient, twoFactorClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
+import { ApiError } from './api'
 
 export const authClient = createAuthClient({
   basePath: '/api/auth',
@@ -58,4 +60,30 @@ export async function authCall<T>(
   const { data, error } = await request
   if (error) throw new Error(authErrorMessage(error) ?? undefined)
   return data as T
+}
+
+/**
+ * The signed-in session for a guarded page, or a redirect to log in when there is none.
+ * A busy server (429), a failed request or no network is not "logged out": that throws
+ * an error the page shows with a retry, so the member stays on the page they asked for.
+ */
+export async function requireSession(href: string) {
+  let result: Awaited<ReturnType<typeof authClient.getSession>>
+  try {
+    result = await authClient.getSession()
+  } catch {
+    throw new ApiError(0, 'Tidak bisa menghubungi server. Cek koneksi lalu coba lagi.', 'offline')
+  }
+  const { data, error } = result
+  if (data) return data
+  if (error && error.status !== 401) {
+    throw error.status === 429
+      ? new ApiError(429, 'Server sedang sibuk. Tunggu sebentar lalu coba lagi.', 'rate_limited')
+      : new ApiError(
+          error.status ?? 0,
+          'Sesi belum bisa diperiksa. Coba lagi sebentar lagi.',
+          'session_unavailable',
+        )
+  }
+  throw redirect({ to: '/login', search: { redirect: href } })
 }
