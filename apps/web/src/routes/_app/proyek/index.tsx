@@ -298,12 +298,12 @@ function ProjectsPage() {
                   {projects.map((p) => {
                     const meta = projectStatusMeta[p.status]
                     return (
-                      <tr key={p.id} className="hover:bg-subtle">
+                      <tr key={p.id} className="relative hover:bg-subtle">
                         <td className={cn(td, 'whitespace-nowrap')}>
                           <Link
                             to="/proyek/$id"
                             params={{ id: p.id }}
-                            className="font-medium text-foreground tabular-nums hover:text-accent-foreground"
+                            className="after:absolute after:inset-0 font-medium text-foreground tabular-nums hover:text-accent-foreground"
                           >
                             {p.number}
                           </Link>

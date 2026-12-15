@@ -270,12 +270,12 @@ function EstimatesPage() {
                   {rows.map((r) => {
                     const m = marginOf(r)
                     return (
-                      <tr key={r.id} className="hover:bg-subtle">
+                      <tr key={r.id} className="relative hover:bg-subtle">
                         <td className={td}>
                           <Link
                             to="/estimasi/$id"
                             params={{ id: r.id }}
-                            className="font-medium text-foreground hover:text-accent-foreground"
+                            className="after:absolute after:inset-0 font-medium text-foreground hover:text-accent-foreground"
                           >
                             {r.name}
                           </Link>
