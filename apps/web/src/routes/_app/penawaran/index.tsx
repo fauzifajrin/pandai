@@ -238,12 +238,12 @@ function QuotesPage() {
                   {quotes.map((q) => {
                     const meta = quoteStatusMeta(q.status, q.validUntil, today)
                     return (
-                      <tr key={q.id} className="hover:bg-subtle">
+                      <tr key={q.id} className="relative hover:bg-subtle">
                         <td className={cn(td, 'whitespace-nowrap')}>
                           <Link
                             to="/penawaran/$id"
                             params={{ id: q.id }}
-                            className="font-medium text-foreground tabular-nums hover:text-accent-foreground"
+                            className="after:absolute after:inset-0 font-medium text-foreground tabular-nums hover:text-accent-foreground"
                           >
                             {q.number}
                           </Link>

@@ -362,12 +362,12 @@ function ProjectProfits({ rows, showPlan }: { rows: ProfitRow[]; showPlan: boole
                 const used =
                   r.hpp && Number(r.hpp) > 0 ? (Number(r.actual) / Number(r.hpp)) * 100 : null
                 return (
-                  <tr key={r.id} className="hover:bg-subtle">
+                  <tr key={r.id} className="relative hover:bg-subtle">
                     <td className={cn(td, 'max-w-[280px]')}>
                       <Link
                         to="/proyek/$id"
                         params={{ id: r.id }}
-                        className="block truncate font-medium hover:text-accent-foreground"
+                        className="after:absolute after:inset-0 block truncate font-medium hover:text-accent-foreground"
                       >
                         {r.name}
                       </Link>

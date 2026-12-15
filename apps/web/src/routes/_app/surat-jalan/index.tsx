@@ -239,12 +239,12 @@ function DeliveriesPage() {
                   {rows.map((r) => {
                     const meta = deliveryStatusMeta(r.status)
                     return (
-                      <tr key={r.id} className="hover:bg-subtle">
+                      <tr key={r.id} className="relative hover:bg-subtle">
                         <td className={td}>
                           <Link
                             to="/surat-jalan/$id"
                             params={{ id: r.id }}
-                            className="font-medium text-foreground tabular-nums hover:text-accent-foreground"
+                            className="after:absolute after:inset-0 font-medium text-foreground tabular-nums hover:text-accent-foreground"
                           >
                             {r.number}
                           </Link>
@@ -256,7 +256,7 @@ function DeliveriesPage() {
                           <Link
                             to="/proyek/$id"
                             params={{ id: r.project.id }}
-                            className="tabular-nums hover:text-accent-foreground"
+                            className="relative z-10 tabular-nums hover:text-accent-foreground"
                           >
                             {r.project.number}
                           </Link>

@@ -299,12 +299,12 @@ function InvoicesPage() {
                   {rows.map((r) => {
                     const meta = invoiceStatusMeta(r.displayStatus, r.daysOverdue)
                     return (
-                      <tr key={r.id} className="hover:bg-subtle">
+                      <tr key={r.id} className="relative hover:bg-subtle">
                         <td className={td}>
                           <Link
                             to="/invoice/$id"
                             params={{ id: r.id }}
-                            className="font-medium text-foreground hover:text-accent-foreground"
+                            className="after:absolute after:inset-0 font-medium text-foreground hover:text-accent-foreground"
                           >
                             {r.customerName}
                           </Link>
@@ -334,7 +334,7 @@ function InvoicesPage() {
                               <Link
                                 to="/invoice/$id/bayar"
                                 params={{ id: r.id }}
-                                className={buttonVariants({ size: 'sm' })}
+                                className={cn(buttonVariants({ size: 'sm' }), 'relative z-10')}
                               >
                                 Catat bayar
                               </Link>
